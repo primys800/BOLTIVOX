@@ -8,10 +8,13 @@ var player := BoltPlayer.new()
 var round: BoltRound
 var screen := "home"
 var ui: Control
+var world3d: BoltWorld3D
+var viewport3d: SubViewport
 var board: Node2D
 var anchor: StaticBody2D
 var plate_by_bolt: Dictionary = {}
 var anchors: Dictionary = {}
+var hit_targets: Dictionary = {}
 var thawed: Dictionary = {}
 var journal: Array = []
 var start_slots := 2
@@ -30,6 +33,20 @@ const BOARD_ART = preload("res://art/board.svg")
 
 func _ready():
 	player.load_save()
+	viewport3d=SubViewport.new()
+	viewport3d.size=Vector2i(540,960)
+	viewport3d.own_world_3d=true
+	viewport3d.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	add_child(viewport3d)
+	world3d=BoltWorld3D.new()
+	viewport3d.add_child(world3d)
+	world3d.setup()
+	var display:=TextureRect.new()
+	display.texture=viewport3d.get_texture()
+	display.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	display.size=Vector2(540,960)
+	display.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(display)
 	ui = Control.new()
 	add_child(ui)
 	ui.size = Vector2(540,960)
@@ -38,6 +55,11 @@ func _ready():
 	render()
 
 func _process(delta):
+	if screen=="game" and is_instance_valid(world3d):
+		for id in world3d.screw_by_id:
+			anchors[id]=world3d.pixel(id)
+			if hit_targets.has(id) and is_instance_valid(hit_targets[id]):
+				hit_targets[id].position=anchors[id]-Vector2(25,25)
 	clock_acc += delta
 	if clock_acc >= 1.0:
 		clock_acc = 0
@@ -119,76 +141,17 @@ func start(id: int):
 	render()
 
 func discard_board():
-	if is_instance_valid(board):
-		remove_child(board)
-		board.queue_free()
+	world3d.clear_board()
 	plate_by_bolt.clear()
 	anchors.clear()
-	shown_wave = -1
+	shown_wave=-1
 
 func spawn_board():
 	discard_board()
-	shown_wave = round.wave()
-	board = Node2D.new()
-	add_child(board)
-	move_child(board,0)
-	anchor = StaticBody2D.new()
-	board.add_child(anchor)
-	var groups: Dictionary = {}
-	for b in round.data.bolts:
-		if int(b.wave) == shown_wave:
-			if not groups.has(int(b.plate)):
-				groups[int(b.plate)] = []
-			groups[int(b.plate)].append(b)
-	var keys: Array = groups.keys()
-	keys.sort()
-	keys.reverse()
-	for key in keys:
-		if groups[key].all(func(b): return round.removed.has(b.id)):
-			continue
-		var p := BoltPlate.new()
-		var row: int = int(key)%3
-		var layer: int = int(key)/3
-		var design: int = (level_id-1)%5
-		var shifts: Array = [[0,0,0],[-22,26,-12],[26,-26,20],[-20,15,24],[0,24,-24]]
-		var descriptor: Dictionary = round.data.plates[int(key)]
-		p.shape_key = descriptor.shape
-		var geometry := BoltShapes.geometry(p.shape_key)
-		p.tint = COLS[(int(key)+level_id)%COLS.size()]
-		p.art_index = (int(key)+level_id)%COLS.size()
-		p.position = Vector2(270+float(shifts[design][row])+float(layer%2)*17,360+row*135+float(layer%3)*3)
-		p.rotation = deg_to_rad(float((row+design+layer)%3-1)*3.0)
-		p.prepare()
-		p.mass = 1.5
-		p.linear_damp = 0.6
-		p.angular_damp = 0.8
-		p.collision_layer = 1
-		p.collision_mask = 1
-		board.add_child(p)
-		var collision := CollisionPolygon2D.new()
-		collision.name = "CollisionShape2D"
-		collision.polygon = PackedVector2Array(geometry.outline)
-		p.add_child(collision)
-		collision.disabled = true
-		var bolts: Array = groups[key]
-		for i in range(bolts.size()):
-			var b: Dictionary = bolts[i]
-			var off: Vector2 = geometry.holes[i]
-			var pos := p.to_global(off)
-			p.holes.append(off)
-			if round.removed.has(b.id):
-				continue
-			p.faces[b.id] = {"pos":off,"letter":b.letter,"ice":int(b.kind)==1 and not thawed.has(b.id)}
-			var joint := PinJoint2D.new()
-			board.add_child(joint)
-			joint.global_position = pos
-			joint.node_a = anchor.get_path()
-			joint.node_b = p.get_path()
-			joint.disable_collision = true
-			p.joints[b.id] = joint
-			plate_by_bolt[b.id] = p
-			anchors[b.id] = pos
-		p.queue_redraw()
+	shown_wave=round.wave()
+	world3d.make_board(round,level_id,COLS,thawed)
+	for id in world3d.screw_by_id:
+		anchors[id]=world3d.pixel(id)
 
 func tap(id: String, magnet := false):
 	if busy or round.status != "playing":
@@ -197,10 +160,7 @@ func tap(id: String, magnet := false):
 		return
 	if not magnet and int(round.by_id[id].kind)==1 and not thawed.has(id):
 		thawed[id] = true
-		if plate_by_bolt.has(id):
-			var icy: BoltPlate = plate_by_bolt[id]
-			icy.faces[id].ice = false
-			icy.queue_redraw()
+		world3d.thaw(id)
 		save_game()
 		render()
 		return
@@ -211,11 +171,8 @@ func tap(id: String, magnet := false):
 	animate_letter(id)
 	if magnet:
 		player.state.magnet -= 1
-	if plate_by_bolt.has(id):
-		var p: BoltPlate = plate_by_bolt[id]
-		p.release_bolt(id)
-		if p.released:
-			p.get_node("CollisionShape2D").set_deferred("disabled",false)
+	world3d.release(id)
+	anchors.erase(id)
 	after_action()
 
 func after_action():
@@ -411,23 +368,6 @@ func header(title: String):
 
 func home():
 	header("WORKSHOP")
-	art("logo",Rect2(18,108,504,195))
-	label(Rect2(30,140,480,70),"BOLTIVOX",54,GOLD)
-	label(Rect2(80,228,380,48),"SCREW WORD PUZZLE",19)
-	for i in range(3):
-		var p := art("plate_"+str(i),Rect2(90,303+i*46,360,90))
-		p.rotation = deg_to_rad(float([-17,12,-5][i]))
-		for j in range(3):
-			art("bolt",Rect2(20+j*112,9,72,72),p)
-			var l := Label.new()
-			p.add_child(l)
-			l.position = Vector2(33+j*112,20)
-			l.size = Vector2(46,42)
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			l.text = ["WORD","BOLT","PLAY"][i].substr(j,1)
-			l.add_theme_font_size_override("font_size",30)
-			l.add_theme_color_override("font_color",DARK)
-			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button(Rect2(70,500,400,96),"PLAY  LEVEL %d" % int(player.state.level) if player.state.level<=10 else "REPLAY LEVELS",COLS[2],func(): start(int(player.state.level)) if player.state.level<=10 else nav("levels"),true,30)
 	icon_button(Rect2(28,622,235,82),"LEVELS","levels",COLS[0],func():nav("levels"))
 	icon_button(Rect2(277,622,235,82),"SHOP","shop",COLS[1],func():nav("shop"))
@@ -513,6 +453,7 @@ func game_screen():
 				var id: String=b.id
 				var pos: Vector2=anchors[id]
 				var hit = button(Rect2(pos-Vector2(25,25),Vector2(50,50)),"",Color("#748c9a"),func():tap(id),true,26)
+				hit_targets[id]=hit
 				hit.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 				hit.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
 				hit.add_theme_stylebox_override("pressed",StyleBoxEmpty.new())
@@ -557,6 +498,8 @@ func game_screen():
 		button(Rect2(75,560,390,65),"HOME",COLS[0],func():end_attempt(false))
 
 func render():
+	hit_targets.clear()
+	world3d.show_screen(screen,COLS)
 	for child in ui.get_children():
 		ui.remove_child(child)
 		child.queue_free()
@@ -580,7 +523,3 @@ func render():
 	if notice!="":
 		label(Rect2(25,705,490,30),notice,18,GOLD)
 
-func _draw():
-	draw_texture_rect(WORKSHOP,Rect2(0,0,540,960),false)
-	if screen=="game":
-		draw_texture_rect(BOARD_ART,Rect2(15,296,510,435),false)

@@ -22,6 +22,10 @@ func run():
 		check(scene.round != null and scene.round.status=="playing","scene opens level %d"%i)
 		if scene.round == null:
 			break
+		check(scene.world3d.camera is Camera3D,"3D camera")
+		check(scene.world3d.board is Node3D,"3D board")
+		for body in scene.world3d.plate_by_id.values():
+			check(body is RigidBody3D,"3D rigid plate")
 		var counts: Dictionary = {}
 		for b in scene.round.data.bolts:
 			counts[int(b.plate)] = int(counts.get(int(b.plate),0))+1

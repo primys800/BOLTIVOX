@@ -63,7 +63,7 @@ func load_level(id: int) -> Dictionary:
 
 func restore_session():
 	var state: Dictionary = player.state.session
-	if state.is_empty():
+	if state.is_empty() or int(state.get("revision",0)) != 2:
 		return
 	var data := load_level(int(state.id))
 	if data.is_empty():
@@ -87,7 +87,7 @@ func restore_session():
 
 func save_game():
 	if round != null and screen == "game" and round.status != "won":
-		player.state.session = {"id":level_id,"slots":start_slots,"moves":journal,"thawed":thawed,"protection":protected_start}
+		player.state.session = {"revision":2,"id":level_id,"slots":start_slots,"moves":journal,"thawed":thawed,"protection":protected_start}
 	else:
 		player.state.session = {}
 	player.save()
@@ -154,7 +154,7 @@ func spawn_board():
 		var shifts: Array = [[0,0,0],[-22,26,-12],[26,-26,20],[-20,15,24],[0,24,-24]]
 		p.tint = COLS[(int(key)+level_id)%COLS.size()]
 		p.art_index = (int(key)+level_id)%COLS.size()
-		p.position = Vector2(270+float(shifts[design][row])+layer*12,367+row*126+layer*15)
+		p.position = Vector2(270+float(shifts[design][row])+layer*7,355+row*126+layer*13)
 		p.rotation = deg_to_rad(float(bends[design][row])+layer*5.0)
 		p.dims = Vector2(342,86)
 		p.mass = 1.5
@@ -499,7 +499,7 @@ func confirm_leave():
 
 func game_screen():
 	header("LEVEL "+str(level_id))
-	label(Rect2(20,100,500,30),"WORDS %d / %d" %[round.completed,round.data.words.size()],21,GOLD)
+	label(Rect2(20,100,500,30),"WORDS %d / %d  •  RESERVE %d/%d" %[round.completed,round.data.words.size(),round.reserve.size(),round.capacity],19,GOLD)
 	for i in range(4):
 		frame(i,Rect2(22+(i%2)*250,136+(i/2)*78,245,73))
 	if not busy and not leave_confirm and round.status=="playing":

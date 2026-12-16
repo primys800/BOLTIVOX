@@ -1,7 +1,7 @@
 from pathlib import Path
 from collections import Counter
 import json
-paths=sorted((Path(__file__).resolve().parents[1]/'Assets/Boltivox/Resources').glob('level_*.json'))
+paths=sorted((Path(__file__).resolve().parents[1]/'godot/levels').glob('level_*.json'))
 assert len(paths)==10
 for path in paths:
  d=json.loads(path.read_text()); bolts={b['id']:b for b in d['bolts']}

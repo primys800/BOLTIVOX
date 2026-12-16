@@ -4,12 +4,13 @@
   "words": [
     "CAT",
     "DOG",
-    "SUN"
+    "SUN",
+    "FISH"
   ],
   "bolts": [
     {
       "id": "b1",
-      "letter": "C",
+      "letter": "G",
       "blockedBy": [],
       "plate": 0,
       "wave": 0,
@@ -17,7 +18,7 @@
     },
     {
       "id": "b2",
-      "letter": "A",
+      "letter": "N",
       "blockedBy": [],
       "plate": 0,
       "wave": 0,
@@ -25,7 +26,7 @@
     },
     {
       "id": "b3",
-      "letter": "T",
+      "letter": "S",
       "blockedBy": [],
       "plate": 0,
       "wave": 0,
@@ -33,7 +34,7 @@
     },
     {
       "id": "b4",
-      "letter": "D",
+      "letter": "S",
       "blockedBy": [],
       "plate": 1,
       "wave": 0,
@@ -49,7 +50,7 @@
     },
     {
       "id": "b6",
-      "letter": "G",
+      "letter": "A",
       "blockedBy": [],
       "plate": 1,
       "wave": 0,
@@ -57,7 +58,7 @@
     },
     {
       "id": "b7",
-      "letter": "S",
+      "letter": "F",
       "blockedBy": [],
       "plate": 2,
       "wave": 0,
@@ -65,7 +66,7 @@
     },
     {
       "id": "b8",
-      "letter": "U",
+      "letter": "C",
       "blockedBy": [],
       "plate": 2,
       "wave": 0,
@@ -73,22 +74,80 @@
     },
     {
       "id": "b9",
-      "letter": "N",
+      "letter": "H",
       "blockedBy": [],
       "plate": 2,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b10",
+      "letter": "U",
+      "blockedBy": [
+        "b1",
+        "b2",
+        "b3"
+      ],
+      "plate": 3,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b11",
+      "letter": "D",
+      "blockedBy": [
+        "b1",
+        "b2",
+        "b3"
+      ],
+      "plate": 3,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b12",
+      "letter": "T",
+      "blockedBy": [
+        "b1",
+        "b2",
+        "b3"
+      ],
+      "plate": 3,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b13",
+      "letter": "I",
+      "blockedBy": [
+        "b4",
+        "b5",
+        "b6"
+      ],
+      "plate": 4,
       "wave": 0,
       "kind": 0
     }
   ],
   "solution": [
+    "b6",
+    "b8",
+    "b5",
     "b1",
+    "b7",
     "b2",
     "b3",
+    "b12",
+    "b11",
+    "b10",
     "b4",
-    "b5",
-    "b6",
-    "b7",
-    "b8",
+    "b13",
     "b9"
-  ]
+  ],
+  "revision": 2,
+  "difficulty_sample": {
+    "random_trials": 1000,
+    "random_wins": 189,
+    "solution_peak_reserve": 3
+  }
 }

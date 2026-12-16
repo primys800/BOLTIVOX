@@ -1,0 +1,41 @@
+from pathlib import Path
+from collections import Counter
+import json, random
+rng=random.Random(602)
+root=Path(__file__).resolve().parents[1]/'godot/levels'
+def run(d, slots=2, order=None):
+    pending=list(d['words'])
+    active=[]
+    reserve=[]
+    removed=set()
+    def fill():
+        while len(active)<slots and pending: active.append(list(pending.pop(0)))
+    def put(c):
+        for a in active:
+            if c in a:
+                a.remove(c); return True
+        return False
+    fill()
+    for t in range(len(d['bolts'])):
+        left=[b for b in d['bolts'] if b['id'] not in removed]
+        wave=min(b['wave'] for b in left)
+        options=[b for b in left if b['wave']==wave and set(b['blockedBy'])<=removed]
+        if not options: return False
+        b=next((b for b in options if b['id']==order[t]),None) if order else rng.choice(options)
+        if not b: return False
+        removed.add(b['id'])
+        if not put(b['letter']): reserve.append(b['letter'])
+        while True:
+            n=len(active);active[:]=[a for a in active if a];changed=n!=len(active);fill()
+            n=len(reserve);reserve[:]=[c for c in reserve if not put(c)];changed|=n!=len(reserve)
+            if not changed: break
+        if len(reserve)>=5: return False
+    return not active and not reserve and not pending
+limits=[.70,.42,.32,.45,.22,.38,.18,.24,.30,.10]
+for i,p in enumerate(sorted(root.glob('level_*.json'))):
+    d=json.loads(p.read_text())
+    assert Counter(''.join(d['words']))==Counter(''.join(b['letter'] for b in d['bolts']))
+    assert all(run(d,s,d['solution']) for s in (2,3,4)),p
+    wins=sum(run(d) for _ in range(1000))
+    print(f'{p.name}: solution 2/3/4 frames PASS; random wins {wins}/1000')
+    assert wins/1000<=limits[i],f'{p.name}: excessive random wins'

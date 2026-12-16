@@ -6,12 +6,13 @@
     "PIANO",
     "DRUM",
     "SONG",
-    "NOTES"
+    "NOTES",
+    "HARP"
   ],
   "bolts": [
     {
       "id": "b1",
-      "letter": "M",
+      "letter": "I",
       "blockedBy": [],
       "plate": 0,
       "wave": 0,
@@ -19,7 +20,7 @@
     },
     {
       "id": "b2",
-      "letter": "U",
+      "letter": "H",
       "blockedBy": [],
       "plate": 0,
       "wave": 0,
@@ -27,7 +28,7 @@
     },
     {
       "id": "b3",
-      "letter": "S",
+      "letter": "N",
       "blockedBy": [],
       "plate": 0,
       "wave": 0,
@@ -35,7 +36,7 @@
     },
     {
       "id": "b4",
-      "letter": "I",
+      "letter": "A",
       "blockedBy": [],
       "plate": 1,
       "wave": 0,
@@ -43,7 +44,7 @@
     },
     {
       "id": "b5",
-      "letter": "C",
+      "letter": "T",
       "blockedBy": [],
       "plate": 1,
       "wave": 0,
@@ -51,7 +52,7 @@
     },
     {
       "id": "b6",
-      "letter": "P",
+      "letter": "M",
       "blockedBy": [],
       "plate": 1,
       "wave": 0,
@@ -59,15 +60,15 @@
     },
     {
       "id": "b7",
-      "letter": "I",
+      "letter": "S",
       "blockedBy": [],
       "plate": 2,
       "wave": 0,
-      "kind": 1
+      "kind": 0
     },
     {
       "id": "b8",
-      "letter": "A",
+      "letter": "R",
       "blockedBy": [],
       "plate": 2,
       "wave": 0,
@@ -75,7 +76,7 @@
     },
     {
       "id": "b9",
-      "letter": "N",
+      "letter": "O",
       "blockedBy": [],
       "plate": 2,
       "wave": 0,
@@ -83,7 +84,7 @@
     },
     {
       "id": "b10",
-      "letter": "O",
+      "letter": "I",
       "blockedBy": [
         "b1",
         "b2",
@@ -95,7 +96,7 @@
     },
     {
       "id": "b11",
-      "letter": "D",
+      "letter": "S",
       "blockedBy": [
         "b1",
         "b2",
@@ -103,11 +104,11 @@
       ],
       "plate": 3,
       "wave": 0,
-      "kind": 0
+      "kind": 1
     },
     {
       "id": "b12",
-      "letter": "R",
+      "letter": "N",
       "blockedBy": [
         "b1",
         "b2",
@@ -119,7 +120,7 @@
     },
     {
       "id": "b13",
-      "letter": "U",
+      "letter": "N",
       "blockedBy": [
         "b4",
         "b5",
@@ -139,104 +140,198 @@
       ],
       "plate": 4,
       "wave": 0,
-      "kind": 1
+      "kind": 0
     },
     {
       "id": "b15",
-      "letter": "S",
-      "blockedBy": [],
-      "plate": 0,
-      "wave": 1,
+      "letter": "A",
+      "blockedBy": [
+        "b4",
+        "b5",
+        "b6"
+      ],
+      "plate": 4,
+      "wave": 0,
       "kind": 0
     },
     {
       "id": "b16",
       "letter": "O",
-      "blockedBy": [],
-      "plate": 0,
-      "wave": 1,
+      "blockedBy": [
+        "b7",
+        "b8",
+        "b9"
+      ],
+      "plate": 5,
+      "wave": 0,
       "kind": 0
     },
     {
       "id": "b17",
-      "letter": "N",
-      "blockedBy": [],
-      "plate": 0,
-      "wave": 1,
+      "letter": "U",
+      "blockedBy": [
+        "b7",
+        "b8",
+        "b9"
+      ],
+      "plate": 5,
+      "wave": 0,
       "kind": 0
     },
     {
       "id": "b18",
-      "letter": "G",
-      "blockedBy": [],
-      "plate": 1,
-      "wave": 1,
+      "letter": "C",
+      "blockedBy": [
+        "b7",
+        "b8",
+        "b9"
+      ],
+      "plate": 5,
+      "wave": 0,
       "kind": 0
     },
     {
       "id": "b19",
-      "letter": "N",
-      "blockedBy": [],
-      "plate": 1,
-      "wave": 1,
+      "letter": "E",
+      "blockedBy": [
+        "b10",
+        "b11",
+        "b12"
+      ],
+      "plate": 6,
+      "wave": 0,
       "kind": 0
     },
     {
       "id": "b20",
       "letter": "O",
-      "blockedBy": [],
-      "plate": 1,
-      "wave": 1,
+      "blockedBy": [
+        "b10",
+        "b11",
+        "b12"
+      ],
+      "plate": 6,
+      "wave": 0,
       "kind": 0
     },
     {
       "id": "b21",
-      "letter": "T",
-      "blockedBy": [],
-      "plate": 2,
-      "wave": 1,
-      "kind": 1
+      "letter": "R",
+      "blockedBy": [
+        "b10",
+        "b11",
+        "b12"
+      ],
+      "plate": 6,
+      "wave": 0,
+      "kind": 0
     },
     {
       "id": "b22",
-      "letter": "E",
-      "blockedBy": [],
-      "plate": 2,
-      "wave": 1,
-      "kind": 0
+      "letter": "U",
+      "blockedBy": [
+        "b13",
+        "b14",
+        "b15"
+      ],
+      "plate": 7,
+      "wave": 0,
+      "kind": 1
     },
     {
       "id": "b23",
       "letter": "S",
-      "blockedBy": [],
-      "plate": 2,
-      "wave": 1,
+      "blockedBy": [
+        "b13",
+        "b14",
+        "b15"
+      ],
+      "plate": 7,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b24",
+      "letter": "P",
+      "blockedBy": [
+        "b13",
+        "b14",
+        "b15"
+      ],
+      "plate": 7,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b25",
+      "letter": "P",
+      "blockedBy": [
+        "b16",
+        "b17",
+        "b18"
+      ],
+      "plate": 8,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b26",
+      "letter": "G",
+      "blockedBy": [
+        "b16",
+        "b17",
+        "b18"
+      ],
+      "plate": 8,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b27",
+      "letter": "D",
+      "blockedBy": [
+        "b16",
+        "b17",
+        "b18"
+      ],
+      "plate": 8,
+      "wave": 0,
       "kind": 0
     }
   ],
   "solution": [
-    "b1",
-    "b2",
-    "b3",
-    "b4",
-    "b5",
     "b6",
-    "b7",
-    "b8",
+    "b1",
     "b9",
-    "b10",
-    "b11",
-    "b12",
-    "b13",
-    "b14",
-    "b15",
-    "b16",
+    "b4",
+    "b7",
+    "b3",
+    "b8",
     "b17",
     "b18",
-    "b19",
+    "b16",
+    "b25",
+    "b2",
+    "b10",
+    "b12",
+    "b11",
+    "b26",
+    "b5",
+    "b13",
     "b20",
-    "b21",
+    "b27",
+    "b14",
+    "b19",
+    "b15",
+    "b23",
     "b22",
-    "b23"
-  ]
+    "b24",
+    "b21"
+  ],
+  "revision": 2,
+  "difficulty_sample": {
+    "random_trials": 1000,
+    "random_wins": 17,
+    "solution_peak_reserve": 2
+  }
 }

@@ -1,16 +1,18 @@
 {
   "id": 9,
-  "reward": 75,
+  "reward": 100,
   "words": [
     "BOOK",
     "PAGE",
     "PEN",
-    "INK"
+    "INK",
+    "DESK",
+    "LAMP"
   ],
   "bolts": [
     {
       "id": "b1",
-      "letter": "B",
+      "letter": "I",
       "blockedBy": [],
       "plate": 0,
       "wave": 0,
@@ -18,7 +20,7 @@
     },
     {
       "id": "b2",
-      "letter": "O",
+      "letter": "E",
       "blockedBy": [],
       "plate": 0,
       "wave": 0,
@@ -26,7 +28,7 @@
     },
     {
       "id": "b3",
-      "letter": "O",
+      "letter": "M",
       "blockedBy": [],
       "plate": 0,
       "wave": 0,
@@ -34,7 +36,7 @@
     },
     {
       "id": "b4",
-      "letter": "K",
+      "letter": "P",
       "blockedBy": [],
       "plate": 1,
       "wave": 0,
@@ -42,7 +44,7 @@
     },
     {
       "id": "b5",
-      "letter": "P",
+      "letter": "K",
       "blockedBy": [],
       "plate": 1,
       "wave": 0,
@@ -50,7 +52,7 @@
     },
     {
       "id": "b6",
-      "letter": "A",
+      "letter": "E",
       "blockedBy": [],
       "plate": 1,
       "wave": 0,
@@ -58,15 +60,15 @@
     },
     {
       "id": "b7",
-      "letter": "G",
+      "letter": "O",
       "blockedBy": [],
       "plate": 2,
       "wave": 0,
-      "kind": 1
+      "kind": 0
     },
     {
       "id": "b8",
-      "letter": "E",
+      "letter": "A",
       "blockedBy": [],
       "plate": 2,
       "wave": 0,
@@ -74,7 +76,7 @@
     },
     {
       "id": "b9",
-      "letter": "P",
+      "letter": "N",
       "blockedBy": [],
       "plate": 2,
       "wave": 0,
@@ -82,7 +84,7 @@
     },
     {
       "id": "b10",
-      "letter": "E",
+      "letter": "O",
       "blockedBy": [
         "b1",
         "b2",
@@ -94,7 +96,19 @@
     },
     {
       "id": "b11",
-      "letter": "N",
+      "letter": "A",
+      "blockedBy": [
+        "b1",
+        "b2",
+        "b3"
+      ],
+      "plate": 3,
+      "wave": 0,
+      "kind": 1
+    },
+    {
+      "id": "b12",
+      "letter": "P",
       "blockedBy": [
         "b1",
         "b2",
@@ -105,44 +119,154 @@
       "kind": 0
     },
     {
-      "id": "b12",
-      "letter": "I",
-      "blockedBy": [],
-      "plate": 0,
-      "wave": 1,
-      "kind": 0
-    },
-    {
       "id": "b13",
-      "letter": "N",
-      "blockedBy": [],
-      "plate": 0,
-      "wave": 1,
+      "letter": "L",
+      "blockedBy": [
+        "b4",
+        "b5",
+        "b6"
+      ],
+      "plate": 4,
+      "wave": 0,
       "kind": 0
     },
     {
       "id": "b14",
       "letter": "K",
-      "blockedBy": [],
-      "plate": 0,
-      "wave": 1,
+      "blockedBy": [
+        "b4",
+        "b5",
+        "b6"
+      ],
+      "plate": 4,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b15",
+      "letter": "S",
+      "blockedBy": [
+        "b4",
+        "b5",
+        "b6"
+      ],
+      "plate": 4,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b16",
+      "letter": "B",
+      "blockedBy": [
+        "b7",
+        "b8",
+        "b9"
+      ],
+      "plate": 5,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b17",
+      "letter": "E",
+      "blockedBy": [
+        "b7",
+        "b8",
+        "b9"
+      ],
+      "plate": 5,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b18",
+      "letter": "G",
+      "blockedBy": [
+        "b7",
+        "b8",
+        "b9"
+      ],
+      "plate": 5,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b19",
+      "letter": "P",
+      "blockedBy": [
+        "b10",
+        "b11",
+        "b12"
+      ],
+      "plate": 6,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b20",
+      "letter": "K",
+      "blockedBy": [
+        "b10",
+        "b11",
+        "b12"
+      ],
+      "plate": 6,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b21",
+      "letter": "N",
+      "blockedBy": [
+        "b10",
+        "b11",
+        "b12"
+      ],
+      "plate": 6,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b22",
+      "letter": "D",
+      "blockedBy": [
+        "b13",
+        "b14",
+        "b15"
+      ],
+      "plate": 7,
+      "wave": 0,
       "kind": 1
     }
   ],
   "solution": [
-    "b1",
-    "b2",
-    "b3",
-    "b4",
-    "b5",
-    "b6",
-    "b7",
     "b8",
+    "b2",
+    "b5",
+    "b4",
+    "b7",
     "b9",
-    "b10",
-    "b11",
-    "b12",
+    "b18",
+    "b6",
+    "b16",
     "b13",
-    "b14"
-  ]
+    "b1",
+    "b3",
+    "b10",
+    "b12",
+    "b15",
+    "b14",
+    "b22",
+    "b11",
+    "b21",
+    "b19",
+    "b20",
+    "b17"
+  ],
+  "revision": 2,
+  "difficulty_sample": {
+    "random_trials": 1000,
+    "random_wins": 106,
+    "solution_peak_reserve": 3
+  }
 }

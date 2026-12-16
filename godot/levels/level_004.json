@@ -11,7 +11,7 @@
   "bolts": [
     {
       "id": "b1",
-      "letter": "K",
+      "letter": "D",
       "blockedBy": [],
       "plate": 0,
       "wave": 0,
@@ -19,7 +19,7 @@
     },
     {
       "id": "b2",
-      "letter": "R",
+      "letter": "I",
       "blockedBy": [],
       "plate": 0,
       "wave": 0,
@@ -27,7 +27,7 @@
     },
     {
       "id": "b3",
-      "letter": "R",
+      "letter": "O",
       "blockedBy": [],
       "plate": 0,
       "wave": 0,
@@ -35,15 +35,15 @@
     },
     {
       "id": "b4",
-      "letter": "O",
+      "letter": "W",
       "blockedBy": [],
-      "plate": 1,
+      "plate": 0,
       "wave": 0,
       "kind": 0
     },
     {
       "id": "b5",
-      "letter": "D",
+      "letter": "L",
       "blockedBy": [],
       "plate": 1,
       "wave": 0,
@@ -51,7 +51,7 @@
     },
     {
       "id": "b6",
-      "letter": "D",
+      "letter": "L",
       "blockedBy": [],
       "plate": 1,
       "wave": 0,
@@ -59,23 +59,23 @@
     },
     {
       "id": "b7",
-      "letter": "F",
+      "letter": "O",
       "blockedBy": [],
-      "plate": 2,
+      "plate": 1,
       "wave": 0,
       "kind": 0
     },
     {
       "id": "b8",
-      "letter": "C",
+      "letter": "N",
       "blockedBy": [],
-      "plate": 2,
+      "plate": 1,
       "wave": 0,
       "kind": 0
     },
     {
       "id": "b9",
-      "letter": "W",
+      "letter": "D",
       "blockedBy": [],
       "plate": 2,
       "wave": 0,
@@ -83,23 +83,20 @@
     },
     {
       "id": "b10",
-      "letter": "B",
-      "blockedBy": [
-        "b1",
-        "b2",
-        "b3"
-      ],
-      "plate": 3,
+      "letter": "I",
+      "blockedBy": [],
+      "plate": 2,
       "wave": 0,
       "kind": 0
     },
     {
       "id": "b11",
-      "letter": "I",
+      "letter": "O",
       "blockedBy": [
         "b1",
         "b2",
-        "b3"
+        "b3",
+        "b4"
       ],
       "plate": 3,
       "wave": 0,
@@ -107,11 +104,12 @@
     },
     {
       "id": "b12",
-      "letter": "G",
+      "letter": "C",
       "blockedBy": [
         "b1",
         "b2",
-        "b3"
+        "b3",
+        "b4"
       ],
       "plate": 3,
       "wave": 0,
@@ -119,13 +117,14 @@
     },
     {
       "id": "b13",
-      "letter": "I",
+      "letter": "K",
       "blockedBy": [
-        "b4",
-        "b5",
-        "b6"
+        "b1",
+        "b2",
+        "b3",
+        "b4"
       ],
-      "plate": 4,
+      "plate": 3,
       "wave": 0,
       "kind": 0
     },
@@ -133,113 +132,144 @@
       "id": "b14",
       "letter": "F",
       "blockedBy": [
-        "b4",
-        "b5",
-        "b6"
+        "b1",
+        "b2",
+        "b3",
+        "b4"
       ],
-      "plate": 4,
+      "plate": 3,
       "wave": 0,
       "kind": 0
     },
     {
       "id": "b15",
-      "letter": "O",
+      "letter": "U",
       "blockedBy": [
-        "b4",
+        "b1",
+        "b2",
+        "b3",
+        "b4"
+      ],
+      "plate": 3,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b16",
+      "letter": "R",
+      "blockedBy": [
         "b5",
-        "b6"
+        "b6",
+        "b7",
+        "b8"
       ],
       "plate": 4,
       "wave": 0,
       "kind": 0
     },
     {
-      "id": "b16",
-      "letter": "U",
-      "blockedBy": [
-        "b7",
-        "b8",
-        "b9"
-      ],
-      "plate": 5,
-      "wave": 0,
-      "kind": 0
-    },
-    {
       "id": "b17",
-      "letter": "N",
+      "letter": "F",
       "blockedBy": [
+        "b5",
+        "b6",
         "b7",
-        "b8",
-        "b9"
+        "b8"
       ],
-      "plate": 5,
+      "plate": 4,
       "wave": 0,
       "kind": 0
     },
     {
       "id": "b18",
-      "letter": "L",
+      "letter": "R",
       "blockedBy": [
+        "b5",
+        "b6",
         "b7",
-        "b8",
-        "b9"
+        "b8"
       ],
-      "plate": 5,
+      "plate": 4,
       "wave": 0,
       "kind": 0
     },
     {
       "id": "b19",
-      "letter": "L",
+      "letter": "G",
       "blockedBy": [
-        "b10",
-        "b11",
-        "b12"
+        "b5",
+        "b6",
+        "b7",
+        "b8"
       ],
-      "plate": 6,
+      "plate": 4,
       "wave": 0,
       "kind": 0
     },
     {
       "id": "b20",
-      "letter": "O",
+      "letter": "B",
       "blockedBy": [
-        "b10",
-        "b11",
-        "b12"
+        "b9",
+        "b10"
       ],
-      "plate": 6,
+      "plate": 5,
       "wave": 0,
       "kind": 0
     }
   ],
+  "plates": [
+    {
+      "id": 0,
+      "shape": "square"
+    },
+    {
+      "id": 1,
+      "shape": "diamond"
+    },
+    {
+      "id": 2,
+      "shape": "capsule"
+    },
+    {
+      "id": 3,
+      "shape": "cross"
+    },
+    {
+      "id": 4,
+      "shape": "diamond"
+    },
+    {
+      "id": 5,
+      "shape": "ring"
+    }
+  ],
   "solution": [
-    "b5",
-    "b3",
-    "b2",
-    "b1",
-    "b11",
     "b10",
-    "b12",
+    "b9",
+    "b20",
+    "b7",
+    "b8",
+    "b5",
+    "b6",
+    "b16",
     "b19",
     "b4",
-    "b7",
-    "b6",
-    "b9",
-    "b8",
-    "b16",
-    "b15",
-    "b14",
-    "b13",
-    "b20",
+    "b3",
     "b18",
-    "b17"
+    "b17",
+    "b1",
+    "b2",
+    "b14",
+    "b11",
+    "b12",
+    "b15",
+    "b13"
   ],
-  "revision": 2,
+  "revision": 3,
   "difficulty_sample": {
     "random_trials": 1000,
-    "random_wins": 270,
-    "solution_peak_reserve": 1
+    "random_wins": 11,
+    "solution_peak_reserve": 3
   }
 }

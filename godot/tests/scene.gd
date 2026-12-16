@@ -22,6 +22,12 @@ func run():
 		check(scene.round != null and scene.round.status=="playing","scene opens level %d"%i)
 		if scene.round == null:
 			break
+		var counts: Dictionary = {}
+		for b in scene.round.data.bolts:
+			counts[int(b.plate)] = int(counts.get(int(b.plate),0))+1
+		for descriptor in scene.round.data.plates:
+			var geometry := BoltShapes.geometry(descriptor.shape)
+			check(geometry.holes.size()==int(counts[int(descriptor.id)]),"shape hole count "+str(i)+":"+str(descriptor.id))
 		for id in scene.round.data.solution:
 			check(scene.anchors.has(id) and scene.round.available(id),"accessible anchored bolt "+str(i)+":"+id)
 			if int(scene.round.by_id[id].kind)==1:

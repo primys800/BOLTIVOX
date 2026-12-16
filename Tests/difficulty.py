@@ -35,6 +35,10 @@ limits=[.70,.42,.32,.45,.22,.38,.18,.24,.30,.10]
 for i,p in enumerate(sorted(root.glob('level_*.json'))):
     d=json.loads(p.read_text())
     assert Counter(''.join(d['words']))==Counter(''.join(b['letter'] for b in d['bolts']))
+    counts=Counter(b['plate'] for b in d['bolts'])
+    shapes={'ring':1,'capsule':2,'triangle':3,'elbow':3,'square':4,'diamond':4,'cross':5,'zigzag':5}
+    assert len(set(counts.values()))>=3
+    assert all(counts[p['id']]==shapes[p['shape']] for p in d['plates'])
     assert all(run(d,s,d['solution']) for s in (2,3,4)),p
     wins=sum(run(d) for _ in range(1000))
     print(f'{p.name}: solution 2/3/4 frames PASS; random wins {wins}/1000')

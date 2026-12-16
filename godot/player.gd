@@ -1,7 +1,7 @@
 extends RefCounted
 class_name BoltPlayer
 const PATH = "user://player.json"
-var state: Dictionary = {"lives":5,"coins":300,"level":1,"slots":2,"hint":3,"extra":1,"magnet":2,"clear":1,"rescue":0,"next_life":0,"infinite_until":0,"last_seen":0,"session":{},"campaign_revision":2,"legacy_level":1}
+var state: Dictionary = {"lives":5,"coins":300,"level":1,"slots":2,"hint":3,"extra":1,"magnet":2,"clear":1,"rescue":0,"next_life":0,"infinite_until":0,"last_seen":0,"session":{},"campaign_revision":3,"legacy_level":1}
 
 func now() -> int:
 	return maxi(int(Time.get_unix_time_from_system()),int(state.last_seen))
@@ -57,11 +57,11 @@ func load_save():
 	if FileAccess.file_exists(PATH):
 		var parsed = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 		if parsed is Dictionary:
-			if int(parsed.get("campaign_revision",1)) < 2:
+			if int(parsed.get("campaign_revision",1)) < 3:
 				parsed["legacy_level"] = int(parsed.get("level",1))
 				parsed["level"] = 1
 				parsed["session"] = {}
-				parsed["campaign_revision"] = 2
+				parsed["campaign_revision"] = 3
 			for k in state:
 				if parsed.has(k):
 					state[k] = parsed[k]

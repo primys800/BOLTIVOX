@@ -63,7 +63,7 @@ func load_level(id: int) -> Dictionary:
 
 func restore_session():
 	var state: Dictionary = player.state.session
-	if state.is_empty() or int(state.get("revision",0)) != 2:
+	if state.is_empty() or int(state.get("revision",0)) != 3:
 		return
 	var data := load_level(int(state.id))
 	if data.is_empty():
@@ -87,7 +87,7 @@ func restore_session():
 
 func save_game():
 	if round != null and screen == "game" and round.status != "won":
-		player.state.session = {"revision":2,"id":level_id,"slots":start_slots,"moves":journal,"thawed":thawed,"protection":protected_start}
+		player.state.session = {"revision":3,"id":level_id,"slots":start_slots,"moves":journal,"thawed":thawed,"protection":protected_start}
 	else:
 		player.state.session = {}
 	player.save()
@@ -150,34 +150,35 @@ func spawn_board():
 		var row: int = int(key)%3
 		var layer: int = int(key)/3
 		var design: int = (level_id-1)%5
-		var bends: Array = [[-9,5,9],[12,-10,6],[-19,0,18],[8,15,-12],[0,-17,16]]
 		var shifts: Array = [[0,0,0],[-22,26,-12],[26,-26,20],[-20,15,24],[0,24,-24]]
+		var descriptor: Dictionary = round.data.plates[int(key)]
+		p.shape_key = descriptor.shape
+		var geometry := BoltShapes.geometry(p.shape_key)
 		p.tint = COLS[(int(key)+level_id)%COLS.size()]
 		p.art_index = (int(key)+level_id)%COLS.size()
-		p.position = Vector2(270+float(shifts[design][row])+layer*7,355+row*126+layer*13)
-		p.rotation = deg_to_rad(float(bends[design][row])+layer*5.0)
-		p.dims = Vector2(342,86)
+		p.position = Vector2(270+float(shifts[design][row])+float(layer%2)*17,360+row*135+float(layer%3)*3)
+		p.rotation = deg_to_rad(float((row+design+layer)%3-1)*3.0)
+		p.prepare()
 		p.mass = 1.5
 		p.linear_damp = 0.6
 		p.angular_damp = 0.8
 		p.collision_layer = 1
 		p.collision_mask = 1
 		board.add_child(p)
-		var shape := RectangleShape2D.new()
-		shape.size = p.dims
-		var collision := CollisionShape2D.new()
+		var collision := CollisionPolygon2D.new()
 		collision.name = "CollisionShape2D"
-		collision.shape = shape
+		collision.polygon = PackedVector2Array(geometry.outline)
 		p.add_child(collision)
 		collision.disabled = true
 		var bolts: Array = groups[key]
 		for i in range(bolts.size()):
 			var b: Dictionary = bolts[i]
-			var off := Vector2((i-(bolts.size()-1)/2.0)*113,0)
+			var off: Vector2 = geometry.holes[i]
 			var pos := p.to_global(off)
 			p.holes.append(off)
 			if round.removed.has(b.id):
 				continue
+			p.faces[b.id] = {"pos":off,"letter":b.letter,"ice":int(b.kind)==1 and not thawed.has(b.id)}
 			var joint := PinJoint2D.new()
 			board.add_child(joint)
 			joint.global_position = pos
@@ -196,6 +197,10 @@ func tap(id: String, magnet := false):
 		return
 	if not magnet and int(round.by_id[id].kind)==1 and not thawed.has(id):
 		thawed[id] = true
+		if plate_by_bolt.has(id):
+			var icy: BoltPlate = plate_by_bolt[id]
+			icy.faces[id].ice = false
+			icy.queue_redraw()
 		save_game()
 		render()
 		return
@@ -507,24 +512,14 @@ func game_screen():
 			if round.available(b.id) and anchors.has(b.id):
 				var id: String=b.id
 				var pos: Vector2=anchors[id]
-				var text: String=b.letter+("•" if int(b.kind)==1 and not thawed.has(id) else "")
-				var hit = button(Rect2(pos-Vector2(34,34),Vector2(68,68)),"",Color("#748c9a"),func():tap(id),true,30)
+				var hit = button(Rect2(pos-Vector2(25,25),Vector2(50,50)),"",Color("#748c9a"),func():tap(id),true,26)
 				hit.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 				hit.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
 				hit.add_theme_stylebox_override("pressed",StyleBoxEmpty.new())
 				hit.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-				var metal := art("bolt",Rect2(0,0,68,68),hit)
 				if hint_target == id:
-					metal.modulate = Color(1.5,1.4,0.65)
-				var face := Label.new()
-				hit.add_child(face)
-				face.size = Vector2(68,64)
-				face.text = text
-				face.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				face.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-				face.add_theme_font_size_override("font_size",28)
-				face.add_theme_color_override("font_color",DARK)
-				face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					var mark := art("bolt",Rect2(0,0,50,50),hit)
+					mark.modulate = Color(1.5,1.4,0.65,0.55)
 	panel(Rect2(22,735,496,83),WOOD)
 	var cell := minf(80,478.0/round.capacity)
 	for i in range(round.capacity):

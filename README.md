@@ -5,3 +5,5 @@ Level JSON files under Assets/Boltivox/Resources are copied unchanged to godot/l
 Current graphics are procedural placeholders inspired by approved sketches, not finished artwork. Online authentication, cloud saves, leaderboard and remaining boosters are not connected. No fake online results. Android compatibility and physical playability require device testing.
 
 Art v0.5: original SVG workshop, logo plaque, board, metal screw heads, six plate and frame palettes, letter tiles and tool icons. Five board-angle variants across ten levels; visual prototype, not the exact generated concept artwork. Android SDK installation added to CI.
+
+The debug APK uses the standard Godot Android template SDK defaults (compatible with Android 12 on ARM64); explicit API 31+ restriction and target SDK selection are deferred to the Gradle release export.

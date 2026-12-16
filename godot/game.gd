@@ -154,6 +154,7 @@ func spawn_board():
 		var shape := RectangleShape2D.new()
 		shape.size = p.dims
 		var collision := CollisionShape2D.new()
+		collision.name = "CollisionShape2D"
 		collision.shape = shape
 		p.add_child(collision)
 		collision.disabled = true
@@ -355,7 +356,7 @@ func home():
 func levels():
 	header("LEVELS")
 	for i in range(1,11):
-		var id := i
+		var id: int = i
 		button(Rect2(40+((i-1)%3)*155,130+((i-1)/3)*135,143,110),"LEVEL %d"%i if i<=player.state.level else "LOCKED",COLS[(i-1)%6],func():start(id),i<=player.state.level)
 	button(Rect2(30,855,480,70),"HOME",WOOD,func():nav("home"))
 

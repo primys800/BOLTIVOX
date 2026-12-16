@@ -26,6 +26,7 @@ func _draw():
 func release_bolt(id: String):
 	if joints.has(id):
 		var joint: PinJoint2D = joints[id]
+		joint.node_a = NodePath("")
 		joint.node_b = NodePath("")
 		joint.queue_free()
 		joints.erase(id)

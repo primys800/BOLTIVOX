@@ -11,45 +11,47 @@ namespace Boltivox {
   readonly Dictionary<string,Texture2D> textures=new Dictionary<string,Texture2D>();
   PlayerState player; WordRound round; readonly List<Plate> plates=new List<Plate>();
   readonly HashSet<string> thawed=new HashSet<string>();
-  string screen="home",notice="",hintId=""; float noticeUntil,transitionAt; int shownWave=-1;bool protectedStart,charged,paused; int selectedLevel=1;
+  string screen="home",notice="",hintId=""; float noticeUntil,transitionAt; int shownWave=-1;bool protectedStart,charged,paused,credited; int selectedLevel=1,startSlots=2; readonly List<string> journal=new List<string>(); const string SessionKey="boltivox.session.v1"; [Serializable] class Session {public int level,slots;public bool protection;public string[] moves,thawed;}
   long Utc=>DateTimeOffset.UtcNow.ToUnixTimeSeconds();
   class Plate {public GameObject go;public Rigidbody2D body;public PlatePhysics physics;public BoltData[] bolts;public Vector2 center;public float angle;public int index;public bool released;public Vector2[] anchors;}
   [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)] static void Boot(){if(FindFirstObjectByType<Game>()==null){var g=new GameObject("Boltivox runtime");DontDestroyOnLoad(g);g.AddComponent<Game>();}}
-  void Awake(){Application.targetFrameRate=60;Screen.sleepTimeout=SleepTimeout.NeverSleep;player=PlayerState.Load();player.Refresh(Utc);player.Save();Physics2D.gravity=new Vector2(0,-12);selectedLevel=Math.Min(10,player.level);}
-  void OnApplicationPause(bool p){if(p)player.Save();}
-  void OnApplicationQuit(){player.Save();}
+  void Awake(){Application.targetFrameRate=60;Screen.sleepTimeout=SleepTimeout.NeverSleep;player=PlayerState.Load();player.Refresh(Utc);player.Save();Physics2D.gravity=new Vector2(0,-12);selectedLevel=Math.Min(10,player.level);RestoreRound();}
+  void OnApplicationPause(bool p){if(p){player.Save();SaveRound();}}
+  void OnApplicationQuit(){player.Save();SaveRound();}
   void Update(){player.Refresh(Utc);if(screen=="game"&&round!=null&&round.Status==RoundStatus.Playing&&!paused&&round.Wave!=shownWave&&Time.unscaledTime>=transitionAt)SpawnWave();}
+  void SaveRound(){if(round==null||round.Status!=RoundStatus.Playing||charged){PlayerPrefs.DeleteKey(SessionKey);}else{var session=new Session{level=selectedLevel,slots=startSlots,protection=protectedStart,moves=journal.ToArray(),thawed=thawed.ToArray()};PlayerPrefs.SetString(SessionKey,JsonUtility.ToJson(session));}PlayerPrefs.Save();}
+  void RestoreRound(){try{var raw=PlayerPrefs.GetString(SessionKey,"");if(string.IsNullOrEmpty(raw))return;var state=JsonUtility.FromJson<Session>(raw);if(state==null||state.level<1||state.level>10||state.level>player.level)throw new Exception("Invalid saved session");var res=Resources.Load<TextAsset>("level_"+state.level.ToString("000"));if(res==null)throw new Exception("Missing level");round=new WordRound(JsonUtility.FromJson<LevelData>(res.text),state.slots);foreach(var action in state.moves??Array.Empty<string>()){bool ok=action=="@slot"?round.ExpandReserve():action=="@word"?round.ExpandWords():round.Tap(action);if(!ok)throw new Exception("Invalid saved move");journal.Add(action);}if(round.Status!=RoundStatus.Playing)throw new Exception("Closed round");foreach(var id in state.thawed??Array.Empty<string>())thawed.Add(id);selectedLevel=state.level;startSlots=state.slots;protectedStart=state.protection;charged=false;credited=false;screen="game";SpawnWave();}catch{ClearBoard();round=null;journal.Clear();thawed.Clear();screen="home";PlayerPrefs.DeleteKey(SessionKey);PlayerPrefs.Save();}}
   void Notify(string s){notice=s;noticeUntil=Time.unscaledTime+3;}
   void ClearBoard(){foreach(var p in plates)if(p.go)Destroy(p.go);plates.Clear();}
-  void OpenLevel(int id){if(!player.CanPlay(Utc)){screen="shop";Notify("No lives. Wait or refill.");return;}var resource=Resources.Load<TextAsset>("level_"+id.ToString("000"));if(resource==null){Notify("No more test levels.");return;}ClearBoard();round=new WordRound(JsonUtility.FromJson<LevelData>(resource.text),player.wordSlots);selectedLevel=id;protectedStart=player.Infinite(Utc);charged=false;paused=false;thawed.Clear();hintId="";screen="game";shownWave=-1;SpawnWave();}
+  void OpenLevel(int id){if(!player.CanPlay(Utc)){screen="shop";Notify("No lives. Wait or refill.");return;}var resource=Resources.Load<TextAsset>("level_"+id.ToString("000"));if(resource==null){Notify("No more test levels.");return;}ClearBoard();round=new WordRound(JsonUtility.FromJson<LevelData>(resource.text),player.wordSlots);selectedLevel=id;protectedStart=player.Infinite(Utc);charged=false;credited=false;paused=false;thawed.Clear();journal.Clear();startSlots=player.wordSlots;hintId="";screen="game";shownWave=-1;SpawnWave();SaveRound();}
   Vector2 World(Vector2 p)=>new Vector2(p.x/100f,-p.y/100f);
   Vector2 Gui(Vector2 p)=>new Vector2(p.x*100f,-p.y*100f);
   void SpawnWave(){
    ClearBoard();shownWave=round.Wave;if(shownWave<0)return;
    var groups=round.Level.bolts.Where(b=>b.wave==shownWave).GroupBy(b=>b.plate).OrderByDescending(g=>g.Key);
    foreach(var group in groups){
-    int index=group.Key;var bolts=group.ToArray();int row=index%3,layer=index/3;
+    int index=group.Key;var bolts=group.ToArray();if(bolts.All(b=>round.Removed.Contains(b.id)))continue;int row=index%3,layer=index/3;
     var center=new Vector2(270+(layer==0?0:layer%2==1?20:-20),380+row*122+layer*16);
     float angle=(row==0?-9:row==1?10:-6)+(layer==0?0:layer*9);
     var go=new GameObject("Plate "+index);go.transform.position=World(center);go.transform.rotation=Quaternion.Euler(0,0,-angle);
     var body=go.AddComponent<Rigidbody2D>();body.mass=1.5f;body.linearDamping=.35f;body.angularDamping=.7f;
     var collider=go.AddComponent<BoxCollider2D>();collider.size=new Vector2(3.7f,.72f);collider.enabled=false;
     var physics=go.AddComponent<PlatePhysics>();var anchors=new Vector2[bolts.Length];
-    for(int i=0;i<bolts.Length;i++){float dx=(i-(bolts.Length-1)/2f)*113f;Vector2 off=new Vector2(dx,0);float rad=angle*Mathf.Deg2Rad;anchors[i]=center+new Vector2(off.x*Mathf.Cos(rad),off.x*Mathf.Sin(rad));physics.Attach(bolts[i].id,World(anchors[i]));}
+    for(int i=0;i<bolts.Length;i++){float dx=(i-(bolts.Length-1)/2f)*113f;Vector2 off=new Vector2(dx,0);float rad=angle*Mathf.Deg2Rad;anchors[i]=center+new Vector2(off.x*Mathf.Cos(rad),off.x*Mathf.Sin(rad));if(!round.Removed.Contains(bolts[i].id))physics.Attach(bolts[i].id,World(anchors[i]));}
     plates.Add(new Plate{go=go,body=body,physics=physics,bolts=bolts,anchors=anchors,center=center,angle=angle,index=index});
    }
   }
   void Tap(BoltData b,Plate plate){
    if(paused||!round.Available(b.id))return;
-   if(b.kind==1&&!thawed.Contains(b.id)){thawed.Add(b.id);return;}
-   if(!round.Tap(b.id))return;hintId="";plate.physics.Release(b.id);
+   if(b.kind==1&&!thawed.Contains(b.id)){thawed.Add(b.id);SaveRound();return;}
+   if(!round.Tap(b.id))return;journal.Add(b.id);hintId="";plate.physics.Release(b.id);
    if(plate.bolts.All(x=>round.Removed.Contains(x.id))){plate.released=true;plate.body.AddForce(new Vector2(plate.index%2==0?.2f:-.2f,-.2f),ForceMode2D.Impulse);}
-   if(round.Status==RoundStatus.Won){player.Win(selectedLevel,round.Level.reward);player.Save();transitionAt=Time.unscaledTime+.6f;}
+   if(round.Status==RoundStatus.Won){credited=player.Win(selectedLevel,round.Level.reward);player.Save();transitionAt=Time.unscaledTime+.6f;}
    else if(round.Status==RoundStatus.Lost)Charge();
-   else if(round.Wave!=shownWave)transitionAt=Time.unscaledTime+.65f;
+   else if(round.Wave!=shownWave)transitionAt=Time.unscaledTime+.65f;SaveRound();
   }
   void Charge(){if(charged)return;charged=true;player.Lose(Utc,protectedStart);}
-  void Leave(){if(round!=null&&round.Status==RoundStatus.Playing){Charge();}ClearBoard();round=null;paused=false;screen="home";player.Save();}
+  void Leave(){if(round!=null&&round.Status==RoundStatus.Playing){Charge();}ClearBoard();round=null;paused=false;screen="home";player.Save();SaveRound();}
   Texture2D Tex(Color col,bool circle=false){
    string key=ColorUtility.ToHtmlStringRGBA(col)+(circle?"c":"r");if(textures.TryGetValue(key,out var t))return t;
    int n=96;t=new Texture2D(n,n,TextureFormat.RGBA32,false);t.wrapMode=TextureWrapMode.Clamp;
@@ -65,7 +67,7 @@ namespace Boltivox {
   void Label(Rect r,string s,int size=24,Color? col=null,TextAnchor anchor=TextAnchor.MiddleCenter){var st=new GUIStyle(GUI.skin.label){fontSize=size,fontStyle=FontStyle.Bold,alignment=anchor,wordWrap=false,clipping=TextClipping.Clip};st.normal.textColor=col??Cream;GUI.Label(r,s,st);}
   bool Btn(Rect r,string s,Color col,int size=24,bool enabled=true){Panel(r,enabled?col:new Color(.32f,.29f,.29f));Label(r,s,size);bool old=GUI.enabled;GUI.enabled=enabled;bool hit=GUI.Button(r,GUIContent.none,GUIStyle.none);GUI.enabled=old;return hit;}
   void Bg(){GUI.DrawTexture(new Rect(0,0,W,H),Tex(new Color(.29f,.16f,.11f)),ScaleMode.StretchToFill);for(int i=0;i<12;i++){float y=i*84;GUI.color=new Color(.18f,.09f,.03f,.40f);GUI.DrawTexture(new Rect(0,y,W,2),Texture2D.whiteTexture);GUI.color=Color.white;}Panel(new Rect(15,15,510,930),new Color(.27f,.19f,.18f));}
-  string Timer(long sec){sec=Math.Max(0,sec);return sec>=3600?TimeSpan.FromSeconds(sec).ToString(@"hh\:mm\:ss"):TimeSpan.FromSeconds(sec).ToString(@"mm\:ss");}
+  string Timer(long sec){sec=Math.Max(0,sec);return sec>=3600?(sec/3600).ToString("00")+":"+((sec/60)%60).ToString("00")+":"+(sec%60).ToString("00"):TimeSpan.FromSeconds(sec).ToString(@"mm\:ss");}
   void Header(string title){Panel(new Rect(15,12,510,82),Wood);Label(new Rect(20,17,500,40),title,33,Gold);Label(new Rect(24,57,245,32),player.Infinite(Utc)?"INF  "+Timer(player.infiniteUntilUtc-Utc):"LIVES "+player.lives+"/5"+(player.lives<5?"  "+Timer(player.nextLifeUtc-Utc):""),20);Label(new Rect(280,57,230,32),"COINS  "+player.coins,23,Gold);}
   void Home(){
    Header("BOLTIVOX");Panel(new Rect(35,115,470,350),Wood);Label(new Rect(35,125,470,55),"SCREW WORD PUZZLE",24,Gold);
@@ -103,14 +105,14 @@ namespace Boltivox {
   }
   void GameScreen(){
    Header("LEVEL "+selectedLevel);Label(new Rect(20,100,500,30),"WORDS   "+round.Completed+" / "+round.Level.words.Length,21,Gold);
-   for(int i=0;i<4;i++){var r=new Rect(22+(i%2)*250,136+(i/2)*78,245,73);if(i<round.Active.Count)Frame(r,round.Active[i],colors[i]);else if(i>=round.Slots){int price=round.Slots==2?2500:5000;if(Btn(r,"+ WORD   "+price,Wood,20,i==round.Slots&&player.coins>=price&&!paused&&round.Status==RoundStatus.Playing)){if(player.BuyWordSlot())round.ExpandWords();}}else{Panel(r,new Color(.27f,.24f,.24f));Label(r,"COMPLETE",18,Gold);}}
+   for(int i=0;i<4;i++){var r=new Rect(22+(i%2)*250,136+(i/2)*78,245,73);if(i<round.Active.Count)Frame(r,round.Active[i],colors[i]);else if(i>=round.Slots){int price=round.Slots==2?2500:5000;if(Btn(r,"+ WORD   "+price,Wood,20,i==round.Slots&&player.coins>=price&&!paused&&round.Status==RoundStatus.Playing)){if(player.BuyWordSlot()&&round.ExpandWords()){journal.Add("@word");SaveRound();}}}else{Panel(r,new Color(.27f,.24f,.24f));Label(r,"COMPLETE",18,Gold);}}
    Board();
    Panel(new Rect(22,735,496,86),Wood);float cell=Mathf.Min(80,478f/round.Capacity);for(int i=0;i<round.Capacity;i++){var r=new Rect(30+i*cell,745,cell-6,66);bool danger=i==round.Capacity-1&&round.Reserve.Count>=round.Capacity-1;Panel(r,danger?new Color(.89f,.13f,.20f):i<round.Reserve.Count?Gold:new Color(.25f,.19f,.17f));Label(r,i<round.Reserve.Count?round.Reserve[i].ToString():"·",30,i<round.Reserve.Count?Dark:Cream);}
    bool playing=round.Status==RoundStatus.Playing&&!paused;
    if(Btn(new Rect(22,843,160,66),"HINT "+player.hints,colors[0],21,playing&&player.hints>0)){var b=round.Level.bolts.FirstOrDefault(x=>round.Available(x.id)&&round.Needed(x));if(b!=null){hintId=b.id;player.hints--;player.Save();}else Notify("No matching accessible bolt");}
-   if(Btn(new Rect(190,843,160,66),"+ SLOT "+player.extraSlots,colors[1],21,playing&&player.extraSlots>0&&round.Capacity==5)){if(round.ExpandReserve()){player.extraSlots--;player.Save();}}
+   if(Btn(new Rect(190,843,160,66),"+ SLOT "+player.extraSlots,colors[1],21,playing&&player.extraSlots>0&&round.Capacity==5)){if(round.ExpandReserve()){player.extraSlots--;player.Save();journal.Add("@slot");SaveRound();}}
    if(Btn(new Rect(358,843,160,66),"PAUSE",Wood,21,playing))paused=true;
-   if(round.Status==RoundStatus.Won&&Time.unscaledTime>=transitionAt){Panel(new Rect(45,300,450,360),Wood);Label(new Rect(45,325,450,70),"LEVEL COMPLETE!",36,Gold);Label(new Rect(45,405,450,55),selectedLevel<player.level-1?"REPLAY COMPLETE":"REWARD +"+round.Level.reward,28);if(Btn(new Rect(80,480,380,70),selectedLevel<10?"NEXT LEVEL":"HOME",colors[2],29)){if(selectedLevel<10&&selectedLevel+1<=player.level)OpenLevel(selectedLevel+1);else Leave();}if(Btn(new Rect(80,565,380,65),"HOME",colors[0]))Leave();}
+   if(round.Status==RoundStatus.Won&&Time.unscaledTime>=transitionAt){Panel(new Rect(45,300,450,360),Wood);Label(new Rect(45,325,450,70),"LEVEL COMPLETE!",36,Gold);Label(new Rect(45,405,450,55),!credited?"REPLAY COMPLETE":"REWARD +"+round.Level.reward,28);if(Btn(new Rect(80,480,380,70),selectedLevel<10?"NEXT LEVEL":"HOME",colors[2],29)){if(selectedLevel<10&&selectedLevel+1<=player.level)OpenLevel(selectedLevel+1);else Leave();}if(Btn(new Rect(80,565,380,65),"HOME",colors[0]))Leave();}
    if(round.Status==RoundStatus.Lost){Panel(new Rect(45,300,450,350),Wood);Label(new Rect(45,325,450,70),"RESERVE FULL!",34);Label(new Rect(45,400,450,50),"LIVES   "+player.lives+"/5",27);if(Btn(new Rect(80,475,380,70),"TRY AGAIN",colors[2],29))OpenLevel(selectedLevel);if(Btn(new Rect(80,560,380,65),"HOME",colors[0]))Leave();}
    if(paused){Panel(new Rect(45,300,450,360),Wood);Label(new Rect(45,325,450,70),"PAUSED",36,Gold);if(Btn(new Rect(80,415,380,70),"CONTINUE",colors[2]))paused=false;if(Btn(new Rect(80,500,380,65),"LEAVE (-1 LIFE)",colors[3],22))Leave();}
   }

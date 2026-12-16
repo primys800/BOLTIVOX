@@ -1,0 +1,27 @@
+name: Android APK
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 Tests/validate_levels.py
+      - name: Check Unity license
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if [ -z "$UNITY_LICENSE" ]; then echo "::error::Configure a valid Unity license in repository secrets before building."; exit 1; fi
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: Android
+          unityVersion: 6000.0.58f2
+          buildMethod: Boltivox.Editor.BuildAndroid.Build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BOLTIVOX-0.2.0-APK
+          path: Builds/*.apk
+          if-no-files-found: error

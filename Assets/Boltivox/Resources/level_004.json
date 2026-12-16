@@ -1,0 +1,146 @@
+{
+  "id": 4,
+  "reward": 50,
+  "words": [
+    "FISH",
+    "BIRD",
+    "OCEAN"
+  ],
+  "bolts": [
+    {
+      "id": "b1",
+      "letter": "F",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b2",
+      "letter": "I",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b3",
+      "letter": "S",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b4",
+      "letter": "H",
+      "blockedBy": [],
+      "plate": 1,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b5",
+      "letter": "B",
+      "blockedBy": [],
+      "plate": 1,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b6",
+      "letter": "I",
+      "blockedBy": [],
+      "plate": 1,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b7",
+      "letter": "R",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b8",
+      "letter": "D",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b9",
+      "letter": "O",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b10",
+      "letter": "C",
+      "blockedBy": [
+        "b1",
+        "b2",
+        "b3"
+      ],
+      "plate": 3,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b11",
+      "letter": "E",
+      "blockedBy": [
+        "b1",
+        "b2",
+        "b3"
+      ],
+      "plate": 3,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b12",
+      "letter": "A",
+      "blockedBy": [
+        "b1",
+        "b2",
+        "b3"
+      ],
+      "plate": 3,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b13",
+      "letter": "N",
+      "blockedBy": [
+        "b4",
+        "b5",
+        "b6"
+      ],
+      "plate": 4,
+      "wave": 0,
+      "kind": 0
+    }
+  ],
+  "solution": [
+    "b1",
+    "b2",
+    "b3",
+    "b4",
+    "b5",
+    "b6",
+    "b7",
+    "b8",
+    "b9",
+    "b10",
+    "b11",
+    "b12",
+    "b13"
+  ]
+}

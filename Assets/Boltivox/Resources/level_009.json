@@ -1,0 +1,148 @@
+{
+  "id": 9,
+  "reward": 75,
+  "words": [
+    "BOOK",
+    "PAGE",
+    "PEN",
+    "INK"
+  ],
+  "bolts": [
+    {
+      "id": "b1",
+      "letter": "B",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b2",
+      "letter": "O",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b3",
+      "letter": "O",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b4",
+      "letter": "K",
+      "blockedBy": [],
+      "plate": 1,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b5",
+      "letter": "P",
+      "blockedBy": [],
+      "plate": 1,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b6",
+      "letter": "A",
+      "blockedBy": [],
+      "plate": 1,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b7",
+      "letter": "G",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 1
+    },
+    {
+      "id": "b8",
+      "letter": "E",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b9",
+      "letter": "P",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b10",
+      "letter": "E",
+      "blockedBy": [
+        "b1",
+        "b2",
+        "b3"
+      ],
+      "plate": 3,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b11",
+      "letter": "N",
+      "blockedBy": [
+        "b1",
+        "b2",
+        "b3"
+      ],
+      "plate": 3,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b12",
+      "letter": "I",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 1,
+      "kind": 0
+    },
+    {
+      "id": "b13",
+      "letter": "N",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 1,
+      "kind": 0
+    },
+    {
+      "id": "b14",
+      "letter": "K",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 1,
+      "kind": 1
+    }
+  ],
+  "solution": [
+    "b1",
+    "b2",
+    "b3",
+    "b4",
+    "b5",
+    "b6",
+    "b7",
+    "b8",
+    "b9",
+    "b10",
+    "b11",
+    "b12",
+    "b13",
+    "b14"
+  ]
+}

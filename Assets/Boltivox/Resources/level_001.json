@@ -1,0 +1,94 @@
+{
+  "id": 1,
+  "reward": 50,
+  "words": [
+    "CAT",
+    "DOG",
+    "SUN"
+  ],
+  "bolts": [
+    {
+      "id": "b1",
+      "letter": "C",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b2",
+      "letter": "A",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b3",
+      "letter": "T",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b4",
+      "letter": "D",
+      "blockedBy": [],
+      "plate": 1,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b5",
+      "letter": "O",
+      "blockedBy": [],
+      "plate": 1,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b6",
+      "letter": "G",
+      "blockedBy": [],
+      "plate": 1,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b7",
+      "letter": "S",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b8",
+      "letter": "U",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b9",
+      "letter": "N",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 0
+    }
+  ],
+  "solution": [
+    "b1",
+    "b2",
+    "b3",
+    "b4",
+    "b5",
+    "b6",
+    "b7",
+    "b8",
+    "b9"
+  ]
+}

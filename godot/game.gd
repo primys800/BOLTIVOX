@@ -23,6 +23,10 @@ var busy := false
 var notice := ""
 var timer_label: Label
 var clock_acc := 0.0
+var hint_target := ""
+var leave_confirm := false
+const WORKSHOP = preload("res://art/workshop.svg")
+const BOARD_ART = preload("res://art/board.svg")
 
 func _ready():
 	player.load_save()
@@ -40,8 +44,7 @@ func _process(delta):
 		player.refresh(player.now())
 		if is_instance_valid(timer_label):
 			timer_label.text = life_text()
-		if screen == "shop":
-			render()
+
 
 func life_text() -> String:
 	var t := player.now()
@@ -131,7 +134,7 @@ func spawn_board():
 	board.add_child(anchor)
 	var groups: Dictionary = {}
 	for b in round.data.bolts:
-		if int(b.wave) == shown_wave and not round.removed.has(b.id):
+		if int(b.wave) == shown_wave:
 			if not groups.has(int(b.plate)):
 				groups[int(b.plate)] = []
 			groups[int(b.plate)].append(b)
@@ -139,12 +142,19 @@ func spawn_board():
 	keys.sort()
 	keys.reverse()
 	for key in keys:
+		if groups[key].all(func(b): return round.removed.has(b.id)):
+			continue
 		var p := BoltPlate.new()
 		var row: int = int(key)%3
 		var layer: int = int(key)/3
-		p.tint = COLS[int(key)%COLS.size()]
-		p.position = Vector2(270+layer*18,370+row*120+layer*22)
-		p.rotation = deg_to_rad(-8.0+row*9.0+layer*8.0)
+		var design: int = (level_id-1)%5
+		var bends: Array = [[-9,5,9],[12,-10,6],[-19,0,18],[8,15,-12],[0,-17,16]]
+		var shifts: Array = [[0,0,0],[-22,26,-12],[26,-26,20],[-20,15,24],[0,24,-24]]
+		p.tint = COLS[(int(key)+level_id)%COLS.size()]
+		p.art_index = (int(key)+level_id)%COLS.size()
+		p.position = Vector2(270+float(shifts[design][row])+layer*12,367+row*126+layer*15)
+		p.rotation = deg_to_rad(float(bends[design][row])+layer*5.0)
+		p.dims = Vector2(342,86)
 		p.mass = 1.5
 		p.linear_damp = 0.6
 		p.angular_damp = 0.8
@@ -164,6 +174,8 @@ func spawn_board():
 			var off := Vector2((i-(bolts.size()-1)/2.0)*113,0)
 			var pos := p.to_global(off)
 			p.holes.append(off)
+			if round.removed.has(b.id):
+				continue
 			var joint := PinJoint2D.new()
 			board.add_child(joint)
 			joint.global_position = pos
@@ -188,6 +200,8 @@ func tap(id: String, magnet := false):
 	if not (round.magnet(id) if magnet else round.tap(id)):
 		return
 	journal.append("@magnet:"+id if magnet else id)
+	hint_target = ""
+	animate_letter(id)
 	if magnet:
 		player.state.magnet -= 1
 	if plate_by_bolt.has(id):
@@ -233,7 +247,8 @@ func use_booster(kind: String):
 			for b in round.data.bolts:
 				if round.available(b.id) and round.needed(b.letter):
 					player.state.hint -= 1
-					notice = "Try the letter "+b.letter
+					hint_target = b.id
+					notice = "Highlighted letter"
 					save_game()
 					render()
 					return
@@ -329,6 +344,58 @@ func button(r: Rect2,text: String,c: Color,callback: Callable,enabled: bool=true
 	b.pressed.connect(callback)
 	return b
 
+func art(path: String, r: Rect2, parent_node: Node = null) -> TextureRect:
+	var image := TextureRect.new()
+	(parent_node if parent_node != null else ui).add_child(image)
+	image.texture = load("res://art/"+path+".svg")
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_SCALE
+	image.position = r.position
+	image.size = r.size
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return image
+
+func icon_button(r: Rect2, title: String, key: String, c: Color, callback: Callable):
+	var b = button(r,"",c,callback)
+	art(key,Rect2(8,5,70,70),b)
+	var l := Label.new()
+	b.add_child(l)
+	l.position = Vector2(81,0)
+	l.size = Vector2(r.size.x-86,r.size.y)
+	l.text = title
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size",19)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+func animate_letter(id: String):
+	if not anchors.has(id): return
+	var origin: Vector2 = anchors[id]
+	var layer := Node2D.new()
+	add_child(layer)
+	layer.z_index = 30
+	var sprite := Sprite2D.new()
+	sprite.texture = preload("res://art/bolt.svg")
+	sprite.scale = Vector2(0.65,0.65)
+	layer.add_child(sprite)
+	var l := Label.new()
+	l.text = round.by_id[id].letter
+	l.position = Vector2(-17,-20)
+	l.size = Vector2(34,40)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size",25)
+	l.add_theme_color_override("font_color",DARK)
+	layer.add_child(l)
+	layer.position = origin
+	var target := Vector2(270,180) if round.reserve.is_empty() else Vector2(270,775)
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(layer,"position",target,0.38).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(layer,"scale",Vector2(0.25,0.25),0.38)
+	tween.tween_property(layer,"modulate:a",0.0,0.38)
+	tween.chain().tween_callback(layer.queue_free)
+
 func header(title: String):
 	panel(Rect2(14,12,512,82),WOOD)
 	label(Rect2(20,14,500,42),title,32,GOLD)
@@ -336,22 +403,32 @@ func header(title: String):
 	label(Rect2(273,56,240,32),"COINS %d" % int(player.state.coins),21,GOLD)
 
 func home():
-	header("BOLTIVOX")
-	panel(Rect2(30,115,480,345),WOOD)
-	label(Rect2(30,122,480,52),"SCREW WORD PUZZLE",24,GOLD)
-	for i in range(4):
-		var x := 60+i*107
-		panel(Rect2(x,215+(i%2)*27,95,126),COLS[i])
-		panel(Rect2(x+10,234+(i%2)*27,75,75),Color("#a0aeb7"),37)
-		label(Rect2(x+10,234+(i%2)*27,75,75),"BOLT".substr(i,1),43,DARK)
-	label(Rect2(30,382,480,55),"UNSCREW • COLLECT • SPELL",21)
-	button(Rect2(45,478,450,96),"PLAY  LEVEL %d" % int(player.state.level) if player.state.level<=10 else "REPLAY LEVELS",COLS[2],func(): start(int(player.state.level)) if player.state.level<=10 else nav("levels"),true,33)
-	button(Rect2(35,600,230,82),"LEVELS",COLS[0],func():nav("levels"))
-	button(Rect2(275,600,230,82),"SHOP",COLS[1],func():nav("shop"))
-	button(Rect2(35,700,230,82),"RANKING",COLS[3],func():nav("ranking"))
-	button(Rect2(275,700,230,82),"SETTINGS",COLS[0],func():nav("settings"))
-	label(Rect2(20,813,500,55),"WORKSHOP %d/10" % mini(10,int(player.state.level)-1),24,GOLD)
-	label(Rect2(20,900,500,35),"Version "+str(ProjectSettings.get_setting("application/config/version")),16)
+	header("WORKSHOP")
+	art("logo",Rect2(18,108,504,195))
+	label(Rect2(30,140,480,70),"BOLTIVOX",54,GOLD)
+	label(Rect2(80,228,380,48),"SCREW WORD PUZZLE",19)
+	for i in range(3):
+		var p := art("plate_"+str(i),Rect2(90,303+i*46,360,90))
+		p.rotation = deg_to_rad(float([-17,12,-5][i]))
+		for j in range(3):
+			art("bolt",Rect2(20+j*112,9,72,72),p)
+			var l := Label.new()
+			p.add_child(l)
+			l.position = Vector2(33+j*112,20)
+			l.size = Vector2(46,42)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.text = ["WORD","BOLT","PLAY"][i].substr(j,1)
+			l.add_theme_font_size_override("font_size",30)
+			l.add_theme_color_override("font_color",DARK)
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button(Rect2(70,500,400,96),"PLAY  LEVEL %d" % int(player.state.level) if player.state.level<=10 else "REPLAY LEVELS",COLS[2],func(): start(int(player.state.level)) if player.state.level<=10 else nav("levels"),true,30)
+	icon_button(Rect2(28,622,235,82),"LEVELS","levels",COLS[0],func():nav("levels"))
+	icon_button(Rect2(277,622,235,82),"SHOP","shop",COLS[1],func():nav("shop"))
+	icon_button(Rect2(28,717,235,82),"RANKING","ranking",COLS[3],func():nav("ranking"))
+	icon_button(Rect2(277,717,235,82),"SETTINGS","settings",COLS[0],func():nav("settings"))
+	panel(Rect2(70,820,400,56),WOOD)
+	label(Rect2(70,820,400,56),"WORKSHOP %d/10" % mini(10,int(player.state.level)-1),23,GOLD)
+	label(Rect2(20,905,500,35),"Version "+str(ProjectSettings.get_setting("application/config/version")),16)
 
 func levels():
 	header("LEVELS")
@@ -382,23 +459,22 @@ func shop():
 		var item: Array = items[i]
 		var y := 108+i*71
 		panel(Rect2(25,y,490,64),WOOD)
-		label(Rect2(35,y,298,64),item[0],21)
+		art(item[1],Rect2(32,y+3,58,58))
+		label(Rect2(92,y,240,64),item[0],20)
 		button(Rect2(340,y+3,165,58),str(item[2]),COLS[i%6],func():buy(item[1],item[2],item[3]),player.state.coins>=item[2] and (item[1]!="word" or player.state.slots<4))
 	button(Rect2(30,850,480,75),"HOME",WOOD,func():nav("home"))
 
 func frame(i: int,r: Rect2):
 	if i < round.active.size():
 		var a: Dictionary = round.active[i]
-		panel(r,COLS[i])
-		panel(Rect2(r.position+Vector2(8,8),Vector2(12,12)),GOLD,6)
-		panel(Rect2(r.position+Vector2(r.size.x-20,8),Vector2(12,12)),GOLD,6)
+		art("frame_"+str(i),r)
 		label(Rect2(r.position+Vector2(23,1),Vector2(r.size.x-46,30)),a.word,23)
 		var n: int = a.word.length()
 		var cell := minf(40,(r.size.x-12)/n)
 		var x := r.get_center().x-cell*n/2.0
 		for j in range(n):
 			var q := Rect2(x+j*cell+2,r.position.y+33,cell-4,35)
-			panel(q,CREAM,5)
+			art("tile",q)
 			label(q,a.word.substr(j,1) if a.filled[j] else "_",22,DARK)
 	elif i>=round.slots:
 		var price := 2500 if round.slots==2 else 5000
@@ -418,7 +494,23 @@ func game_screen():
 				var id: String=b.id
 				var pos: Vector2=anchors[id]
 				var text: String=b.letter+("•" if int(b.kind)==1 and not thawed.has(id) else "")
-				button(Rect2(pos-Vector2(34,34),Vector2(68,68)),text,Color("#748c9a"),func():tap(id),true,30)
+				var hit = button(Rect2(pos-Vector2(34,34),Vector2(68,68)),"",Color("#748c9a"),func():tap(id),true,30)
+				hit.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+				hit.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
+				hit.add_theme_stylebox_override("pressed",StyleBoxEmpty.new())
+				hit.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+				var metal := art("bolt",Rect2(0,0,68,68),hit)
+				if hint_target == id:
+					metal.modulate = Color(1.5,1.4,0.65)
+				var face := Label.new()
+				hit.add_child(face)
+				face.size = Vector2(68,64)
+				face.text = text
+				face.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				face.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+				face.add_theme_font_size_override("font_size",28)
+				face.add_theme_color_override("font_color",DARK)
+				face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel(Rect2(22,735,496,83),WOOD)
 	var cell := minf(80,478.0/round.capacity)
 	for i in range(round.capacity):
@@ -428,8 +520,20 @@ func game_screen():
 	var play := round.status=="playing" and not busy
 	for i in range(4):
 		var k: String=["hint","extra","magnet","clear"][i]
-		button(Rect2(20+i*125,835,120,52),k.to_upper()+" "+str(int(player.state[k])),COLS[i],func():use_booster(k),play and player.state[k]>0,16)
-	button(Rect2(20,898,500,42),"LEAVE LEVEL (-1 LIFE)",WOOD,func():end_attempt(false),play,17)
+		var boost = button(Rect2(20+i*125,831,120,58),"",COLS[i],func():use_booster(k),play and player.state[k]>0,16)
+		art(k,Rect2(4,5,48,48),boost)
+		var count := Label.new()
+		boost.add_child(count)
+		count.position = Vector2(57,12)
+		count.text = "×"+str(int(player.state[k]))
+		count.add_theme_font_size_override("font_size",22)
+		count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button(Rect2(20,898,500,42),"LEAVE LEVEL",WOOD,func(): leave_confirm = true; render(),play,17)
+	if leave_confirm and round.status=="playing":
+		panel(Rect2(45,325,450,300),WOOD)
+		label(Rect2(50,345,440,90),"Leave? One life may be lost.",22)
+		button(Rect2(75,435,390,65),"KEEP PLAYING",COLS[2],func(): leave_confirm=false; render())
+		button(Rect2(75,510,390,65),"LEAVE",COLS[3],func(): leave_confirm=false; end_attempt(false))
 	if round.status=="won":
 		panel(Rect2(45,325,450,310),WOOD)
 		label(Rect2(45,340,450,70),"LEVEL COMPLETE!",32,GOLD)
@@ -448,8 +552,9 @@ func render():
 		ui.remove_child(child)
 		child.queue_free()
 	timer_label = null
-	if screen!="game":
-		panel(Rect2(8,8,524,944),DARK)
+	queue_redraw()
+	if screen!="game" and screen!="home":
+		panel(Rect2(12,100,516,842),DARK)
 	match screen:
 		"home":home()
 		"levels":levels()
@@ -467,6 +572,6 @@ func render():
 		label(Rect2(25,705,490,30),notice,18,GOLD)
 
 func _draw():
-	draw_rect(Rect2(0,0,540,960),Color("#40291e"))
-	for i in range(13):
-		draw_line(Vector2(0,i*80),Vector2(540,i*80),Color("#573b2a"),2)
+	draw_texture_rect(WORKSHOP,Rect2(0,0,540,960),false)
+	if screen=="game":
+		draw_texture_rect(BOARD_ART,Rect2(15,296,510,435),false)

@@ -1,0 +1,45 @@
+extends SceneTree
+var failures := 0
+func check(ok: bool, message: String):
+	if not ok:
+		failures += 1
+		push_error("FAIL "+message)
+	else:
+		print("PASS "+message)
+func _initialize():
+	call_deferred("run")
+func run():
+	var scene = load("res://main.tscn").instantiate()
+	root.add_child(scene)
+	await process_frame
+	scene.player.state.level = 1
+	scene.player.state.lives = 5
+	scene.player.state.slots = 2
+	scene.player.state.session = {}
+	for i in range(1,11):
+		scene.start(i)
+		await process_frame
+		check(scene.round != null and scene.round.status=="playing","scene opens level %d"%i)
+		if scene.round == null:
+			break
+		for id in scene.round.data.solution:
+			check(scene.anchors.has(id) and scene.round.available(id),"accessible anchored bolt "+str(i)+":"+id)
+			if int(scene.round.by_id[id].kind)==1:
+				scene.tap(id)
+			scene.tap(id)
+			var guard := 0
+			while scene.busy and guard<120:
+				await create_timer(0.02).timeout
+				guard+=1
+			await process_frame
+		check(scene.round.status=="won","physical scene completes level %d"%i)
+		scene.end_attempt(false)
+		await process_frame
+	check(scene.player.state.level==11,"ten levels unlock sequentially")
+	for page in ["levels","shop","ranking","settings","home"]:
+		scene.nav(page)
+		await process_frame
+		check(scene.ui.get_child_count()>0,"screen "+page)
+	scene.queue_free()
+	await process_frame
+	quit(1 if failures>0 else 0)

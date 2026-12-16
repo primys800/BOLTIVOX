@@ -46,6 +46,9 @@ jobs:
           python3 Tests/validate_levels.py
           godot --headless --path godot --editor --import
           godot --headless --path godot --script res://tests/core.gd
+          export XDG_DATA_HOME=$(mktemp -d)
+          godot --headless --path godot --script res://tests/scene.gd 2>&1 | tee /tmp/godot-scene.log
+          if grep -E 'SCRIPT ERROR|Parse Error|FAIL ' /tmp/godot-scene.log; then exit 1; fi
           godot --headless --path godot --quit-after 10 2>&1 | tee /tmp/godot-smoke.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-smoke.log; then exit 1; fi
       - name: Export debug APK

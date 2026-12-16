@@ -109,6 +109,8 @@ func start(id: int):
 	thawed.clear()
 	protected_start = player.infinite(player.now())
 	credited = false
+	leave_confirm = false
+	hint_target = ""
 	busy = false
 	notice = ""
 	screen = "game"
@@ -388,7 +390,7 @@ func animate_letter(id: String):
 	l.add_theme_color_override("font_color",DARK)
 	layer.add_child(l)
 	layer.position = origin
-	var target := Vector2(270,180) if round.reserve.is_empty() else Vector2(270,775)
+	var target := Vector2(270,180) if not round.reserve.has(round.by_id[id].letter) else Vector2(270,775)
 	var tween := create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(layer,"position",target,0.38).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -478,17 +480,29 @@ func frame(i: int,r: Rect2):
 			label(q,a.word.substr(j,1) if a.filled[j] else "_",22,DARK)
 	elif i>=round.slots:
 		var price := 2500 if round.slots==2 else 5000
-		button(r,"+ WORD  "+str(price),WOOD,func():buy_word(true),i==round.slots and player.state.coins>=price and round.status=="playing" and not busy,20)
+		button(r,"+ WORD  "+str(price),WOOD,func():buy_word(true),i==round.slots and player.state.coins>=price and round.status=="playing" and not busy and not leave_confirm,20)
 	else:
 		panel(r,DARK)
 		label(r,"COMPLETE",18,GOLD)
+
+func show_leave():
+	leave_confirm = true
+	render()
+
+func hide_leave():
+	leave_confirm = false
+	render()
+
+func confirm_leave():
+	leave_confirm = false
+	end_attempt(false)
 
 func game_screen():
 	header("LEVEL "+str(level_id))
 	label(Rect2(20,100,500,30),"WORDS %d / %d" %[round.completed,round.data.words.size()],21,GOLD)
 	for i in range(4):
 		frame(i,Rect2(22+(i%2)*250,136+(i/2)*78,245,73))
-	if not busy and round.status=="playing":
+	if not busy and not leave_confirm and round.status=="playing":
 		for b in round.data.bolts:
 			if round.available(b.id) and anchors.has(b.id):
 				var id: String=b.id
@@ -517,7 +531,7 @@ func game_screen():
 		var r := Rect2(30+i*cell,743,cell-5,66)
 		panel(r,Color("#c83c38") if i==round.capacity-1 and round.reserve.size()>=round.capacity-1 else (GOLD if i<round.reserve.size() else DARK))
 		label(r,round.reserve[i] if i<round.reserve.size() else "·",29,DARK if i<round.reserve.size() else CREAM)
-	var play := round.status=="playing" and not busy
+	var play := round.status=="playing" and not busy and not leave_confirm
 	for i in range(4):
 		var k: String=["hint","extra","magnet","clear"][i]
 		var boost = button(Rect2(20+i*125,831,120,58),"",COLS[i],func():use_booster(k),play and player.state[k]>0,16)
@@ -528,12 +542,12 @@ func game_screen():
 		count.text = "×"+str(int(player.state[k]))
 		count.add_theme_font_size_override("font_size",22)
 		count.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button(Rect2(20,898,500,42),"LEAVE LEVEL",WOOD,func(): leave_confirm = true; render(),play,17)
+	button(Rect2(20,898,500,42),"LEAVE LEVEL",WOOD,show_leave,play,17)
 	if leave_confirm and round.status=="playing":
 		panel(Rect2(45,325,450,300),WOOD)
 		label(Rect2(50,345,440,90),"Leave? One life may be lost.",22)
-		button(Rect2(75,435,390,65),"KEEP PLAYING",COLS[2],func(): leave_confirm=false; render())
-		button(Rect2(75,510,390,65),"LEAVE",COLS[3],func(): leave_confirm=false; end_attempt(false))
+		button(Rect2(75,435,390,65),"KEEP PLAYING",COLS[2],hide_leave)
+		button(Rect2(75,510,390,65),"LEAVE",COLS[3],confirm_leave)
 	if round.status=="won":
 		panel(Rect2(45,325,450,310),WOOD)
 		label(Rect2(45,340,450,70),"LEVEL COMPLETE!",32,GOLD)

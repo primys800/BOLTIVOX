@@ -1,0 +1,50 @@
+extends SceneTree
+var failures := 0
+func check(ok: bool, message: String):
+	if not ok:
+		failures += 1
+		push_error("FAIL "+message)
+	else:
+		print("PASS "+message)
+func _initialize():
+	for i in range(1,11):
+		var data = JSON.parse_string(FileAccess.get_file_as_string("res://levels/level_%03d.json"%i))
+		for slots in [2,3,4]:
+			var r := BoltRound.new(data,slots)
+			for id in data.solution:
+				if not r.tap(id):
+					break
+			check(r.status=="won" and r.reserve.is_empty(),"level %d / %d slots"%[i,slots])
+	var data := {"words":["CAT","DOG","FISHES"],"bolts":[]}
+	var letters := "CATDOGFISHES"
+	for i in range(letters.length()):
+		data.bolts.append({"id":"b"+str(i),"letter":letters.substr(i,1),"wave":0,"blockedBy":[]})
+	var r := BoltRound.new(data)
+	for i in range(6,10): r.tap("b"+str(i))
+	check(r.reserve.size()==4 and r.status=="playing","four reserve letters safe")
+	r.tap("b10")
+	check(r.status=="lost","fifth letter loses")
+	check(r.rescue() and r.reserve.is_empty(),"second chance")
+	for i in [0,1,2,3,4,5,11]:r.tap("b"+str(i))
+	check(r.status=="won","rescue preserves letters")
+	r = BoltRound.new(data)
+	r.expand_reserve()
+	for i in range(6,11):r.tap("b"+str(i))
+	check(r.status=="playing","extra reserve slot")
+	r.tap("b11")
+	check(r.status=="lost","sixth letter loses")
+	var p := BoltPlayer.new()
+	p.lose(100000,false)
+	check(p.state.lives==4,"life loss")
+	p.refresh(101799)
+	check(p.state.lives==4,"no early refill")
+	p.refresh(101800)
+	check(p.state.lives==5,"30 minute refill")
+	p.state.coins=40000
+	check(p.buy_infinite(6,101800),"6h infinite")
+	var end: int=p.state.infinite_until
+	check(p.buy_infinite(12,101800) and p.state.infinite_until==end+43200,"12h stack")
+	check(p.buy_infinite(24,101800),"24h infinite")
+	p.lose(101800,false)
+	check(p.state.lives==5,"infinite protection")
+	quit(1 if failures>0 else 0)

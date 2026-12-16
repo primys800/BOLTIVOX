@@ -5,7 +5,10 @@
 [Bb]uilds/
 [Ll]ogs/
 UserSettings/
-*.csproj
+*.csproj.user
 *.sln
 *.apk
 *.aab
+.godot/
+godot/android/
+*.keystore

@@ -1,7 +1,5 @@
 # BOLTIVOX: Screw Word Puzzle
-Version 0.3.0 — ten-level mechanics prototype. Unity 6000.0.58f2, Android API 31+, ARM64, portrait.
-Open in Unity Hub with Android Build Support (SDK/NDK/OpenJDK). Press Play in any scene: the runtime bootstrap creates the game. Use Boltivox/Build Android APK or CI.
-GitHub Actions runs level validation on every push. Android CI is manual until the license is configured and requires a valid UNITY_LICENSE secret (and UNITY_EMAIL/UNITY_PASSWORD if required by the selected Unity license). No production signing or Firebase credentials are included.
-This is a playable prototype, not a finished visual implementation of the approved illustrations. Google sign-in, cloud saves, global leaderboard, full booster catalog, and final art/audio remain to be implemented. No mock online player results.
-
-Core gameplay, reserve recovery, magnet, life timers and rewards are checked by a separate .NET CI job without requiring Unity. The UI uses provisional procedural art and is not the approved final visual design.
+Version 0.4.0 — Godot 4.5.2 migration, ten-level Android mechanics test.
+Open the Godot project in godot/ or run its main scene. The previous Unity implementation is retained as legacy reference; no Unity license is required for the new Android workflow.
+Level JSON files under Assets/Boltivox/Resources are copied unchanged to godot/levels. GitHub Actions imports the Godot project, runs GDScript mechanics tests and exports a signed debug APK using the official matching export templates. This is a test build, not production signing. The CI debug key is generated on each runner; uninstall an older differently signed test APK if Android rejects an update (local data will be lost).
+Current graphics are procedural placeholders inspired by approved sketches, not finished artwork. Online authentication, cloud saves, leaderboard and remaining boosters are not connected. No fake online results. Android compatibility and physical playability require device testing.

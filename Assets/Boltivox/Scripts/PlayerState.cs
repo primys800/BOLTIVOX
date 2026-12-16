@@ -3,6 +3,7 @@ using UnityEngine;
 namespace Boltivox {
  [Serializable] public sealed class PlayerState {
   public int lives=5, coins=300, level=1, wordSlots=2, hints=3, extraSlots=1;
+  public int magnets=2,clearReserves=1,secondChances=0;
   public long nextLifeUtc, infiniteUntilUtc,lastSeenUtc;
   public const int MaxLives=5, LifeSeconds=1800;
   public void Refresh(long utc){utc=Math.Max(utc,lastSeenUtc);lastSeenUtc=utc;lives=Math.Max(0,Math.Min(5,lives));if(lives==5){nextLifeUtc=0;return;}if(nextLifeUtc<=0)nextLifeUtc=utc+1800;while(lives<5&&utc>=nextLifeUtc){lives++;nextLifeUtc+=1800;}if(lives==5)nextLifeUtc=0;}

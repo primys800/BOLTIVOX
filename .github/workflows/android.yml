@@ -1,8 +1,5 @@
 name: Android APK
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+on: workflow_dispatch
 jobs:
   build:
     timeout-minutes: 45
@@ -26,6 +23,6 @@ jobs:
           buildMethod: Boltivox.Editor.BuildAndroid.Build
       - uses: actions/upload-artifact@v4
         with:
-          name: BOLTIVOX-0.2.0-APK
+          name: BOLTIVOX-0.3.0-APK
           path: Builds/*.apk
           if-no-files-found: error

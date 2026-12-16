@@ -1,0 +1,4 @@
+namespace UnityEngine {
+ public static class PlayerPrefs { static readonly System.Collections.Generic.Dictionary<string,string> Data=new(); public static string GetString(string k,string d)=>Data.TryGetValue(k,out var v)?v:d; public static void SetString(string k,string v)=>Data[k]=v; public static void Save(){} }
+ public static class JsonUtility {static readonly System.Text.Json.JsonSerializerOptions O=new(){IncludeFields=true};public static string ToJson<T>(T v)=>System.Text.Json.JsonSerializer.Serialize(v,O);public static T FromJson<T>(string s)=>System.Text.Json.JsonSerializer.Deserialize<T>(s,O);}
+}

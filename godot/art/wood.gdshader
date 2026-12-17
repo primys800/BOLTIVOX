@@ -9,7 +9,7 @@ void fragment(){
  float grain=sin((p.y+warp)*64.0+sin(p.x*5.0)*2.0);
  float fine=sin((p.y+warp)*193.0+sin(p.x*17.0)*3.0);
  float knot=sin(length(vec2(p.x-0.8,(p.y+0.04)*4.0))*16.0);
- float pattern=0.80+0.11*grain+0.045*fine+0.04*knot;
+ float pattern=0.88+0.075*grain+0.028*fine+0.03*knot;
  ALBEDO=wood_color.rgb*pattern;
  ROUGHNESS=0.76;
  SPECULAR=0.16;

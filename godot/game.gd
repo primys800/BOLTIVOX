@@ -1,9 +1,9 @@
 extends Node2D
-const COLS = [Color("#1878bd"),Color("#8543b9"),Color("#379b38"),Color("#d17a20"),Color("#c13878"),Color("#73a62d")]
+const COLS = [Color("#238bc9"),Color("#9155c5"),Color("#51a936"),Color("#e49125"),Color("#d84f87"),Color("#7bb53a")]
 const GOLD = Color("#ffcc65")
 const CREAM = Color("#fff0cf")
-const WOOD = Color("#70401f")
-const DARK = Color("#30231e")
+const WOOD = Color("#8b5129")
+const DARK = Color("#443021")
 var player := BoltPlayer.new()
 var round: BoltRound
 var screen := "home"
@@ -587,8 +587,9 @@ func animate_letter(id: String,frames_before: Array,reserve_before: Array):
 	world3d.fly_letter(id,letter,flight_target(letter,frames_before,reserve_before))
 
 func header(title: String):
-	panel(Rect2(14,12,512,82),WOOD)
-	label(Rect2(20,14,500,42),title,32,GOLD)
+	panel(Rect2(14,12,512,82),WOOD,24)
+	world3d.ui_surface(Rect2(104,16,332,37),Color("#d4aa65"),12,0.10)
+	label(Rect2(108,15,324,40),title,27,Color("#392a20"))
 	world3d.ui_surface(Rect2(25,55,225,32),Color("#552a28"),11,0.17)
 	world3d.ui_surface(Rect2(285,55,230,32),Color("#302c22"),11,0.17)
 	timer_label=world3d.ui_text(Rect2(28,55,220,32),life_text(),20,CREAM,0.45)
@@ -601,12 +602,20 @@ func home_tile(r: Rect2,title: String,key: String,color: Color,callback: Callabl
 	world3d.ui_text(Rect2(r.position.x+4,r.position.y+61,r.size.x-8,28),loc(title),19,CREAM,0.40)
 
 func home():
-	header("WORKSHOP")
-	button(Rect2(55,497,430,88),"▶  PLAY  LEVEL %d" % int(player.state.level) if player.state.level<=10 else "REPLAY LEVELS",COLS[2],func(): start(int(player.state.level)) if player.state.level<=10 else nav("levels"),true,30)
-	panel(Rect2(30,598,480,48),WOOD,12)
-	world3d.ui_icon("levels",Rect2(39,604,36,36),0.35)
-	label(Rect2(81,602,140,38),str(maxi(0,int(player.state.level)-1))+" / 10",20,GOLD)
-	world3d.workshop_progress(Rect2(230,613,263,18),maxi(0,int(player.state.level)-1),10)
+	# Open workshop scene instead of a redundant heading over the logo.
+	world3d.ui_surface(Rect2(18,18,219,58),Color("#6b3526"),25)
+	world3d.ui_icon("lives",Rect2(23,23,45,45),0.45)
+	timer_label=world3d.ui_text(Rect2(68,19,125,56),life_text(),22,CREAM,0.45)
+	button(Rect2(195,27,34,36),"+",COLS[2],func():nav("shop"),true,25)
+	world3d.ui_surface(Rect2(285,18,237,58),Color("#69431f"),25)
+	world3d.ui_icon("coin",Rect2(292,24,44,44),0.45)
+	world3d.ui_text(Rect2(336,19,138,56),str(int(player.state.coins)),26,GOLD,0.45)
+	button(Rect2(480,27,34,36),"+",COLS[2],func():nav("shop"),true,25)
+	button(Rect2(55,509,430,85),"▶  PLAY  LEVEL %d" % int(player.state.level) if player.state.level<=10 else "REPLAY LEVELS",COLS[2],func(): start(int(player.state.level)) if player.state.level<=10 else nav("levels"),true,30)
+	panel(Rect2(30,605,480,49),WOOD,18)
+	world3d.ui_icon("levels",Rect2(39,612,36,36),0.35)
+	label(Rect2(81,610,140,38),str(maxi(0,int(player.state.level)-1))+" / 10",20,GOLD)
+	world3d.workshop_progress(Rect2(230,621,263,18),maxi(0,int(player.state.level)-1),10)
 	home_tile(Rect2(25,660,155,98),"LEVELS","levels",COLS[0],func():nav("levels"))
 	home_tile(Rect2(192,660,155,98),"SHOP","shop",COLS[1],func():nav("shop"))
 	home_tile(Rect2(359,660,155,98),"DAILY","chest",COLS[3],func():nav("daily"))
@@ -614,7 +623,7 @@ func home():
 	home_tile(Rect2(192,769,155,98),"ACHIEVEMENTS","ranking",COLS[1],func():nav("stats"))
 	home_tile(Rect2(359,769,155,98),"SETTINGS","settings",COLS[0],func():nav("settings"))
 	button(Rect2(30,882,480,46),"PROFILE  •  "+("Google" if account.signed_in() and player.state.profile.nickname=="Guest" else str(player.state.profile.nickname)),WOOD,func():nav("profile"),true,19)
-	label(Rect2(20,934,500,20),"Version "+str(ProjectSettings.get_setting("application/config/version")),16)
+	label(Rect2(20,934,500,20),"Version +str(ProjectSettings.get_setting("application/config/version")),16)
 
 func levels():
 	header("WORKSHOP MAP")
@@ -720,7 +729,7 @@ func frame(i: int,r: Rect2):
 		var n: int = a.word.length()
 		for j in range(n):
 			var q:=word_cell_rect(r,n,j)
-			world3d.ui_surface(q,Color("#fff2c8") if a.filled[j] else Color("#d3b681"),5,0.20)
+			world3d.ui_surface(q,Color("#fff5d8") if a.filled[j] else Color("#d8bc87"),5,0.20)
 			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "·",22,DARK,0.49)
 	elif i>=round.slots and ranked_attempt:
 		panel(r,DARK)
@@ -799,7 +808,7 @@ func game_screen():
 		var r:=reserve_cell_rect(round.capacity,i)
 		var filled: bool=i<round.reserve.size()
 		var danger: bool=i==round.capacity-1
-		var tint:=Color("#b34b3c") if danger else (Color("#f8dda4") if filled else DARK)
+		var tint:=Color("#a94031") if danger else (Color("#fff0c8") if filled else Color("#53351f"))
 		world3d.ui_surface(r,tint,12,0.20)
 		world3d.ui_text(r,round.reserve[i] if filled else ("!" if danger else "·"),29,DARK if filled and not danger else CREAM,0.49)
 	var play := round.status=="playing" and not busy and not leave_confirm and not more_boosters
@@ -809,9 +818,11 @@ func game_screen():
 		if k=="extra":usable=usable and round.capacity<6
 		if k=="clear":usable=usable and not round.reserve.is_empty()
 		if k=="hint":usable=usable and (hint_target=="" or not round.available(hint_target))
-		button(Rect2(20+i*125,831,120,58),"",COLS[i],func():use_booster(k),usable,16)
-		world3d.ui_icon(k,Rect2(24+i*125,836,48,48),0.43)
-		world3d.ui_text(Rect2(75+i*125,831,60,58),"×"+str(int(player.state[k])),22,CREAM,0.40)
+		touch_target(Rect2(20+i*125,826,120,65),func():use_booster(k),usable)
+		world3d.ui_surface(Rect2(47+i*125,826,65,65),COLS[i] if usable else DARK,32,0.10)
+		world3d.ui_icon(k,Rect2(53+i*125,832,53,53),0.43)
+		world3d.ui_surface(Rect2(95+i*125,861,38,25),Color("#7f3927"),11,0.48)
+		world3d.ui_text(Rect2(95+i*125,860,38,25),str(int(player.state[k])),18,CREAM,0.73)
 
 	button(Rect2(20,898,235,42),"MORE TOOLS",WOOD,show_more,play and not ranked_attempt,17)
 	button(Rect2(265,898,255,42),"CANCEL HAMMER" if hammer_mode else "LEAVE LEVEL",WOOD,cancel_hammer if hammer_mode else show_leave,play,17)
@@ -1297,7 +1308,7 @@ func render():
 	timer_label = null
 	queue_redraw()
 	if screen!="game" and screen!="home":
-		world3d.ui_surface(Rect2(12,100,516,842),Color("#56361f"),24,-0.35)
+		world3d.ui_surface(Rect2(12,100,516,842),Color("#744723"),28,-0.35)
 	match screen:
 		"home":home()
 		"levels":levels()

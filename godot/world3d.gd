@@ -124,27 +124,27 @@ func setup():
 	env.background_color=Color("#38241d")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("#f1e8da")
-	env.ambient_light_energy=0.37
+	env.ambient_light_energy=0.52
 	world_env.environment=env
 	add_child(world_env)
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees=Vector3(-35,-27,0)
 	key.light_color=Color("#ffedda")
-	key.light_energy=0.85
+	key.light_energy=0.93
 	key.shadow_enabled=true
 	add_child(key)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees=Vector3(-22,33,0)
 	fill.light_color=Color("#b6dcff")
-	fill.light_energy=0.34
+	fill.light_energy=0.43
 	add_child(fill)
 	stage=Node3D.new()
 	add_child(stage)
 	box(stage,Vector3(5.45,9.65,0.32),Vector3(0,0,-1.1),Color("#754829"))
 	for i in range(13):
-		var shade:=Color("#875432").lightened(float(i%3)*0.035)
+		var shade:=Color("#a26b38").lightened(float(i%3)*0.035)
 		var plank:=box(stage,Vector3(5.38,0.72,0.12),point(Vector2(270,30+i*75),-0.90),shade)
-		wood_finish(plank,shade.darkened(0.24))
+		wood_finish(plank,shade.darkened(0.12))
 		for j in range(3):
 			box(stage,Vector3(2.6+float(j%2),0.009,0.008),point(Vector2(235+float((i+j)%3)*20,12+i*75+j*17),-0.832),shade.darkened(0.24))
 		for x in [18,522]:
@@ -242,9 +242,9 @@ func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool, kind: int
 	shaft.visible=false
 	var glyph: String="★" if kind==BoltRound.JOKER else letter
 	var size:=0.18 if glyph.length()>1 else 0.245
-	var face:=text_mesh(n,glyph,size,Vector3(0,-size*0.31,0.176),Color("#38291e"))
+	var face:=text_mesh(n,glyph,size,Vector3(0,-size*0.31,0.176),Color("#233b51"))
 	face.name="Letter"
-	face.material_override=flat_material(Color("#38291e"),false)
+	face.material_override=flat_material(Color("#233b51"),false)
 	face.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not ornament_meshes.has("screw_bevel"):
 		var bevel_ring:=TorusMesh.new()
@@ -453,10 +453,10 @@ func show_screen(page: String, colors: Array):
 	decor_page=page
 	clear_node(decor)
 	if page=="game":
-		var tray:=box(decor,Vector3(5.14,4.39,0.32),point(Vector2(270,514),-0.55),Color("#59301b"))
+		var tray:=mesh(decor,rounded_mesh(514,439,30,0.32),Color("#59301b"),point(Vector2(270,514),-0.55))
 		wood_finish(tray,Color("#754527"))
-		var felt:=box(decor,Vector3(4.85,4.13,0.10),point(Vector2(270,514),-0.35),Color("#9c5526"))
-		wood_finish(felt,Color("#a25b2a"))
+		var felt:=mesh(decor,rounded_mesh(485,413,24,0.10),Color("#b17537"),point(Vector2(270,514),-0.35))
+		wood_finish(felt,Color("#b77b42"))
 		for x in [22,518]:
 			var rail:=box(decor,Vector3(0.15,4.22,0.20),point(Vector2(x,514),-0.30),Color("#b97935"),0.22)
 			polish(rail,Color("#b97935"),0.1,0.72)
@@ -497,13 +497,13 @@ func show_screen(page: String, colors: Array):
 		# A raised demonstration jig in the center of the workshop.
 		var jig:=Node3D.new()
 		decor.add_child(jig)
-		jig.position=point(Vector2(270,367),0.10)
-		jig.rotation=Vector3(-0.12,0.11,-0.08)
-		var foundation:=mesh(jig,rounded_mesh(390,222,24,0.27),Color("#4d2917"),Vector3.ZERO)
+		jig.position=point(Vector2(270,355),0.10)
+		jig.rotation=Vector3(-0.05,0.06,-0.025)
+		var foundation:=mesh(jig,rounded_mesh(397,292,38,0.27),Color("#4d2917"),Vector3.ZERO)
 		wood_finish(foundation,Color("#80502a"))
-		var edge:=mesh(jig,rounded_mesh(376,208,20,0.12),Color("#cf9c4c"),Vector3(0,0,0.17))
+		var edge:=mesh(jig,rounded_mesh(383,278,35,0.12),Color("#cf9c4c"),Vector3(0,0,0.17))
 		polish(edge,Color("#cf9c4c"),0.2,0.9)
-		var table:=mesh(jig,rounded_mesh(357,189,16,0.14),Color("#926533"),Vector3(0,0,0.25))
+		var table:=mesh(jig,rounded_mesh(365,260,30,0.14),Color("#926533"),Vector3(0,0,0.25))
 		wood_finish(table,Color("#a57442"))
 		for x in [-1.6,1.6]:
 			for y in [-0.77,0.77]:
@@ -513,7 +513,7 @@ func show_screen(page: String, colors: Array):
 		var demo:=Node3D.new()
 		jig.add_child(demo)
 		demo.position=Vector3(0,0,0.49)
-		demo.scale=Vector3.ONE*0.45
+		demo.scale=Vector3.ONE*0.72
 		var robot=JSON.parse_string(FileAccess.get_file_as_string("res://levels/level_002.json"))
 		if robot is Dictionary and robot.get("figure","")=="robot":
 			for part in robot.plates:
@@ -532,7 +532,7 @@ func show_screen(page: String, colors: Array):
 					var index:=group.find(b)
 					var v: Vector2=geo.holes[index]
 					screw(n,Vector3(v.x*SCALE_PX,-v.y*SCALE_PX,0.105),String(b.letter),false)
-		build_logo(decor,point(Vector2(270,187),1.8),1.0)
+		build_logo(decor,point(Vector2(270,154),1.8),1.0)
 
 # Rounded rectangles are actual polygonal solids with separate brass rims and caps.
 func rounded_outline(width: float, height: float, radius: float) -> Array:
@@ -562,9 +562,9 @@ func ui_surface(rect: Rect2, color: Color, radius: float=15.0, depth_offset: flo
 	var backing:=mesh(n,rounded_mesh(width,height,radius,0.23),color.darkened(0.64),Vector3(0,-0.055,-0.065))
 	polish(backing,color.darkened(0.64),0.0,0.0)
 	var rim:=mesh(n,rounded_mesh(width,height,radius,0.16),Color("#d9a34d"),Vector3(0,0,0.03),0.55)
-	polish(rim,Color("#d9a34d"),0.2,0.83)
+	polish(rim,Color("#e9b557"),0.55,0.95)
 	var cap:=mesh(n,rounded_mesh(maxf(2,width-10),maxf(2,height-10),maxf(1,radius-5),0.15),color,Vector3(0,0,0.12))
-	polish(cap,color,0.52 if color.v>0.25 else 0.10,0.0)
+	polish(cap,color,0.82 if color.v>0.25 else 0.20,0.0,0.55 if color.s>0.36 else 0.0)
 	return n
 
 func ui_text(rect: Rect2, value: String, fs: int, color: Color, offset: float=0.29) -> MeshInstance3D:
@@ -977,12 +977,25 @@ func build_logo(parent: Node3D,pos: Vector3,factor: float=1.0) -> Node3D:
 	sign.name="BoltivoxLogo"
 	sign.position=pos
 	sign.scale=Vector3.ONE*factor
+	# A sculpted gear behind the title, like the original logo concept.
+	var gear:=Node3D.new()
+	sign.add_child(gear)
+	gear.position=Vector3(0,0.54,-0.18)
+	var gear_outline: Array=[]
+	for i in range(48):
+		var angle:=float(i)*TAU/48.0
+		var radius:=77.0 if i%4 in [0,1] else 65.0
+		gear_outline.append(Vector2(cos(angle),sin(angle))*radius)
+	if not ornament_meshes.has("logo_gear"):
+		ornament_meshes["logo_gear"]=BoltMetalwork.beveled(gear_outline,[],0.22,2.0)
+	var cog:=mesh(gear,ornament_meshes["logo_gear"],Color("#b4c2c8"),Vector3.ZERO,0.65)
+	polish(cog,Color("#b4c2c8"),0.50,0.0)
 	var back:=mesh(sign,rounded_mesh(486,144,27,0.28),Color("#44271b"),Vector3.ZERO)
 	polish(back,Color("#44271b"),0.15,0.0)
 	var rim:=mesh(sign,rounded_mesh(478,139,24,0.16),Color("#dba848"),Vector3(0,0,0.13))
 	polish(rim,Color("#dba848"),0.4,0.95)
 	var face:=mesh(sign,rounded_mesh(458,119,18,0.16),Color("#8a4b24"),Vector3(0,0,0.22))
-	wood_finish(face,Color("#512912"))
+	wood_finish(face,Color("#81451c"))
 	for x in [-2.09,2.09]:
 		for y in [-0.45,0.45]:
 			var cap:=cylinder(sign,0.076,0.07,Vector3(x,y,0.35),Color("#eac167"),0.5)

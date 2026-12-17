@@ -23,7 +23,7 @@ void fragment() {
  float glint_pos = (p.y-0.60+0.16*p.x)*5.5;
  float glint = exp(-glint_pos*glint_pos)*face;
  float rim = smoothstep(0.79,1.0,edge)*face;
- col = mix(col,vec3(0.92,0.97,1.0),gleam*0.42*glint);
+ col = mix(col,vec3(0.96,0.98,1.0),gleam*0.55*glint);
  col = mix(col,base_color.rgb*1.26,rim*0.22);
  vec3 brass = mix(vec3(0.72,0.31,0.025),vec3(1.0,0.87,0.42),upper);
  brass = mix(brass,vec3(1.0,0.95,0.63),glint*0.85);

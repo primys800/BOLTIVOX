@@ -6,7 +6,18 @@ const TIME_PRICES={6:5000,12:9000,24:16000}
 const AUDIT_FIELDS=["coins","earned","level","slots","lives","next_life","infinite_until","hint","undo","shuffle","hammer","extra","magnet","clear","rescue"]
 const AUDIT_LIMIT=128
 var audit_baseline: Dictionary={}
-var state: Dictionary = {"lives":5,"coins":300,"level":1,"slots":2,"hint":3,"undo":0,"shuffle":0,"hammer":0,"extra":1,"magnet":2,"clear":1,"rescue":0,"next_life":0,"infinite_until":0,"last_seen":0,"session":{},"campaign_revision":3,"legacy_level":1,"schema_version":6,"economy_history":[],"balance_revision":2,"rank_proofs":{},"daily_day":-1,"daily_index":0,"daily_won_day":-1,"daily_streak":0,"daily_total":0,"wins":0,"losses":0,"words_total":0,"bolts_total":0,"earned":0,"boosters_used":0,"streak":0,"best_streak":0,"play_seconds":0,"achievements":{},"clean_wins":0,"hard_clean":0,"settings":{"music":60,"sfx":80,"vibration":true,"quality":"HIGH","reduced":false,"language":"en"},"profile":{"nickname":"Guest","avatar":0}}
+var state: Dictionary = {"lives":5,"coins":300,"level":1,"slots":2,"hint":3,"undo":0,"shuffle":0,"hammer":0,"extra":1,"magnet":2,"clear":1,"rescue":0,"next_life":0,"infinite_until":0,"last_seen":0,"session":{},"campaign_revision":3,"legacy_level":1,"schema_version":6,"economy_history":[],"balance_revision":2,"rank_proofs":{},"retry_variants":{},"daily_day":-1,"daily_index":0,"daily_won_day":-1,"daily_streak":0,"daily_total":0,"wins":0,"losses":0,"words_total":0,"bolts_total":0,"earned":0,"boosters_used":0,"streak":0,"best_streak":0,"play_seconds":0,"achievements":{},"clean_wins":0,"hard_clean":0,"settings":{"music":60,"sfx":80,"vibration":true,"quality":"HIGH","reduced":false,"language":"en"},"profile":{"nickname":"Guest","avatar":0}}
+
+func level_variant(id: int) -> int:
+	if id<1 or id>10 or not state.retry_variants is Dictionary:return 0
+	var value=state.retry_variants.get(str(id),0)
+	if not (value is int or value is float) or not is_finite(float(value)):return 0
+	return posmod(int(value),BoltVariants.COUNT)
+
+func advance_variant(id: int, current: int):
+	if id<1 or id>10:return
+	if not state.retry_variants is Dictionary:state.retry_variants={}
+	state.retry_variants[str(id)]=posmod(current+1,BoltVariants.COUNT)
 
 func economy_snapshot() -> Dictionary:
 	var result: Dictionary={}
@@ -124,6 +135,11 @@ func load_save():
 							if parsed[k].has(field):state[k][field]=parsed[k][field]
 					else:state[k] = parsed[k]
 	state.schema_version=6
+	var clean_variants: Dictionary={}
+	for id in range(1,11):
+		var value:=level_variant(id)
+		if value!=0:clean_variants[str(id)]=value
+	state.retry_variants=clean_variants
 	if not state.economy_history is Array:state.economy_history=[]
 	while state.economy_history.size()>AUDIT_LIMIT:state.economy_history.pop_front()
 	audit_baseline=economy_snapshot()
@@ -246,7 +262,7 @@ func validated_backup(data: Dictionary) -> Dictionary:
 	if level<1 or level>11:return {}
 	var copy: Dictionary=state.duplicate(true)
 	for k in copy:
-		if not data.has(k) or k in ["schema_version","session","rank_proofs","economy_history"]:continue
+		if not data.has(k) or k in ["schema_version","session","rank_proofs","economy_history","retry_variants"]:continue
 		var value=data[k]
 		if k=="settings":
 			if not value is Dictionary: return {}

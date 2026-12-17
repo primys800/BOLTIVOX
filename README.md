@@ -81,3 +81,5 @@ Spark phase 4: Android CI now supports an owner-managed persistent keystore via 
 Device 0.30.0 feedback reopened visuals and mechanics. First corrective commit adds a current-transform plate/screw occlusion test to picking and ordinary taps, reduces damping for hanging pieces, and adds a controlled swing geometry fixture. Static dependencies still exist and the ten live physical routes must be revalidated; visual rebuild outstanding. See Docs/DEVICE_ACCEPTANCE_0.30.md. No new final release.
 
 Phone feedback #3: native encrypted Firebase refresh-session persistence and startup restoration added. Credentials are not stored in the game save or cloud backup. Temporary network failure no longer discards the account. Actual Android Keystore and Google restart acceptance pending.
+
+Campaign retry variants: 5 sets per level, persist retry index and in-progress variant, rebuild same set on restore/undo, and keep ranked/daily canonical. Core tests cover alternate solutions and letter conservation. First approved-style material pass adds lit enamel, silver screw caps and wooden board; visual acceptance remains open.

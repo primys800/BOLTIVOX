@@ -4,6 +4,7 @@ class_name BoltWorld3D
 const SCALE_PX = 0.01
 const POLISHED=preload("res://art/polished.gdshader")
 const WOOD_SHADER=preload("res://art/wood.gdshader")
+const ENAMEL_SHADER=preload("res://art/enamel.gdshader")
 var camera: Camera3D
 var stage: Node3D
 var board: Node3D
@@ -218,7 +219,9 @@ func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool, kind: int
 	n.position=offset
 	cylinder(n,0.245,0.075,Vector3(0,0,0),Color("#e6ad39"),0.62)
 	cylinder(n,0.202,0.10,Vector3(0,0,0.075),Color("#bcd6ed") if icy else Color("#dde5e8"),0.48)
-	cylinder(n,0.169,0.014,Vector3(0,0,0.133),Color("#ffe18b") if kind==BoltRound.JOKER else (Color("#e0f1ff") if icy else Color("#f4efde")),0.05)
+	var cap_color:=Color("#ffe18b") if kind==BoltRound.JOKER else (Color("#e0f1ff") if icy else Color("#e5e7e9"))
+	var cap:=cylinder(n,0.169,0.014,Vector3(0,0,0.133),cap_color,0.35)
+	polish(cap,cap_color,0.86,0.0)
 	# Same six machined notches and transforms, one surface instead of six draws.
 	if not ornament_meshes.has("screw_notches"):
 		var source:=BoxMesh.new()
@@ -452,8 +455,8 @@ func show_screen(page: String, colors: Array):
 	if page=="game":
 		var tray:=box(decor,Vector3(5.14,4.39,0.32),point(Vector2(270,514),-0.55),Color("#59301b"))
 		wood_finish(tray,Color("#754527"))
-		var felt:=box(decor,Vector3(4.85,4.13,0.10),point(Vector2(270,514),-0.35),Color("#263b45"))
-		polish(felt,Color("#263b45"),0.0,0.0)
+		var felt:=box(decor,Vector3(4.85,4.13,0.10),point(Vector2(270,514),-0.35),Color("#9c5526"))
+		wood_finish(felt,Color("#a25b2a"))
 		for x in [22,518]:
 			var rail:=box(decor,Vector3(0.15,4.22,0.20),point(Vector2(x,514),-0.30),Color("#b97935"),0.22)
 			polish(rail,Color("#b97935"),0.1,0.72)
@@ -482,7 +485,7 @@ func show_screen(page: String, colors: Array):
 		var pegs:=MultiMeshInstance3D.new()
 		pegs.name="PegHoleBatch"
 		pegs.multimesh=batch
-		pegs.material_override=mat(Color("#182830"))
+		pegs.material_override=mat(Color("#78421f"))
 		decor.add_child(pegs)
 		for y in range(330,710,20):
 			for x in [42,498]:
@@ -1108,7 +1111,20 @@ func workshop_detail():
 
 # Local curved acrylic finish on the existing physical plate mesh.
 func enamel(node: MeshInstance3D,color: Color):
-	polish(node,color,0.70,0.0,0.92)
+	# Colored machined parts now receive actual directional lighting/shadows;
+	# the highlight bands add lacquer depth without an environment texture.
+	var size:=node.mesh.get_aabb().size
+	var half:=Vector2(maxf(0.01,size.x*0.5),maxf(0.01,size.y*0.5))
+	var key: String="enamel:"+str(color)+":"+str(half)
+	if not finish_cache.has(key):
+		var material:=ShaderMaterial.new()
+		material.shader=ENAMEL_SHADER
+		material.set_shader_parameter("base_color",color)
+		material.set_shader_parameter("half_size",half)
+		if finish_cache.size()>=512:finish_cache.clear()
+		finish_cache[key]=material
+	node.material_override=finish_cache[key]
+	node.set_meta("original_color",color)
 
 # Reject malformed/non-finite local save transforms before feeding the physics engine.
 func valid_plate_pose(pose) -> bool:

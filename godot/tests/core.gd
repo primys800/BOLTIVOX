@@ -16,6 +16,22 @@ func _initialize():
 					break
 			check(r.status=="won" and r.reserve.is_empty(),"level %d / %d slots"%[i,slots])
 			check(r.letter_balance_ok(),"letter conservation at win %d / %d"%[i,slots])
+		var previous: Array=data.words
+		var seen: Array=[data.words]
+		for variant in range(1,BoltVariants.COUNT):
+			var alternate:=BoltVariants.build(data,variant)
+			check(not alternate.is_empty(),"retry variant generated %d/%d"%[i,variant])
+			if alternate.is_empty():continue
+			check(alternate.words!=previous and not seen.has(alternate.words),"new word set %d/%d"%[i,variant])
+			seen.append(alternate.words)
+			previous=alternate.words
+			check(alternate.plates==data.plates and alternate.solution==data.solution and alternate.bolts.size()==data.bolts.size(),"same physical layout %d/%d"%[i,variant])
+			check(BoltVariants.build(data,variant)==alternate,"retry deterministic restore %d/%d"%[i,variant])
+			for slots in [2,3,4]:
+				var retry:=BoltRound.new(alternate,slots)
+				for id in alternate.solution:
+					if not retry.tap(id):break
+				check(retry.status=="won" and retry.letter_balance_ok(),"retry solution %d/%d/%d"%[i,variant,slots])
 		# Random legal play, including losing runs, must conserve every letter.
 		var rng:=RandomNumberGenerator.new()
 		rng.seed=600+i
@@ -59,6 +75,11 @@ func _initialize():
 	r.tap("b11")
 	check(r.status=="lost","sixth letter loses")
 	var p := BoltPlayer.new()
+	check(p.level_variant(1)==0,"first attempt original words")
+	p.advance_variant(1,0)
+	check(p.level_variant(1)==1 and p.level_variant(2)==0,"retry rotation scoped to level")
+	p.advance_variant(1,BoltVariants.COUNT-1)
+	check(p.level_variant(1)==0,"retry rotation wraps")
 	p.lose(100000,false)
 	check(p.state.lives==4,"life loss")
 	p.refresh(101799)

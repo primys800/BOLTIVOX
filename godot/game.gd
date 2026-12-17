@@ -47,6 +47,7 @@ var keyboard_uk := false
 var audio: BoltAudio
 var daily_date := -1
 var ranked_attempt := false
+var retry_variant := 0
 var attempt_boosts := 0
 var result_recorded := false
 var stats_page := 0
@@ -160,7 +161,11 @@ func restore_session():
 		ranked_attempt=false
 		return
 	result_recorded=false
-	var data := load_level(int(state.id))
+	retry_variant=int(state.get("retry_variant",0))
+	if retry_variant<0 or retry_variant>=BoltVariants.COUNT or ((ranked_attempt or daily_date>=0) and retry_variant!=0):
+		player.state.session={}
+		return
+	var data := BoltVariants.build(load_level(int(state.id)),retry_variant)
 	if data.is_empty() or int(state.get("layout_revision",1))!=int(data.get("layout_revision",1)):
 		player.state.session={}
 		return
@@ -191,7 +196,7 @@ func restore_session():
 
 func save_game():
 	if round != null and screen == "game" and round.status != "won":
-		player.state.session = {"revision":3,"layout_revision":int(round.data.get("layout_revision",1)),"id":level_id,"slots":start_slots,"moves":journal.duplicate(),"thawed":thawed.duplicate(),"protection":protected_start,"undo":undo_state.duplicate(true),"poses":world3d.capture_poses(),"daily_date":daily_date,"ranked_attempt":ranked_attempt,"attempt_boosts":attempt_boosts}
+		player.state.session = {"revision":3,"layout_revision":int(round.data.get("layout_revision",1)),"id":level_id,"slots":start_slots,"moves":journal.duplicate(),"thawed":thawed.duplicate(),"protection":protected_start,"undo":undo_state.duplicate(true),"poses":world3d.capture_poses(),"daily_date":daily_date,"ranked_attempt":ranked_attempt,"attempt_boosts":attempt_boosts,"retry_variant":retry_variant}
 	else:
 		player.state.session = {}
 	player.save()
@@ -208,7 +213,8 @@ func start(id: int, challenge_day: int=-1, ranked: bool=false):
 		notice = "No lives. Wait or refill."
 		render()
 		return
-	var data := load_level(id)
+	retry_variant=0 if ranked or challenge_day>=0 else player.level_variant(id)
+	var data := BoltVariants.build(load_level(id),retry_variant)
 	if data.is_empty():
 		return
 	attempt_generation+=1
@@ -297,7 +303,7 @@ func after_action():
 		player.record_result(true,round.completed,round.removed.size(),not round.ever_reserved,int(round.data.reward)>=150 and attempt_boosts==0)
 		result_recorded=true
 		world3d.celebration(Vector2(270,350),bool(player.state.settings.reduced))
-		if daily_date<0 and start_slots==2 and attempt_boosts==0 and round.slots==2:
+		if daily_date<0 and retry_variant==0 and start_slots==2 and attempt_boosts==0 and round.slots==2:
 			player.record_proof(level_id,journal)
 		audio.effect("win")
 	elif round.status=="lost":audio.effect("lose")
@@ -318,6 +324,7 @@ func end_attempt(retry: bool):
 	if round.status != "won" and not result_recorded:
 		player.lose(player.now(),protected_start)
 		player.record_result(false,round.completed,round.removed.size(),false,false)
+		if daily_date<0 and not ranked_attempt:player.advance_variant(level_id,retry_variant)
 		result_recorded=true
 	player.state.session = {}
 	player.save()
@@ -408,7 +415,9 @@ func use_undo():
 	if screen!="game" or busy or round==null or round.status=="won" or player.state.undo<=0 or undo_state.is_empty():return
 	var length:=int(undo_state.get("length",-1))
 	if length<0 or length!=journal.size()-1:return
-	var restored:=BoltRound.new(load_level(level_id),start_slots)
+	var initial:=BoltVariants.build(load_level(level_id),retry_variant)
+	if initial.is_empty():return
+	var restored:=BoltRound.new(initial,start_slots)
 	for i in range(length):
 		if not restored.apply(journal[i]):return
 	if restored.status!="playing":return

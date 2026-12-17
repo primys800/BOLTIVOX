@@ -145,23 +145,95 @@ func setup():
 	add_child(fill)
 	stage=Node3D.new()
 	add_child(stage)
-	box(stage,Vector3(5.45,9.65,0.32),Vector3(0,0,-1.1),Color("#754829"))
-	for i in range(13):
-		var shade:=Color("#8d5631").lightened(float(i%3)*0.025)
-		var plank:=box(stage,Vector3(5.38,0.72,0.12),point(Vector2(270,30+i*75),-0.90),shade)
-		wood_finish(plank,shade)
-		for j in range(3):
-			box(stage,Vector3(2.6+float(j%2),0.009,0.008),point(Vector2(235+float((i+j)%3)*20,12+i*75+j*17),-0.832),shade.darkened(0.24))
-		for x in [18,522]:
-			cylinder(stage,0.047,0.035,point(Vector2(x,30+i*75),-0.80),Color("#b18a57"),0.5)
-	for x in [-2.55,2.55]:
-		box(stage,Vector3(0.13,9.6,0.22),Vector3(x,0,-0.79),Color("#bd894e"),0.35)
+	build_workshop_room()
+
 	decor=Node3D.new()
 	add_child(decor)
 	panel_nodes=Node3D.new()
 	add_child(panel_nodes)
 	effects=Node3D.new()
 	add_child(effects)
+
+# Persistent real 3D workshop. All gameplay and touch targets remain independent.
+func build_workshop_room():
+	var wall:=box(stage,Vector3(5.65,9.9,0.18),Vector3(0,0,-1.85),Color("#493129"))
+	wood_finish(wall,Color("#654639"))
+	# Deep blue daylight window with modeled mullions and a softly layered garden.
+	var window:=Node3D.new()
+	stage.add_child(window)
+	window.position=point(Vector2(270,248),-1.53)
+	var surround:=mesh(window,rounded_mesh(508,478,22,0.18),Color("#754524"),Vector3.ZERO)
+	wood_finish(surround,Color("#885632"))
+	var sky:=mesh(window,rounded_mesh(482,452,12,0.10),Color("#3d9ad2"),Vector3(0,0,0.13))
+	polish(sky,Color("#55b3e2"),0.15,0.0)
+	for i in range(18):
+		var tree:=SphereMesh.new()
+		tree.radius=0.31+0.08*float(i%3)
+		tree.height=tree.radius*2.0
+		tree.radial_segments=12
+		tree.rings=6
+		var x: float=-2.1+float(i%9)*0.51
+		var y: float=-1.65+float((i*7)%5)*0.34
+		var foliage:=mesh(window,tree,Color(["#5f9a45","#8db453","#316b55"][i%3]),Vector3(x,y,0.22+float(i/9)*0.045))
+		foliage.scale=Vector3(1.05,1.5,0.12)
+		foliage.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for x in [-2.43,-0.82,0.82,2.43]:
+		var mullion:=box(window,Vector3(0.12,4.66,0.20),Vector3(x,0,0.31),Color("#9c653c"))
+		wood_finish(mullion,Color("#98613b"))
+	for y in [-2.27,-0.75,0.75,2.27]:
+		var crossbar:=box(window,Vector3(4.98,0.12,0.20),Vector3(0,y,0.33),Color("#ab7344"))
+		wood_finish(crossbar,Color("#a26b40"))
+	# Warm wooden workbench instead of wall-to-wall identical planks.
+	for i in range(7):
+		var plank:=box(stage,Vector3(5.62,0.80,0.16),point(Vector2(270,490+i*77),-1.05),Color("#a66835"))
+		wood_finish(plank,Color("#a76b38").lightened(float(i%3)*0.045))
+	var lip:=box(stage,Vector3(5.55,0.15,0.38),point(Vector2(270,735),-0.86),Color("#a76b38"))
+	wood_finish(lip,Color("#ad6d38"))
+	# Pendulum lamp: conical metal shade, brass rim and luminous warm bulb.
+	var lamp:=Node3D.new()
+	stage.add_child(lamp)
+	lamp.position=point(Vector2(64,158),-0.62)
+	var cord:=box(lamp,Vector3(0.035,1.12,0.035),Vector3(0,0.79,0),Color("#402a23"))
+	cord.material_override=flat_material(Color("#402a23"),false)
+	var shade:=CylinderMesh.new()
+	shade.top_radius=0.10
+	shade.bottom_radius=0.53
+	shade.height=0.36
+	shade.radial_segments=32
+	var dome:=mesh(lamp,shade,Color("#354452"),Vector3(0,0.17,0),0.55)
+	polish(dome,Color("#46556a"),0.54)
+	var collar:=CylinderMesh.new()
+	collar.top_radius=0.54
+	collar.bottom_radius=0.54
+	collar.height=0.045
+	var rim:=mesh(lamp,collar,Color("#e9a94a"),Vector3(0,-0.015,0),0.4)
+	polish(rim,Color("#e9a94a"),0.4,0.75)
+	var bulb:=SphereMesh.new()
+	bulb.radius=0.16
+	bulb.height=0.25
+	var glowing:=mesh(lamp,bulb,Color("#fff1b0"),Vector3(0,-0.085,0.03))
+	var luminous:=StandardMaterial3D.new()
+	luminous.albedo_color=Color("#fff1b0")
+	luminous.emission_enabled=true
+	luminous.emission=Color("#ffc456")
+	luminous.emission_energy_multiplier=1.15
+	glowing.material_override=luminous
+	# Sculpted leaf clusters at the frame corners, outside the screw hit area.
+	for side in [-1,1]:
+		for i in range(10):
+			var leaf:=SphereMesh.new()
+			leaf.radius=0.22
+			leaf.height=0.44
+			leaf.radial_segments=16
+			leaf.rings=8
+			var px: float=270.0+side*(236.0-float(i%3)*17.0)
+			var py: float=34.0+float(i)*13.0
+			var color:=Color(["#7fbd2d","#4f9827","#a6c83b"][i%3])
+			var blade:=mesh(stage,leaf,color,point(Vector2(px,py),-0.32+float(i%3)*0.035))
+			blade.scale=Vector3(0.63,1.35,0.24)
+			blade.rotation.z=float(side)*(-0.7+float(i%4)*0.31)
+			polish(blade,color,0.3)
+			blade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func clear_node(n: Node3D):
 	for child in n.get_children():
@@ -470,16 +542,30 @@ func show_screen(page: String, colors: Array):
 	decor_page=page
 	clear_node(decor)
 	if page=="game":
+		# Gear-shaped wooden fixture behind the actual removable plates.
+		var teeth: Array=[]
+		for i in range(80):
+			var angle:=float(i)*TAU/80.0
+			var radius:=205.0 if i%5 in [1,2,3] else 186.0
+			teeth.append(Vector2(cos(angle)*radius,sin(angle)*radius))
+		if not ornament_meshes.has("workshop_gear"):
+			ornament_meshes["workshop_gear"]=BoltMetalwork.beveled(teeth,[],0.22,3.0)
+		var gear:=mesh(decor,ornament_meshes["workshop_gear"],Color("#b87839"),point(Vector2(270,515),-0.54))
+		wood_finish(gear,Color("#ba7a40"))
 		var tray:=mesh(decor,rounded_mesh(514,439,30,0.32),Color("#59301b"),point(Vector2(270,514),-0.55))
 		wood_finish(tray,Color("#754527"))
+		tray.visible=false
 		var felt:=mesh(decor,rounded_mesh(485,413,24,0.10),Color("#b17537"),point(Vector2(270,514),-0.35))
 		wood_finish(felt,Color("#8b5029"))
+		felt.visible=false
 		for x in [22,518]:
 			var rail:=box(decor,Vector3(0.15,4.22,0.20),point(Vector2(x,514),-0.30),Color("#b97935"),0.22)
 			polish(rail,Color("#b97935"),0.1,0.72)
+			rail.visible=false
 		for y in [299,728]:
 			var rail:=box(decor,Vector3(5.0,0.14,0.20),point(Vector2(270,y),-0.30),Color("#b97935"),0.22)
 			polish(rail,Color("#b97935"),0.1,0.72)
+			rail.visible=false
 		for x in [34,506]:
 			for y in [311,716]:
 				var bolt:=cylinder(decor,0.075,0.035,point(Vector2(x,y),-0.16),Color("#d6a757"),0.45)
@@ -504,9 +590,11 @@ func show_screen(page: String, colors: Array):
 		pegs.multimesh=batch
 		pegs.material_override=flat_material(Color("#603b25"),false)
 		decor.add_child(pegs)
+		pegs.visible=false
 		for y in range(330,710,20):
 			for x in [42,498]:
-				box(decor,Vector3(0.09 if y%60==30 else 0.045,0.013,0.012),point(Vector2(x,y),-0.22),Color("#a38a63"))
+				var tick:=box(decor,Vector3(0.09 if y%60==30 else 0.045,0.013,0.012),point(Vector2(x,y),-0.22),Color("#a38a63"))
+				tick.visible=false
 		return
 	if page=="home":
 		workshop_props()
@@ -577,12 +665,12 @@ func ui_surface(rect: Rect2, color: Color, radius: float=15.0, depth_offset: flo
 	n.position=point(rect.get_center(),hud_depth+depth_offset)
 	var width:=rect.size.x
 	var height:=rect.size.y
-	var backing:=mesh(n,rounded_mesh(width,height,radius,0.23),color.darkened(0.64),Vector3(0,-0.055,-0.065))
-	polish(backing,color.darkened(0.64),0.0,0.0)
+	var backing:=mesh(n,rounded_mesh(width,height,radius,0.23),color.darkened(0.46),Vector3(0,-0.035,-0.065))
+	polish(backing,color.darkened(0.46),0.12,0.0)
 	var rim:=mesh(n,rounded_mesh(width,height,radius,0.16),Color("#d9a34d"),Vector3(0,0,0.03),0.55)
 	polish(rim,Color("#e9b557"),0.55,0.95)
 	var cap:=mesh(n,rounded_mesh(maxf(2,width-10),maxf(2,height-10),maxf(1,radius-5),0.15),color,Vector3(0,0,0.12))
-	polish(cap,color,0.82 if color.v>0.25 else 0.20,0.0,0.55 if color.s>0.36 else 0.0)
+	polish(cap,color,0.95 if color.v>0.25 else 0.20,0.0,0.86 if color.s>0.36 else 0.0)
 	return n
 
 func ui_text(rect: Rect2, value: String, fs: int, color: Color, offset: float=0.29) -> MeshInstance3D:

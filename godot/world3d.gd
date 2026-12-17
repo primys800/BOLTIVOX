@@ -125,19 +125,19 @@ func setup():
 	env.background_color=Color("#38241d")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("#f1e8da")
-	env.ambient_light_energy=0.34
+	env.ambient_light_energy=0.49
 	world_env.environment=env
 	add_child(world_env)
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees=Vector3(-35,-27,0)
 	key.light_color=Color("#ffedda")
-	key.light_energy=0.70
+	key.light_energy=0.86
 	key.shadow_enabled=true
 	add_child(key)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees=Vector3(-22,33,0)
 	fill.light_color=Color("#b6dcff")
-	fill.light_energy=0.26
+	fill.light_energy=0.32
 	add_child(fill)
 	stage=Node3D.new()
 	add_child(stage)
@@ -245,10 +245,14 @@ func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool, kind: int
 	mesh(shaft,thread_mesh,Color("#dbe2e5"),Vector3.ZERO,0.68,0.25)
 	shaft.visible=false
 	var glyph: String="★" if kind==BoltRound.JOKER else letter
-	var size:=0.18 if glyph.length()>1 else 0.245
-	var face:=text_mesh(n,glyph,size,Vector3(0,-size*0.31,0.176),Color("#233b51"))
+	var size:=0.18 if glyph.length()>1 else 0.27
+	var face:=text_mesh(n,glyph,size,Vector3(0,0,0.183),Color("#142839"))
+	# Center the actual glyph bounds on the chrome crown rather than the font baseline.
+	var glyph_center:=face.mesh.get_aabb().get_center()
+	face.position.x=-glyph_center.x
+	face.position.y=-glyph_center.y
 	face.name="Letter"
-	face.material_override=flat_material(Color("#233b51"),false)
+	face.material_override=flat_material(Color("#142839"),false)
 	face.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not ornament_meshes.has("screw_bevel"):
 		var bevel_ring:=TorusMesh.new()

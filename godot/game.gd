@@ -48,6 +48,7 @@ var leave_confirm := false
 var more_boosters := false
 var game_settings_open:=false
 var game_store_open:=false
+var physical_access_clock:=0.0
 var hammer_mode := false
 var undo_state: Dictionary = {}
 var shop_page := 0
@@ -127,6 +128,12 @@ func _ready():
 func _process(delta):
 	# Picking uses the current world-space projection only on a real input event.
 	# anchors are membership/snapshot data, not an every-frame projection cache.
+	# A hanging sheet can uncover a lower letter without a new input event.
+	physical_access_clock+=delta
+	if physical_access_clock>=.12:
+		physical_access_clock=0.0
+		if screen=="game" and round!=null and round.status=="playing":
+			world3d.refresh_specials(round,not ranked_attempt)
 	if screen=="game" and round!=null and round.status=="playing" and not leave_confirm and not more_boosters and not game_settings_open and not game_store_open:
 		play_clock+=minf(delta,0.25)
 		if play_clock>=1.0:
@@ -294,7 +301,7 @@ func spawn_board(poses: Dictionary={}):
 	discard_board()
 	shown_wave=round.wave()
 	world3d.make_board(round,level_id if daily_date<0 else 1+posmod(daily_date+level_id*2,5),COLS,thawed,poses)
-	world3d.refresh_specials(round)
+	world3d.refresh_specials(round,not ranked_attempt)
 	for id in world3d.screw_by_id:
 		anchors[id]=world3d.pixel(id)
 
@@ -306,12 +313,13 @@ func tap(id: String, magnet := false):
 		return
 	if busy or round.status != "playing":
 		return
-	if not magnet and (not round.available(id) or not world3d.physically_accessible(id)):
+	if not magnet and not world3d.can_pick(id,round,not ranked_attempt):
 		return
+	var swing_move: bool=not magnet and not round.available(id)
 	if not magnet and int(round.by_id[id].get("kind",BoltRound.NORMAL))==BoltRound.ICE and not thawed.has(id):
 		thawed[id] = true
 		world3d.thaw(id)
-		world3d.refresh_specials(round)
+		world3d.refresh_specials(round,not ranked_attempt)
 		audio.effect("ice")
 		audio.haptic()
 		save_game()
@@ -321,10 +329,10 @@ func tap(id: String, magnet := false):
 	var frames_before: Array=round.active.duplicate(true)
 	var reserve_before: Array=round.reserve.duplicate()
 	var before:=snapshot_undo()
-	if not (round.magnet(id) if magnet else round.tap(id)):
-		return
+	var collected: bool=round.magnet(id) if magnet else (round.tap_swing(id) if swing_move else round.tap(id))
+	if not collected:return
 	undo_state=before
-	journal.append("@magnet:"+id if magnet else id)
+	journal.append("@magnet:"+id if magnet else ("@swing:"+id if swing_move else id))
 	hint_target = ""
 	notice=""
 	animate_letter(id,frames_before,reserve_before)
@@ -340,7 +348,7 @@ func tap(id: String, magnet := false):
 func after_action():
 	if round==null or screen!="game":return
 	var generation:=attempt_generation
-	world3d.refresh_specials(round)
+	world3d.refresh_specials(round,not ranked_attempt)
 	if round.status == "won" and not result_recorded:
 		credited=player.daily_win(daily_date) if daily_date>=0 else player.win(level_id,int(round.data.reward))
 		if credited and daily_date<0 and not round.ever_reserved:player.grant_coins(25)
@@ -1023,7 +1031,7 @@ func frame(i: int,r: Rect2):
 		for j in range(n):
 			var q:=word_cell_rect(r,n,j)
 			socket(q,true)
-			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "·",23,Color("#342315"),0.57)
+			world3d.ui_text(q,a.word.substr(j,1),23,Color("#342315") if a.filled[j] else Color("#998b75"),0.57)
 	elif i>=round.slots and ranked_attempt:
 		panel(r,DARK)
 		label(r,"RANKED LOCKED",18,GOLD)
@@ -1089,7 +1097,7 @@ func _unhandled_input(event: InputEvent):
 		pos=event.position
 	else:return
 	var logical: Vector2=get_global_transform_with_canvas().affine_inverse()*pos
-	var id:=world3d.pick_screw(logical,round)
+	var id:=world3d.pick_screw(logical,round,not ranked_attempt)
 	if id!="":
 		get_viewport().set_input_as_handled()
 		tap(id)

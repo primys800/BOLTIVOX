@@ -96,6 +96,19 @@ func exposed(id: String) -> bool:
 func available(id: String) -> bool:
 	return status=="playing" and exposed(id)
 
+# Ordinary workshop levels may expose a screw while the original blocker is
+# still hanging from another pin. The live scene MUST check its actual position
+# before using this permission. Ranked replays retain the deterministic route.
+func swing_available(id: String) -> bool:
+	if data.get("figure","")!="gear" or status!="playing" or not by_id.has(id) or removed.has(id):return false
+	var b: Dictionary=by_id[id]
+	if int(b.wave)!=wave() or not lock_met(b):return false
+	if int(b.get("kind",NORMAL))==HIDDEN and not exposed(id):return false
+	return true
+
+func tap_swing(id: String) -> bool:
+	return collect(id) if swing_available(id) else false
+
 func needed(letter: String) -> bool:
 	for frame in active:
 		for i in range(frame.word.length()):
@@ -205,6 +218,9 @@ func apply(action: String) -> bool:
 		"@word": return expand_words()
 		"@clear": return clear_reserve()
 		"@rescue": return rescue()
+	if action.begins_with("@swing:"):
+		# Local save/undo only. The live scene checked the physical opening.
+		return tap_swing(action.substr(7))
 	if action.begins_with("@magnet:"):
 		return magnet(action.substr(8))
 	if action.begins_with("@shuffle:"):

@@ -330,6 +330,18 @@ func run():
 	var rotation:=Basis(Vector3.BACK,PI*0.5)
 	moving.global_transform=Transform3D(rotation*old_pose.basis,anchor+rotation*(old_pose.origin-anchor))
 	check(scene.world3d.physically_accessible("z"),"swing uncovers rear screw")
+	# Ordinary campaign uses the actual opening, even while a static parent
+	# dependency remains. Ranked replay still rejects the same early move.
+	var swing_data: Dictionary=pivot_data.duplicate(true)
+	swing_data["figure"]="gear"
+	swing_data.bolts[2].blockedBy=["y"]
+	var swing_round:=BoltRound.new(swing_data)
+	check(swing_round.tap("x"),"swing fixture removes first pin")
+	check(not swing_round.available("z") and swing_round.swing_available("z"),"static dependency retained for ranked replay")
+	check(scene.world3d.pick_screw(scene.world3d.pixel("z"),swing_round,false)!="z","ranked picker retains deterministic restriction")
+	check(scene.world3d.pick_screw(scene.world3d.pixel("z"),swing_round,true)=="z","ordinary picker accepts physically uncovered letter")
+	check(swing_round.apply("@swing:z") and swing_round.letter_balance_ok(),"local swing move replays without losing a letter")
+	check(swing_round.tap("y") and swing_round.status=="won","swing route completes both words")
 	moving.global_transform=old_pose
 	rear_plate.global_position=old_rear
 	pivot.tap("y")

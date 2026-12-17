@@ -5,6 +5,7 @@ const SCALE_PX = 0.01
 const POLISHED=preload("res://art/polished.gdshader")
 const WOOD_SHADER=preload("res://art/wood.gdshader")
 const ENAMEL_SHADER=preload("res://art/enamel.gdshader")
+const ACRYLIC_SHADER=preload("res://art/acrylic_plate.gdshader")
 const CHROME_SHADER=preload("res://art/chrome.gdshader")
 const RENDERED_HUD=preload("res://art/rendered_hud.gdshader")
 const HOME_ART=preload("res://art/hybrid/home_atlas.webp")
@@ -397,6 +398,20 @@ func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool, kind: int
 		box(n,Vector3(0.011,0.12,0.015),Vector3(0,-0.12,0.164),Color("#b78039"))
 	return n
 
+func acrylic_finish(node: MeshInstance3D,color: Color):
+	var size:=node.mesh.get_aabb().size
+	var half:=Vector2(maxf(.01,size.x*.5),maxf(.01,size.y*.5))
+	var key: String="acrylic:"+str(color)+":"+str(half)
+	if not finish_cache.has(key):
+		var material:=ShaderMaterial.new()
+		material.shader=ACRYLIC_SHADER
+		material.set_shader_parameter("base_color",color)
+		material.set_shader_parameter("half_size",half)
+		if finish_cache.size()>=512:finish_cache.clear()
+		finish_cache[key]=material
+	node.material_override=finish_cache[key]
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary, poses: Dictionary={}):
 	clear_board()
 	board=Node3D.new()
@@ -455,7 +470,10 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 		var color: Color=Color(String(descriptor.color)) if descriptor.has("color") else colors[(int(key)+level)%colors.size()]
 		var surface:=mesh(p,plate_geometry(descriptor.shape),color,Vector3.ZERO,0.30,0.23)
 		surface.name="MachinedPlate"
-		if mode!="glass":enamel(surface,color,String(descriptor.shape))
+		if String(descriptor.shape).begins_with("gear_bar_"):
+			acrylic_finish(surface,color)
+		elif mode!="glass":
+			enamel(surface,color,String(descriptor.shape))
 		if descriptor.shape=="robot_head":robot_face(p)
 		if mode=="glass":
 			var glass: StandardMaterial3D=surface.material_override.duplicate()
@@ -464,7 +482,7 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 			glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 			glass.metallic=0.05
 			glass.roughness=0.12
-			surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if descriptor.has("pose") and mode!="glass" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if descriptor.has("pose") and mode!="glass" and not String(descriptor.shape).begins_with("gear_bar_") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if mode=="rail":
 			for y in [-0.45,0.45]:
 				box(board,Vector3(3.9,0.065,0.12),p.position+Vector3(0,y,-0.15),Color("#b5c2c9"),0.65)
@@ -547,6 +565,14 @@ func release(id: String):
 		# Gravity and the off-center pin then determine the swing, not a tween.
 		p.apply_torque_impulse(Vector3(0,0,0.12))
 	if remaining[p]==0:
+		# Fade only the detached acrylic's own material. Other plates share an
+		# immutable material and must not disappear with it.
+		var surface:=p.get_node_or_null("MachinedPlate") as MeshInstance3D
+		if is_instance_valid(surface) and surface.material_override is ShaderMaterial and surface.material_override.shader==ACRYLIC_SHADER:
+			var local_material: ShaderMaterial=surface.material_override.duplicate()
+			surface.material_override=local_material
+			var disappear:=p.create_tween()
+			disappear.tween_method(func(a: float):local_material.set_shader_parameter("fade",a),1.0,0.0,.40)
 		# Once unpinned, the falling plate cannot cover another selectable screw.
 		p.axis_lock_linear_z=false
 		p.linear_velocity.z=-4.5
@@ -1138,13 +1164,16 @@ func physically_accessible(id: String) -> bool:
 		if Vector2(center.x-other_center.x,center.y-other_center.y).length_squared()<0.245*0.245:return false
 	return true
 
-func pick_screw(pos: Vector2,round: BoltRound) -> String:
+func can_pick(id: String,round: BoltRound,allow_swing: bool=false) -> bool:
+	return (round.available(id) or (allow_swing and round.swing_available(id))) and physically_accessible(id)
+
+func pick_screw(pos: Vector2,round: BoltRound,allow_swing: bool=false) -> String:
 	if pos.y<294.0 or pos.y>732.0 or pos.x<12.0 or pos.x>528.0:return ""
 	var chosen: String=""
 	var best: float=1000000.0
 	var best_depth: float=-10000.0
 	for id in screw_by_id:
-		if not round.available(id) or not physically_accessible(id):continue
+		if not can_pick(id,round,allow_swing):continue
 		var n: Node3D=screw_by_id[id]
 		if not n.visible:continue
 		var d: float=pos.distance_to(pixel(id))
@@ -1156,13 +1185,15 @@ func pick_screw(pos: Vector2,round: BoltRound) -> String:
 			best_depth=z
 	return chosen
 
-func refresh_specials(round: BoltRound):
+func refresh_specials(round: BoltRound,allow_swing: bool=false):
 	for id in screw_by_id:
 		var n: Node3D=screw_by_id[id]
 		var b: Dictionary=round.by_id[id]
 		var kind:=int(b.get("kind",0))
 		if kind==BoltRound.HIDDEN:n.visible=round.exposed(id)
 		var accessible: bool=round.available(id)
+		if round.data.get("figure","")=="gear":
+			accessible=can_pick(id,round,allow_swing)
 		if not access_cache.has(id) or access_cache[id]!=accessible:
 			access_cache[id]=accessible
 			for part in n.get_children():

@@ -151,14 +151,18 @@ const UK = {
   "RESULTS VERIFIED": "РЕЗУЛЬТАТИ ПІДТВЕРДЖЕНО",
   "NO NEW VERIFIED RESULTS": "НЕМАЄ НОВИХ РЕЗУЛЬТАТІВ",
   "NO VERIFIED PLAYERS": "НЕМАЄ ПІДТВЕРДЖЕНИХ ГРАВЦІВ",
-  "REFRESH RANKING": "ОНОВИТИ РЕЙТИНГ"
+  "REFRESH RANKING": "ОНОВИТИ РЕЙТИНГ",
+  "UNLIMITED LIVES": "НЕСКІНЧЕННІ ЖИТТЯ",
+  "PERMANENT WORD FRAMES": "ПОСТІЙНІ РАМКИ СЛІВ",
+  "PERMANENT UPGRADE": "ПОСТІЙНЕ ПОКРАЩЕННЯ",
+  "KEEP YOUR EXTRA FRAME": "ДОДАТКОВА РАМКА НАЗАВЖДИ"
 }
 # Exact labels plus numeric/dynamic patterns. Never applied to puzzle letter meshes.
 static func ui(value: String, language: String) -> String:
 	if language!="uk":return value
 	if UK.has(value):return UK[value]
 	var result:=value
-	var pairs: Array=[["PLAY  LEVEL ","ГРАТИ РІВЕНЬ "],["LEVEL ","РІВЕНЬ "],["WORKSHOP ","МАЙСТЕРНЯ "],["COINS ","МОНЕТИ "],["WORDS ","СЛОВА "],["RESERVE ","РЕЗЕРВ "],["Extra word ","Додаткова рамка "],["+ WORD  ","+ СЛОВО "],["DAILY REWARD +","ЩОДЕННА НАГОРОДА +"],[" COINS"," МОНЕТ"],["DAY ","ДЕНЬ "],["STREAK ","СЕРІЯ "],["REWARD ","НАГОРОДА "],["Version ","Версія "],[" MIN"," ХВ"],[" PLAY"," ГРАТИ"],[" LOCK"," ЗАМОК"]]
+	var pairs: Array=[["PLAY  LEVEL ","ГРАТИ РІВЕНЬ "],["WORD ","СЛОВО "],["LOCAL PROGRESS ","ЛОКАЛЬНИЙ ПРОГРЕС "],["LEVEL ","РІВЕНЬ "],["WORKSHOP ","МАЙСТЕРНЯ "],["COINS ","МОНЕТИ "],["WORDS ","СЛОВА "],["RESERVE ","РЕЗЕРВ "],["Extra word ","Додаткова рамка "],["+ WORD  ","+ СЛОВО "],["DAILY REWARD +","ЩОДЕННА НАГОРОДА +"],[" COINS"," МОНЕТ"],["DAY ","ДЕНЬ "],["STREAK ","СЕРІЯ "],["REWARD ","НАГОРОДА "],["Version ","Версія "],[" MIN"," ХВ"],[" PLAY"," ГРАТИ"],[" LOCK"," ЗАМОК"]]
 	for pair in pairs:
 		if result.begins_with(pair[0]) or String(pair[0]).begins_with(" ") or result.contains(" •  "+String(pair[0])):
 			result=result.replace(pair[0],pair[1])

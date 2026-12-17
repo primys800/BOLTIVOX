@@ -592,12 +592,16 @@ func shop():
 	match shop_page:
 		0:items=[["Hint","hint",50,0],["Undo","undo",75,0],["Shuffle","shuffle",120,0],["Magnet","magnet",150,0],["Clear reserve","clear",150,0],["Hammer","hammer",200,0],["Extra slot","extra",300,0],["Second chance","rescue",250,0]]
 		1:items=[["Refill lives","lives",300,0],["Infinite 6h","infinite",5000,6],["Infinite 12h","infinite",9000,12],["Infinite 24h","infinite",16000,24]]
-		2:items=[["Extra word "+str(int(player.state.slots)+1),"word",2500 if player.state.slots==2 else 5000,0]]
+		2:items=[["Extra word "+str(mini(4,int(player.state.slots)+1)),"word",2500 if player.state.slots==2 else 5000,0]]
 	for i in range(items.size()):
 		var item: Array=items[i]
 		var key: String=item[1]
 		var x:=25+(i%2)*250
 		var y:=164+(i/2)*164
+		if shop_page==1:y+=110
+		if shop_page==2:
+			x=150
+			y=475
 		panel(Rect2(x,y,240,155),Color("#e9cfa0"),20)
 		world3d.ui_icon(key,Rect2(x+82,y+3,76,76),0.36)
 		var title: String=item[0]
@@ -606,6 +610,33 @@ func shop():
 		var enabled: bool=player.state.coins>=item[2] and (key!="word" or player.state.slots<4) and (key!="lives" or player.state.lives<5)
 		button(Rect2(x+17,y+106,206,41),"OWNED" if key=="word" and player.state.slots>=4 else ("FULL" if key=="lives" and player.state.lives>=5 else str(item[2])),COLS[2],func():buy(item[1],item[2],item[3]),enabled,20)
 		world3d.ui_icon("coin",Rect2(x+24,y+112,29,29),0.46)
+	if shop_page==1:
+		panel(Rect2(25,164,490,96),WOOD,16)
+		for i in range(5):
+			world3d.ui_icon("lives",Rect2(50+i*50,180,42,42),0.38)
+		label(Rect2(310,171,195,38),life_text(),22,GOLD)
+		label(Rect2(310,213,195,30),"LIVES",18,CREAM)
+		panel(Rect2(25,610,490,196),WOOD,18)
+		world3d.ui_icon("infinite",Rect2(227,621,86,86),0.38)
+		label(Rect2(35,712,470,34),"UNLIMITED LIVES",23,GOLD)
+		label(Rect2(35,754,470,34),"6 / 12 / 24 h",22,CREAM)
+	elif shop_page==2:
+		panel(Rect2(25,164,490,292),WOOD,18)
+		label(Rect2(35,174,470,40),"PERMANENT WORD FRAMES",25,GOLD)
+		for i in range(4):
+			var r:=Rect2(45+(i%2)*232,225+(i/2)*86,218,73)
+			var unlocked: bool=i<int(player.state.slots)
+			world3d.ui_surface(r,COLS[i] if unlocked else DARK,12,0.12)
+			world3d.ui_text(Rect2(r.position+Vector2(4,3),Vector2(r.size.x-8,28)),"WORD "+str(i+1),18,CREAM,0.46)
+			for j in range(4):
+				var tile:=Rect2(r.position+Vector2(31+j*40,35),Vector2(35,29))
+				world3d.ui_surface(tile,CREAM if unlocked else Color("#75563d"),5,0.25)
+				world3d.ui_text(tile,"·" if unlocked else "—",18,DARK if unlocked else CREAM,0.54)
+		label(Rect2(35,410,470,36),str(int(player.state.slots))+" / 4",23,GOLD)
+		panel(Rect2(40,651,460,148),WOOD,18)
+		label(Rect2(50,667,440,40),"PERMANENT UPGRADE",22,GOLD)
+		label(Rect2(50,715,440,35),"KEEP YOUR EXTRA FRAME",20,CREAM)
+		label(Rect2(50,753,440,30),"2 → 3 → 4",21,GOLD)
 	button(Rect2(30,850,480,75),"HOME",WOOD,func():nav("home"))
 
 func frame(i: int,r: Rect2):
@@ -1083,19 +1114,22 @@ func ranking_screen():
 	header("LEADERBOARD")
 	for j in range(3):
 		var index: int=[1,0,2][j]
-		var height: float=[120,168,94][j]
+		var height: float=[91,139,68][j]
 		var x: float=35+j*160
-		world3d.ui_surface(Rect2(x,350-height,145,height),[Color("#a8b1bc"),Color("#b98b39"),Color("#9a633e")][j],16)
-		world3d.ui_surface(Rect2(x+46,350-height+4,53,29),Color("#4a3526"),8,0.18)
-		world3d.ui_text(Rect2(x+46,350-height+4,53,29),str(index+1),22,CREAM,0.48)
+		var top:=350.0-height
+		var medal: Color=[Color("#a8b1bc"),Color("#b98b39"),Color("#9a633e")][j]
+		world3d.ui_surface(Rect2(x,top,145,height),medal,16)
+		world3d.ui_surface(Rect2(x+46,top+9,53,32),Color("#4a3526"),8,0.18)
+		world3d.ui_text(Rect2(x+46,top+9,53,32),str(index+1),23,CREAM,0.48)
 		if index<ranking_rows.size():
 			var row: Dictionary=ranking_rows[index]
-			world3d.avatar(clampi(int(row.get("avatar",0)),0,7),Rect2(x+39,350-height+32,67,67),COLS,0.40)
-			world3d.ui_text(Rect2(x,350-height+95,145,28),String(row.nickname),17,CREAM,0.49)
+			world3d.avatar(clampi(int(row.get("avatar",0)),0,7),Rect2(x+35,top-75,75,75),COLS,0.46)
+			world3d.ui_text(Rect2(x+3,top+43,139,23),String(row.nickname),17,DARK,0.49)
 			label(Rect2(x,352,145,30),"LEVEL "+str(int(row.level)),16)
 		else:
-			label(Rect2(x,300,145,40),"—",30)
-			if index==0:world3d.ui_trophy(Rect2(x+40,350-height-83,65,65))
+			world3d.ui_text(Rect2(x,top+43,145,23),"—",19,DARK,0.48)
+			if index==0:world3d.ui_trophy(Rect2(x+37,top-82,71,71))
+			else:world3d.ui_icon("ranking",Rect2(x+44,top-61,57,57),0.38)
 	if ranking_rows.size()>3:
 		for j in range(5):
 			var index:=3+ranking_page*5+j
@@ -1107,7 +1141,7 @@ func ranking_screen():
 			world3d.avatar(clampi(int(row.get("avatar",0)),0,7),Rect2(85,y+4,44,44),COLS,0.40)
 			world3d.ui_text(Rect2(134,y,260,52),String(row.nickname),20,DARK,0.40)
 			label(Rect2(400,y,100,52),str(int(row.level)),23,DARK)
-	else:
+	elif ranking_rows.is_empty():
 		panel(Rect2(30,410,480,180),WOOD,18)
 		world3d.ui_icon("ranking",Rect2(235,418,70,70),0.36)
 		label(Rect2(35,491,470,42),"NO ONLINE DATA" if not ranking_loaded else "NO VERIFIED PLAYERS",22,GOLD)

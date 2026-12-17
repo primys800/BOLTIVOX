@@ -28,7 +28,7 @@ jobs:
           export BOLTIVOX_ICON_PATH="$PWD/Previews/09-launcher-icon.png"
           timeout 90s xvfb-run -a -s "-screen 0 720x1080x24" godot --path godot --rendering-method gl_compatibility --audio-driver Dummy --script res://tests/icon_render.gd 2>&1 | tee /tmp/icon.log
           if grep -E 'SCRIPT ERROR|Parse Error|SHADER ERROR|FAIL ' /tmp/icon.log; then exit 1; fi
-          test "$(find Previews -name '*.png' | wc -l)" -eq 22
+          test "$(find Previews -name '*.png' | wc -l)" -eq 24
       - uses: actions/upload-artifact@v4
         with:
           name: BOLTIVOX-rendered-3D-previews

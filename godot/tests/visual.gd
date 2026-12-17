@@ -73,6 +73,11 @@ func run():
 	await capture(scene,"19-shop-lives")
 	scene.select_shop(2)
 	await capture(scene,"20-shop-upgrades")
+	var slots_before: int=scene.player.state.slots
+	scene.player.state.slots=4
+	scene.render()
+	await capture(scene,"23-shop-all-frames-fixture")
+	scene.player.state.slots=slots_before
 	scene.select_shop(0)
 	scene.nav("levels")
 	await capture(scene,"03-map")
@@ -86,6 +91,9 @@ func run():
 	scene.ranking_loaded=true
 	scene.render()
 	await capture(scene,"21-ranking-test-fixture")
+	scene.ranking_rows.resize(2)
+	scene.render()
+	await capture(scene,"24-ranking-two-players-fixture")
 	scene.ranking_rows.clear()
 	scene.ranking_loaded=false
 	scene.nav("daily")

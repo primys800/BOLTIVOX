@@ -17,6 +17,8 @@ const HUD_ICONS={
 	"shuffle":Rect2(708,968,146,106)
 }
 var rendered_hud_materials: Dictionary={}
+var blender_hud_icons: Texture2D
+const BLENDER_ICON_KEYS=["hint","undo","clear","extra","lives","ranking","profile","music","sfx","vibration","quality","language","reduced","rescue"]
 var workshop_art: Texture2D
 var logo_art: Texture2D
 var workshop_backdrop: MeshInstance3D
@@ -132,6 +134,8 @@ func replace_glyph(n: MeshInstance3D, value: String):
 		n.scale.x=minf(1.0,fit/maxf(width,0.001))
 
 func setup():
+	if ResourceLoader.exists("res://art/hybrid/blender_hud_icons.webp"):
+		blender_hud_icons=load("res://art/hybrid/blender_hud_icons.webp") as Texture2D
 	thread_mesh=BoltMetalwork.thread()
 	camera=Camera3D.new()
 	add_child(camera)
@@ -746,6 +750,10 @@ func ui_button_face(rect: Rect2,tint: Color,offset: float=0.10) -> Node3D:
 func rendered_hud_icon(key: String,rect: Rect2,offset: float) -> Node3D:
 	var tex: Texture2D=HOME_ART
 	var region: Rect2=HUD_ICONS.get(key,Rect2())
+	if blender_hud_icons!=null and BLENDER_ICON_KEYS.has(key):
+		var i: int=BLENDER_ICON_KEYS.find(key)
+		tex=blender_hud_icons
+		region=Rect2((i%4)*128,(i/4)*128,128,128)
 	if key=="coin":
 		tex=HOME_CONTROLS
 		region=Rect2(328,0,72,72)
@@ -1415,6 +1423,16 @@ func enamel(node: MeshInstance3D,color: Color,shape: String=""):
 			material.set_shader_parameter("accent_mode",2.0)
 			material.set_shader_parameter("accent_color",Color("#1ca9c4"))
 		material.set_shader_parameter("half_size",half)
+		var figure_shapes: Array=["rocket_nose","rocket_body","rocket_fins","robot_head","robot_arms","robot_legs","robot_antenna","robot_chest","robot_hip"]
+		var shape_id: int=figure_shapes.find(shape)
+		material.set_shader_parameter("figure_style",shape_id+1)
+		var holes:=PackedVector2Array()
+		if shape_id>=0:
+			for hole in BoltShapes.geometry(shape).holes:
+				holes.append(Vector2(hole.x,-hole.y)*SCALE_PX)
+		material.set_shader_parameter("hole_count",holes.size())
+		while holes.size()<6:holes.append(Vector2(99,99))
+		material.set_shader_parameter("hole_centers",holes)
 		if finish_cache.size()>=512:finish_cache.clear()
 		finish_cache[key]=material
 	node.material_override=finish_cache[key]

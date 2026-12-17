@@ -112,5 +112,99 @@ def coin():
         a=math.pi/2+i*math.pi/5;r=.53 if i%2==0 else .24;verts.append((r*math.cos(a),r*math.sin(a),.14))
     mesh=bpy.data.meshes.new("Star");mesh.from_pydata(verts,[],[list(range(10))]);mesh.update();o=bpy.data.objects.new("Embossed star",mesh);bpy.context.collection.objects.link(o);o.data.materials.append(lightgold);mod=o.modifiers.new("Relief","SOLIDIFY");mod.thickness=.08;mod=o.modifiers.new("Soft star","BEVEL");mod.width=.035;mod.segments=4
     studio((256,256),(0,-1.7,7),(0,0,0),2.3);render("home_coin")
+# Separate 3D icons, no counters or labels baked into the art.
+ICON_KEYS=["hint","undo","clear","extra","lives","ranking","profile","music","sfx","vibration","quality","language","reduced","rescue"]
+def extruded(name,points,z,depth,material,r=.045):
+    n=len(points)
+    verts=[(x,y,h) for h in (z,z+depth) for x,y in points]
+    faces=[tuple(reversed(range(n))),tuple(range(n,2*n))]
+    faces.extend((i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n))
+    mesh=bpy.data.meshes.new(name);mesh.from_pydata(verts,[],faces);mesh.update()
+    obj=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(obj)
+    return finish(obj,name,material,r)
+def sphere(name,loc,scale,m):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32,ring_count=16,location=loc)
+    o=bpy.context.object;o.scale=scale;bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+    finish(o,name,m)
+    for p in o.data.polygons:p.use_smooth=True
+    return o
+def arc_arrow(material,reverse=False):
+    pts=[]
+    for i in range(33):
+        a=math.radians(-45+235*i/32);pts.append((.78*math.cos(a),.78*math.sin(a)))
+    pts.extend([(-.91,-.02),(-.40,-.39),(-.31,.22)])
+    for i in range(32,-1,-1):
+        a=math.radians(-45+235*i/32);pts.append((.46*math.cos(a),.46*math.sin(a)))
+    o=extruded("Curved arrow",pts,0,.25,material,.05)
+    if reverse:o.rotation_euler.z=math.pi
+def icon(key):
+    reset()
+    gold=mat("Honey gold",(.95,.47,.025),.56,.25,.38)
+    cream=mat("Ivory",(.96,.80,.52),0,.25,.3)
+    blue=mat("Blue lacquer",(.015,.34,.88),.12,.20,.7)
+    navy=mat("Dark blue",(.025,.065,.14),.12,.25,.4)
+    red=mat("Cherry",(.83,.018,.055),.1,.23,.7)
+    steel=mat("Chrome",(.73,.83,.93),.78,.22,.25)
+    green=mat("Green",(.22,.65,.02),.1,.23,.6)
+    if key in ("lives","rescue"):
+        pts=[]
+        for i in range(96):
+            t=2*math.pi*i/96
+            pts.append((16*math.sin(t)**3/20,(13*math.cos(t)-5*math.cos(2*t)-2*math.cos(3*t)-math.cos(4*t))/20+.12))
+        extruded("Rounded heart",list(reversed(pts)),0,.35,red,.07)
+        if key=="rescue":
+            slab("White cross horizontal",(0,0,.42),(.62,.20,.12),cream,.055)
+            slab("White cross vertical",(0,0,.43),(.20,.62,.12),cream,.055)
+    elif key=="hint":
+        sphere("Golden glass bulb",(0,.24,.12),(.53,.59,.33),gold)
+        slab("Socket",(0,-.44,.11),(.48,.40,.31),steel,.08)
+        for y in [-.58,-.44,-.30]:slab("Socket thread",(0,y,.27),(.53,.07,.06),navy,.025)
+    elif key=="undo":arc_arrow(blue)
+    elif key=="clear":
+        a=slab("Pink eraser",(-.22,0,.12),(.89,.83,.38),red,.12);a.rotation_euler.z=.55
+        b=slab("Blue eraser",(.37,.36,.12),(.55,.83,.38),blue,.12);b.rotation_euler.z=.55
+    elif key=="extra":
+        slab("Word frame",(0,0,0),(1.80,1.26,.25),blue,.16)
+        for x in [-.53,0,.53]:slab("Ivory letter cell",(x,0,.19),(.44,.55,.15),cream,.07)
+        slab("Plus H",(.59,.64,.29),(.49,.14,.10),gold,.04);slab("Plus V",(.59,.64,.30),(.14,.49,.10),gold,.04)
+    elif key=="ranking":
+        slab("Pedestal",(0,-.70,0),(.85,.22,.26),gold,.08)
+        slab("Stem",(0,-.39,0),(.24,.45,.23),gold,.05)
+        extruded("Cup",[(-.56,.65),(.56,.65),(.43,.10),(.23,-.21),(-.23,-.21),(-.43,.10)],0,.34,gold,.09)
+        for x in [-.57,.57]:torus("Handle",(x,.34,.12),.26,.065,gold)
+    elif key=="profile":
+        sphere("Avatar head",(0,.38,.16),(.39,.40,.32),cream)
+        sphere("Avatar shoulders",(0,-.35,.09),(.73,.43,.29),blue)
+    elif key=="music":
+        for x,y in [(-.47,-.49),(.32,-.31)]:
+            sphere("Note head",(x,y,.10),(.29,.22,.15),blue);slab("Note stem",(x+.22,y+.48,.11),(.14,.98,.24),blue,.045)
+        a=slab("Note beam",(0,.53,.12),(1.05,.22,.24),blue,.06);a.rotation_euler.z=.23
+    elif key=="sfx":
+        extruded("Speaker horn",[(-.64,-.23),(-.30,-.23),(.19,-.61),(.19,.61),(-.30,.23),(-.64,.23)],0,.34,blue,.07)
+        for r in [.38,.63]:
+            pts=[(r*math.cos(math.radians(-65+i*130/24))+.12,r*math.sin(math.radians(-65+i*130/24))) for i in range(25)]
+            pts+= [((r-.10)*math.cos(math.radians(-65+i*130/24))+.12,(r-.10)*math.sin(math.radians(-65+i*130/24))) for i in range(24,-1,-1)]
+            extruded("Sound wave",pts,.05,.15,gold,.025)
+    elif key=="vibration":
+        slab("Phone",(0,0,0),(.78,1.52,.28),navy,.13);slab("Display",(0,.09,.19),(.62,1.10,.10),blue,.08)
+        for x in [-.68,.68]:
+            for y in [-.25,.25]:
+                o=slab("Vibration pulse",(x,y,.07),(.12,.34,.18),gold,.045);o.rotation_euler.z=.24 if x*y>0 else -.24
+    elif key=="quality":
+        slab("Monitor",(0,.16,0),(1.61,1.06,.28),navy,.13);slab("Screen",(0,.16,.19),(1.36,.81,.10),blue,.09)
+        slab("Stand",(0,-.52,.05),(.26,.35,.24),steel,.06);slab("Foot",(0,-.74,.05),(.87,.17,.24),steel,.06)
+    elif key=="language":
+        sphere("Globe",(0,0,0),(.73,.73,.36),blue)
+        torus("Equator",(0,0,.18),.59,.045,cream)
+        for x in [-.24,.24]:slab("Meridian",(x,0,.34),(.065,1.03,.025),cream,.018)
+        slab("Latitude",(0,0,.40),(1.25,.065,.025),cream,.018)
+    elif key=="reduced":
+        for i in range(3):slab("Motion trail",(-.23-i*.09,.43-i*.36,0),(1.02-i*.18,.15,.20),blue,.04)
+        cyl("Stop disc",(.50,-.29,.11),.37,.24,red,.055);slab("Stop bar",(.50,-.29,.28),(.38,.13,.09),cream,.04)
+    studio((160,160),(0,-1.9,8),(0,0,.10),2.08)
+    bpy.context.scene.cycles.samples=16
+    render("hud_"+key)
+
 hero();play();coin()
-(OUT/"manifest.json").write_text(json.dumps({"assets":["home_hero.blend","home_hero.glb","home_hero.png","home_play_blank.png","home_coin.png"],"source":"build_home.py","scope":"home only","approval":"pending visual review"},indent=2))
+for key in ICON_KEYS:icon(key)
+(OUT/"manifest.json").write_text(json.dumps({"assets":["home_hero.blend","home_hero.glb","home_hero.png","home_play_blank.png","home_coin.png"]+["hud_"+key+".png" for key in ICON_KEYS],"source":"build_home.py","scope":"home only","approval":"pending visual review"},indent=2))

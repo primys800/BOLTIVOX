@@ -4,6 +4,9 @@ uniform vec4 base_color : source_color = vec4(0.1,0.5,0.9,1.0);
 uniform vec2 half_size = vec2(1.0,0.5);
 uniform vec4 accent_color : source_color = vec4(0.0,0.0,0.0,1.0);
 uniform float accent_mode=0.0;
+uniform int figure_style=0;
+uniform int hole_count=0;
+uniform vec2 hole_centers[6];
 varying vec3 local_pos;
 varying vec3 local_normal;
 void vertex() {
@@ -34,6 +37,27 @@ void fragment() {
  col=mix(col,pigment*0.68,rim*face*0.20);
  col=mix(col,pigment*1.45+vec3(0.12),bevel_glow*0.25);
  col*=mix(0.75,1.0,face);
+ // Machined rings and decorative inlays are printed into the resin surface.
+ // They cannot cover a screw, change collision, or obscure a letter.
+ float safe_mask=1.0;
+ float annulus=0.0;
+ for(int i=0;i<6;i++){
+  if(i<hole_count){
+   float d=length(local_pos.xy-hole_centers[i]);
+   safe_mask*=smoothstep(.23,.28,d);
+   annulus=max(annulus,smoothstep(.225,.247,d)*(1.0-smoothstep(.266,.285,d)));
+  }
+ }
+ float detail=0.0;
+ if(figure_style==1){detail=exp(-pow((p.y+.66)*35.0,2.0));}
+ if(figure_style==2){detail=exp(-pow((abs(p.y)-.76)*38.0,2.0));}
+ if(figure_style==3){detail=exp(-pow((p.y+.65)*29.0,2.0))*smoothstep(.19,.45,abs(p.x));}
+ if(figure_style==4){detail=exp(-pow((p.y-.77)*35.0,2.0));}
+ if(figure_style==5){detail=exp(-pow((p.y+.75)*35.0,2.0))*(1.0-smoothstep(.49,.62,abs(p.x)));}
+ if(figure_style==6){detail=exp(-pow((p.y+.75)*30.0,2.0));}
+ if(figure_style>6){detail=exp(-pow((p.y-.65)*35.0,2.0));}
+ col=mix(col,pigment*.43,detail*safe_mask*face*.65);
+ col=mix(col,vec3(.72,.82,.92),annulus*face*.67);
  ALBEDO=clamp(col,vec3(0.0),vec3(0.96));
  METALLIC=0.08;
  ROUGHNESS=0.19;

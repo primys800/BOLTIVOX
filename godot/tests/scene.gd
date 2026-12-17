@@ -263,6 +263,10 @@ func run():
 	check(rendered_faces>=3,"shop uses Blender rendered button faces")
 	check(rendered_icons>=4,"shop uses reference-derived rendered icons")
 	if OS.get_environment("BOLTIVOX_REQUIRE_BLENDER_HERO")=="1":
+		check(scene.world3d.blender_hud_icons!=null,"Blender icon atlas imported")
+		var icon=scene.world3d.panel_nodes.get_node_or_null("RenderedIcon_hint")
+		check(icon is MeshInstance3D,"Blender hint icon present in shop")
+	if OS.get_environment("BOLTIVOX_REQUIRE_BLENDER_HERO")=="1":
 		check(is_instance_valid(scene.world3d.workshop_backdrop),"shared rendered workshop present")
 		check(scene.world3d.logo_art!=null,"separate gameplay logo imported")
 	scene.nav("profile")

@@ -234,7 +234,13 @@ func run():
 		scene.nav(page)
 		await process_frame
 		check(scene.ui.get_child_count()>0,"screen "+page)
-		check(scene.world3d.panel_nodes.get_child_count()>0,"3D HUD "+page)
+		if page=="home" and scene.hybrid_atlas!=null:
+			check(scene.hybrid_ui.visible and scene.hybrid_ui.get_child_count()>20,"hybrid home renders independent atlas sprites and live labels")
+			check(is_instance_valid(scene.hybrid_timer) and scene.hybrid_timer.text==scene.life_text(),"hybrid home live life counter")
+			check(scene.hybrid_atlas.get_width()==944 and scene.hybrid_atlas.get_height()==1788,"hybrid atlas dimensions")
+		else:
+			check(scene.world3d.panel_nodes.get_child_count()>0,"3D HUD "+page)
+			check(not scene.hybrid_ui.visible,"hybrid art hidden outside home or when atlas unavailable")
 		for control in scene.ui.get_children():
 			check(control is Button,"invisible input-only control")
 	scene.nav("profile")

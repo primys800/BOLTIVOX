@@ -17,13 +17,13 @@ void fragment() {
  float face = abs(n.z);
  float upper = clamp(p.y*0.5+0.5,0.0,1.0);
  float edge = max(abs(p.x),abs(p.y));
- float shade = mix(0.54,1.14,upper);
+ float shade = mix(0.48,1.03,upper);
  shade *= mix(0.57+0.27*max(n.y,0.0),1.0,smoothstep(0.25,0.95,face));
  vec3 col = base_color.rgb*shade;
  float glint_pos = (p.y-0.60+0.16*p.x)*5.5;
  float glint = exp(-glint_pos*glint_pos)*face;
  float rim = smoothstep(0.79,1.0,edge)*face;
- col = mix(col,vec3(0.96,0.98,1.0),gleam*0.55*glint);
+ col = mix(col,vec3(0.96,0.98,1.0),gleam*0.40*glint);
  col = mix(col,base_color.rgb*1.26,rim*0.22);
  vec3 brass = mix(vec3(0.72,0.31,0.025),vec3(1.0,0.87,0.42),upper);
  brass = mix(brass,vec3(1.0,0.95,0.63),glint*0.85);

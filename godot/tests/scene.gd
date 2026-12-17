@@ -67,6 +67,8 @@ func run():
 		check(String(body.get_meta("plate_shape"))==String(part.shape),"authored figure mesh "+str(part.id))
 	check(not scene.world3d.physically_accessible("b13"),"rocket has real rear layer occlusion")
 	var first_head: Node3D=scene.world3d.screw_by_id.values()[0]
+	var crown: MeshInstance3D=first_head.get_node("ChromeCrown")
+	check(crown.mesh is ArrayMesh and crown.mesh.get_aabb().size.z>0.07 and crown.material_override is ShaderMaterial,"domed chrome screw crown geometry")
 	var notches: MeshInstance3D=first_head.get_node("MachinedNotches")
 	check(notches.mesh is ArrayMesh and notches.mesh.get_surface_count()==1,"six notches merged into one surface")
 	var test_a: MeshInstance3D=scene.world3d.text_mesh(scene.world3d.effects,"A",0.245,Vector3.ZERO,Color.WHITE)

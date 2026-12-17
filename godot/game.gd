@@ -559,16 +559,16 @@ func icon_button(r: Rect2, title: String, key: String, c: Color, callback: Calla
 	return b
 
 func word_frame_rect(i: int) -> Rect2:
-	return Rect2(22+(i%2)*250,136+(i/2)*78,245,73)
+	return Rect2(22+(i%2)*250,124+(i/2)*68,245,64)
 
 func word_cell_rect(r: Rect2,n: int,j: int) -> Rect2:
 	var cell:=minf(45.0,(r.size.x-12)/maxi(1,n))
 	var x:=r.get_center().x-cell*n/2.0
-	return Rect2(x+j*cell+2,r.position.y+33,cell-4,35)
+	return Rect2(x+j*cell+2,r.position.y+28,cell-4,32)
 
 func reserve_cell_rect(capacity: int,i: int) -> Rect2:
-	var cell:=478.0/maxi(1,capacity)
-	return Rect2(31+i*cell,743,cell-5,66)
+	var spacing:=46.0
+	return Rect2(270.0-float(capacity)*spacing/2.0+i*spacing+4.0,264,38,34)
 
 func flight_target(letter: String,frames_before: Array,reserve_before: Array) -> Vector2:
 	# The first collected character follows the same first-empty-slot order as put().
@@ -598,8 +598,10 @@ func header(title: String):
 
 func home_tile(r: Rect2,title: String,key: String,color: Color,callback: Callable):
 	button(r,"",color,callback)
-	world3d.ui_icon(key,Rect2(r.get_center().x-27,r.position.y+5,54,54),0.43)
-	world3d.ui_text(Rect2(r.position.x+4,r.position.y+61,r.size.x-8,28),loc(title),19,CREAM,0.40)
+	world3d.ui_icon(key,Rect2(r.get_center().x-28,r.position.y+5,56,56),0.43)
+	var nameplate:=Rect2(r.position.x+7,r.end.y-33,r.size.x-14,26)
+	world3d.ui_surface(nameplate,Color("#f1d8a5"),10,0.30)
+	world3d.ui_text(nameplate,loc(title),17,DARK,0.62)
 
 func home():
 	# Open workshop scene instead of a redundant heading over the logo.
@@ -611,18 +613,33 @@ func home():
 	world3d.ui_icon("coin",Rect2(292,24,44,44),0.45)
 	world3d.ui_text(Rect2(336,19,138,56),str(int(player.state.coins)),26,GOLD,0.45)
 	button(Rect2(480,27,34,36),"+",COLS[2],func():nav("shop"),true,25)
-	button(Rect2(55,509,430,85),"▶  PLAY  LEVEL %d" % int(player.state.level) if player.state.level<=10 else "REPLAY LEVELS",COLS[2],func(): start(int(player.state.level)) if player.state.level<=10 else nav("levels"),true,30)
-	panel(Rect2(30,605,480,49),WOOD,18)
-	world3d.ui_icon("levels",Rect2(39,612,36,36),0.35)
-	label(Rect2(81,610,140,38),str(maxi(0,int(player.state.level)-1))+" / 10",20,GOLD)
-	world3d.workshop_progress(Rect2(230,621,263,18),maxi(0,int(player.state.level)-1),10)
-	home_tile(Rect2(25,660,155,98),"LEVELS","levels",COLS[0],func():nav("levels"))
-	home_tile(Rect2(192,660,155,98),"SHOP","shop",COLS[1],func():nav("shop"))
-	home_tile(Rect2(359,660,155,98),"DAILY","chest",COLS[3],func():nav("daily"))
-	home_tile(Rect2(25,769,155,98),"RANKING","ranking",COLS[3],func():nav("ranking"))
-	home_tile(Rect2(192,769,155,98),"ACHIEVEMENTS","ranking",COLS[1],func():nav("stats"))
-	home_tile(Rect2(359,769,155,98),"SETTINGS","settings",COLS[0],func():nav("settings"))
-	button(Rect2(30,882,480,46),"PROFILE  •  "+("Google" if account.signed_in() and player.state.profile.nickname=="Guest" else str(player.state.profile.nickname)),WOOD,func():nav("profile"),true,19)
+	button(Rect2(55,465,430,83),"▶  PLAY  LEVEL %d" % int(player.state.level) if player.state.level<=10 else "REPLAY LEVELS",COLS[2],func():start(int(player.state.level)) if player.state.level<=10 else nav("levels"),true,30)
+	home_tile(Rect2(18,562,119,94),"LEVELS","levels",COLS[0],func():nav("levels"))
+	home_tile(Rect2(146,562,119,94),"SHOP","shop",COLS[1],func():nav("shop"))
+	home_tile(Rect2(274,562,119,94),"DAILY","chest",COLS[3],func():nav("daily"))
+	home_tile(Rect2(402,562,119,94),"SETTINGS","settings",COLS[0],func():nav("settings"))
+	panel(Rect2(22,667,496,70),Color("#e2bd83"),17)
+	world3d.ui_icon("levels",Rect2(29,676,48,48),0.43)
+	world3d.ui_text(Rect2(82,672,320,28),str(maxi(0,int(player.state.level)-1))+" / 10",23,DARK,0.46)
+	world3d.workshop_progress(Rect2(83,706,327,17),maxi(0,int(player.state.level)-1),10)
+	world3d.ui_icon("chest",Rect2(445,676,53,53),0.43)
+	button(Rect2(22,750,153,45),"RANKING",WOOD,func():nav("ranking"),true,18)
+	button(Rect2(193,750,153,45),"ACHIEVEMENTS",WOOD,func():nav("stats"),true,16)
+	button(Rect2(364,750,154,45),"PROFILE",WOOD,func():nav("profile"),true,18)
+	var nickname: String="Google" if account.signed_in() and player.state.profile.nickname=="Guest" else str(player.state.profile.nickname)
+	label(Rect2(22,798,496,24),nickname,17,CREAM)
+	panel(Rect2(22,827,496,99),Color("#564254"),19)
+	label(Rect2(28,828,484,25),"BOOSTERS",18,GOLD)
+	for i in range(3):
+		var key: String=["magnet","hammer","shuffle"][i]
+		var rect:=Rect2(36+i*161,856,146,59)
+		touch_target(rect,func():
+			shop_page=0
+			nav("shop"))
+		world3d.ui_surface(rect,Color("#e7c28a"),16,0.10)
+		world3d.ui_icon(key,Rect2(rect.position.x+5,rect.position.y+6,48,48),0.43)
+		world3d.ui_text(Rect2(rect.position.x+58,rect.position.y+2,83,34),loc(key.to_upper()),15,DARK,0.48)
+		world3d.ui_text(Rect2(rect.position.x+58,rect.position.y+29,83,26),"×"+str(int(player.state[key])),19,DARK,0.48)
 	label(Rect2(20,934,500,20),"Version "+str(ProjectSettings.get_setting("application/config/version")),16)
 
 func levels():
@@ -797,21 +814,23 @@ func _unhandled_input(event: InputEvent):
 
 func game_screen():
 	header("RANKED LEVEL "+str(level_id) if ranked_attempt else ("DAILY PUZZLE" if daily_date>=0 else "LEVEL "+str(level_id)))
-	label(Rect2(20,100,500,30),"WORDS %d / %d  •  RESERVE %d/%d" %[round.completed,round.data.words.size(),round.reserve.size(),round.capacity],19,GOLD)
+	label(Rect2(20,95,500,28),"WORDS %d / %d  •  RESERVE %d/%d" %[round.completed,round.data.words.size(),round.reserve.size(),round.capacity],19,GOLD)
 	for i in range(4):
 		frame(i,word_frame_rect(i))
 
 	world3d.mark_hint(hint_target if round.status=="playing" else "",bool(player.state.settings.reduced))
 
-	panel(Rect2(22,735,496,83),WOOD)
+	panel(Rect2(103,258,334,44),WOOD,20)
 	for i in range(round.capacity):
 		var r:=reserve_cell_rect(round.capacity,i)
 		var filled: bool=i<round.reserve.size()
 		var danger: bool=i==round.capacity-1
 		var tint:=Color("#a94031") if danger else (Color("#fff0c8") if filled else Color("#53351f"))
-		world3d.ui_surface(r,tint,12,0.20)
-		world3d.ui_text(r,round.reserve[i] if filled else ("!" if danger else "·"),29,DARK if filled and not danger else CREAM,0.49)
+		world3d.ui_surface(r,tint,17,0.20)
+		world3d.ui_text(r,round.reserve[i] if filled else ("!" if danger else "·"),23,DARK if filled and not danger else CREAM,0.49)
 	var play := round.status=="playing" and not busy and not leave_confirm and not more_boosters
+	panel(Rect2(22,742,496,65),WOOD,20)
+	label(Rect2(30,749,480,47),"WORKSHOP TOOLS",23,GOLD)
 	for i in range(4):
 		var k: String=["hint","extra","magnet","clear"][i]
 		var usable: bool=play and not ranked_attempt and player.state[k]>0

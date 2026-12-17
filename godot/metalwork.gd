@@ -157,3 +157,17 @@ static func logo_letter(c: String) -> ArrayMesh:
 		"X":coords=[[-25,-36],[-7,-36],[0,-15],[7,-36],[25,-36],[10,0],[25,36],[7,36],[0,15],[-7,36],[-25,36],[-10,0]]
 		_:coords=[[-24,-36],[24,-36],[24,36],[-24,36]]
 	return beveled(polygon(coords),holes,0.15,1.2)
+
+# A domed, machined screw crown, with a broad flat central lettering face.
+# The outer edge radius remains within the old 24.5 px selection envelope.
+static func screw_crown() -> ArrayMesh:
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var profile: Array=[[19.8,-0.030],[20.0,-0.006],[19.6,0.018],[18.6,0.034],[17.2,0.045],[15.8,0.050]]
+	for i in range(profile.size()-1):
+		var a: Array=profile[i]
+		var b: Array=profile[i+1]
+		wall(st,ring(Vector2.ZERO,float(a[0]),48),ring(Vector2.ZERO,float(b[0]),48),float(a[1]),float(b[1]),false)
+	flat(st,[ring(Vector2.ZERO,15.8,48)],0.050,Vector3.BACK)
+	flat(st,[ring(Vector2.ZERO,19.8,48)],-0.030,Vector3.FORWARD)
+	return st.commit()

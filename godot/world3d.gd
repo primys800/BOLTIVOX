@@ -5,6 +5,7 @@ const SCALE_PX = 0.01
 const POLISHED=preload("res://art/polished.gdshader")
 const WOOD_SHADER=preload("res://art/wood.gdshader")
 const ENAMEL_SHADER=preload("res://art/enamel.gdshader")
+const CHROME_SHADER=preload("res://art/chrome.gdshader")
 var camera: Camera3D
 var stage: Node3D
 var board: Node3D
@@ -124,27 +125,27 @@ func setup():
 	env.background_color=Color("#38241d")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("#f1e8da")
-	env.ambient_light_energy=0.52
+	env.ambient_light_energy=0.34
 	world_env.environment=env
 	add_child(world_env)
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees=Vector3(-35,-27,0)
 	key.light_color=Color("#ffedda")
-	key.light_energy=0.93
+	key.light_energy=0.70
 	key.shadow_enabled=true
 	add_child(key)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees=Vector3(-22,33,0)
 	fill.light_color=Color("#b6dcff")
-	fill.light_energy=0.43
+	fill.light_energy=0.26
 	add_child(fill)
 	stage=Node3D.new()
 	add_child(stage)
 	box(stage,Vector3(5.45,9.65,0.32),Vector3(0,0,-1.1),Color("#754829"))
 	for i in range(13):
-		var shade:=Color("#a26b38").lightened(float(i%3)*0.035)
+		var shade:=Color("#8d5631").lightened(float(i%3)*0.025)
 		var plank:=box(stage,Vector3(5.38,0.72,0.12),point(Vector2(270,30+i*75),-0.90),shade)
-		wood_finish(plank,shade.darkened(0.12))
+		wood_finish(plank,shade)
 		for j in range(3):
 			box(stage,Vector3(2.6+float(j%2),0.009,0.008),point(Vector2(235+float((i+j)%3)*20,12+i*75+j*17),-0.832),shade.darkened(0.24))
 		for x in [18,522]:
@@ -217,11 +218,14 @@ func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool, kind: int
 	var n := Node3D.new()
 	parent.add_child(n)
 	n.position=offset
-	cylinder(n,0.245,0.075,Vector3(0,0,0),Color("#e6ad39"),0.62)
+	var collar:=cylinder(n,0.235,0.075,Vector3(0,0,0),Color("#77512d"),0.62)
+	polish(collar,Color("#997042"),0.22,0.60)
 	cylinder(n,0.202,0.10,Vector3(0,0,0.075),Color("#bcd6ed") if icy else Color("#dde5e8"),0.48)
 	var cap_color:=Color("#ffe18b") if kind==BoltRound.JOKER else (Color("#e0f1ff") if icy else Color("#e5e7e9"))
-	var cap:=cylinder(n,0.169,0.014,Vector3(0,0,0.133),cap_color,0.35)
-	polish(cap,cap_color,0.86,0.0)
+	if not ornament_meshes.has("screw_crown"):ornament_meshes["screw_crown"]=BoltMetalwork.screw_crown()
+	var cap:=mesh(n,ornament_meshes["screw_crown"],cap_color,Vector3(0,0,0.11),0.35)
+	cap.name="ChromeCrown"
+	chrome(cap,cap_color)
 	# Same six machined notches and transforms, one surface instead of six draws.
 	if not ornament_meshes.has("screw_notches"):
 		var source:=BoxMesh.new()
@@ -255,7 +259,7 @@ func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool, kind: int
 		ornament_meshes["screw_bevel"]=bevel_ring
 	var lip:=mesh(n,ornament_meshes["screw_bevel"],Color("#aab9c5"),Vector3(0,0,0.132),0.55,0.36)
 	lip.rotation.x=PI/2
-	polish(lip,Color("#adbfcb"),0.45,0.0)
+	polish(lip,Color("#7a8b9a"),0.48,0.0)
 	if kind in [BoltRound.LOCK,BoltRound.COLOR_LOCK]:
 		var badge:=box(n,Vector3(0.15,0.11,0.05),Vector3(0,-0.20,0.17),Color("#cc7832") if kind==BoltRound.LOCK else Color("#6d69d2"),0.4)
 		badge.name="LockBadge"
@@ -277,6 +281,9 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 	add_child(board)
 	pin_body=StaticBody3D.new()
 	board.add_child(pin_body)
+	# A dark shaped recess remains in the wooden board after parts are removed.
+	for part in round.data.plates:
+		if part.has("pose"):figure_recess(part)
 	var groups: Dictionary={}
 	for b in round.data.bolts:
 		if int(b.wave)==round.wave():
@@ -326,7 +333,8 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 		var color: Color=Color(String(descriptor.color)) if descriptor.has("color") else colors[(int(key)+level)%colors.size()]
 		var surface:=mesh(p,plate_geometry(descriptor.shape),color,Vector3.ZERO,0.30,0.23)
 		surface.name="MachinedPlate"
-		if mode!="glass":enamel(surface,color)
+		if mode!="glass":enamel(surface,color,String(descriptor.shape))
+		if descriptor.shape=="robot_head":robot_face(p)
 		if mode=="glass":
 			var glass: StandardMaterial3D=surface.material_override.duplicate()
 			surface.material_override=glass
@@ -441,8 +449,9 @@ func thaw(id: String):
 		for i in [1,2]:
 			var part: MeshInstance3D=n.get_child(i)
 			var tint:=Color("#dde5e8") if i==1 else Color("#f4efde")
-			part.material_override=mat(tint,0.48 if i==1 else 0.05)
-			part.set_meta("original_color",tint)
+			if i==2:chrome(part,Color("#e5e7e9"))
+			else:part.material_override=mat(tint,0.48)
+			part.set_meta("original_color",Color("#e5e7e9") if i==2 else tint)
 			part.set_meta("base_material",part.material_override)
 		access_cache.erase(id)
 
@@ -456,7 +465,7 @@ func show_screen(page: String, colors: Array):
 		var tray:=mesh(decor,rounded_mesh(514,439,30,0.32),Color("#59301b"),point(Vector2(270,514),-0.55))
 		wood_finish(tray,Color("#754527"))
 		var felt:=mesh(decor,rounded_mesh(485,413,24,0.10),Color("#b17537"),point(Vector2(270,514),-0.35))
-		wood_finish(felt,Color("#b77b42"))
+		wood_finish(felt,Color("#8b5029"))
 		for x in [22,518]:
 			var rail:=box(decor,Vector3(0.15,4.22,0.20),point(Vector2(x,514),-0.30),Color("#b97935"),0.22)
 			polish(rail,Color("#b97935"),0.1,0.72)
@@ -485,7 +494,7 @@ func show_screen(page: String, colors: Array):
 		var pegs:=MultiMeshInstance3D.new()
 		pegs.name="PegHoleBatch"
 		pegs.multimesh=batch
-		pegs.material_override=mat(Color("#78421f"))
+		pegs.material_override=flat_material(Color("#603b25"),false)
 		decor.add_child(pegs)
 		for y in range(330,710,20):
 			for x in [42,498]:
@@ -497,13 +506,13 @@ func show_screen(page: String, colors: Array):
 		# A raised demonstration jig in the center of the workshop.
 		var jig:=Node3D.new()
 		decor.add_child(jig)
-		jig.position=point(Vector2(270,355),0.10)
-		jig.rotation=Vector3(-0.05,0.06,-0.025)
-		var foundation:=mesh(jig,rounded_mesh(397,292,38,0.27),Color("#4d2917"),Vector3.ZERO)
+		jig.position=point(Vector2(270,340),0.10)
+		jig.rotation=Vector3(-0.19,0.16,-0.10)
+		var foundation:=mesh(jig,rounded_mesh(397,270,38,0.27),Color("#4d2917"),Vector3.ZERO)
 		wood_finish(foundation,Color("#80502a"))
-		var edge:=mesh(jig,rounded_mesh(383,278,35,0.12),Color("#cf9c4c"),Vector3(0,0,0.17))
+		var edge:=mesh(jig,rounded_mesh(383,256,35,0.12),Color("#cf9c4c"),Vector3(0,0,0.17))
 		polish(edge,Color("#cf9c4c"),0.2,0.9)
-		var table:=mesh(jig,rounded_mesh(365,260,30,0.14),Color("#926533"),Vector3(0,0,0.25))
+		var table:=mesh(jig,rounded_mesh(365,238,30,0.14),Color("#926533"),Vector3(0,0,0.25))
 		wood_finish(table,Color("#a57442"))
 		for x in [-1.6,1.6]:
 			for y in [-0.77,0.77]:
@@ -513,7 +522,7 @@ func show_screen(page: String, colors: Array):
 		var demo:=Node3D.new()
 		jig.add_child(demo)
 		demo.position=Vector3(0,0,0.49)
-		demo.scale=Vector3.ONE*0.72
+		demo.scale=Vector3.ONE*0.67
 		var robot=JSON.parse_string(FileAccess.get_file_as_string("res://levels/level_002.json"))
 		if robot is Dictionary and robot.get("figure","")=="robot":
 			for part in robot.plates:
@@ -524,7 +533,8 @@ func show_screen(page: String, colors: Array):
 				n.rotation.z=deg_to_rad(float(pose[3]))
 				var color:=Color(String(part.color))
 				var piece:=mesh(n,plate_geometry(String(part.shape)),color,Vector3.ZERO,0.32)
-				enamel(piece,color)
+				enamel(piece,color,String(part.shape))
+				if part.shape=="robot_head":robot_face(n)
 				var geo:=BoltShapes.geometry(String(part.shape))
 				for b in robot.bolts:
 					if int(b.plate)!=int(part.id):continue
@@ -592,7 +602,8 @@ func ui_icon(key: String, rect: Rect2, offset: float=0.31):
 	var steel:=Color("#d8e3e8")
 	var navy:=Color("#274356")
 	cylinder(n,0.27,0.075,Vector3.ZERO,Color("#5f422c"),0.3)
-	cylinder(n,0.235,0.055,Vector3(0,0,0.065),brass,0.5)
+	var coin_base:=cylinder(n,0.235,0.055,Vector3(0,0,0.065),brass,0.5)
+	polish(coin_base,brass,0.35,0.75)
 	match key:
 		"levels":
 			for i in range(3):
@@ -606,7 +617,7 @@ func ui_icon(key: String, rect: Rect2, offset: float=0.31):
 			box(n,Vector3(0.12,0.14,0.025),Vector3(0.015,-0.07,0.212),Color("#63b0d4"),0.15)
 		"coin":
 			cylinder(n,0.16,0.065,Vector3(0,0,0.13),brass,0.65)
-			text_mesh(n,"B",0.24,Vector3(0,-0.08,0.18),navy)
+			text_mesh(n,"★",0.24,Vector3(0,-0.08,0.18),navy)
 		"chest":
 			box(n,Vector3(0.34,0.23,0.13),Vector3(0,-0.045,0.12),Color("#87502a"),0.1)
 			box(n,Vector3(0.36,0.08,0.14),Vector3(0,0.105,0.13),brass,0.5)
@@ -1134,16 +1145,22 @@ func workshop_detail():
 			blade.rotation.z=float(2-i)*0.50
 
 # Local curved acrylic finish on the existing physical plate mesh.
-func enamel(node: MeshInstance3D,color: Color):
+func enamel(node: MeshInstance3D,color: Color,shape: String=""):
 	# Colored machined parts now receive actual directional lighting/shadows;
 	# the highlight bands add lacquer depth without an environment texture.
 	var size:=node.mesh.get_aabb().size
 	var half:=Vector2(maxf(0.01,size.x*0.5),maxf(0.01,size.y*0.5))
-	var key: String="enamel:"+str(color)+":"+str(half)
+	var key: String="enamel:"+str(color)+":"+str(half)+":"+shape
 	if not finish_cache.has(key):
 		var material:=ShaderMaterial.new()
 		material.shader=ENAMEL_SHADER
 		material.set_shader_parameter("base_color",color)
+		if shape=="robot_arms":
+			material.set_shader_parameter("accent_mode",1.0)
+			material.set_shader_parameter("accent_color",Color("#6450be"))
+		elif shape=="robot_legs":
+			material.set_shader_parameter("accent_mode",2.0)
+			material.set_shader_parameter("accent_color",Color("#1ca9c4"))
 		material.set_shader_parameter("half_size",half)
 		if finish_cache.size()>=512:finish_cache.clear()
 		finish_cache[key]=material
@@ -1156,3 +1173,43 @@ func valid_plate_pose(pose) -> bool:
 	for value in pose:
 		if not (value is int or value is float) or not is_finite(float(value)):return false
 	return absf(float(pose[0]))<=8.0 and absf(float(pose[1]))<=8.0 and absf(float(pose[2]))<=8.0 and absf(float(pose[3]))<=TAU*8.0
+
+func chrome(node: MeshInstance3D,color: Color):
+	var key: String="chrome:"+str(color)
+	if not finish_cache.has(key):
+		var material:=ShaderMaterial.new()
+		material.shader=CHROME_SHADER
+		material.set_shader_parameter("base_color",color)
+		finish_cache[key]=material
+	node.material_override=finish_cache[key]
+	node.set_meta("original_color",color)
+
+# Decoration belongs to the physical head, so it rotates/falls with the plate.
+# The small face lies entirely in the gap between the existing three screws.
+func robot_face(parent: Node3D):
+	var screen_rim:=mesh(parent,rounded_mesh(48,33,13,0.045),Color("#b0c5d4"),Vector3(0,-0.24,0.12),0.55)
+	polish(screen_rim,Color("#a7c2d4"),0.35)
+	var display:=mesh(parent,rounded_mesh(41,26,10,0.040),Color("#102b40"),Vector3(0,-0.24,0.155))
+	polish(display,Color("#102b40"),0.16)
+	for x in [-0.10,0.10]:
+		var eye:=mesh(parent,rounded_mesh(6,9,3,0.010),Color("#7fe7ff"),Vector3(x,-0.21,0.185))
+		eye.material_override=flat_material(Color("#7fe7ff"),false)
+	for i in range(5):
+		var x: float=float(i-2)*0.033
+		var y: float=-0.285+absf(x)*0.35
+		var smile:=mesh(parent,rounded_mesh(4,4,2,0.008),Color("#7fe7ff"),Vector3(x,y,0.185))
+		smile.material_override=flat_material(Color("#7fe7ff"),false)
+
+func figure_recess(part: Dictionary):
+	var shape: String=part.shape
+	var key: String="recess:"+shape
+	if not ornament_meshes.has(key):
+		var geo:=BoltShapes.geometry(shape)
+		ornament_meshes[key]=BoltMetalwork.beveled(geo.outline,[],0.045,2.0)
+	var pose: Array=part.pose
+	var recess:=mesh(board,ornament_meshes[key],Color("#4c2b1b"),point(Vector2(pose[0],pose[1]),-0.18))
+	recess.name="FigureRecess"
+	recess.scale=Vector3(1.06,1.06,1.0)
+	recess.rotation.z=deg_to_rad(float(pose[3]))
+	recess.material_override=flat_material(Color("#4c2b1b"),false)
+	recess.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

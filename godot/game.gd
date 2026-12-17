@@ -10,9 +10,6 @@ var screen := "home"
 var ui: Control
 var world3d: BoltWorld3D
 var viewport3d: SubViewport
-var board: Node2D
-var anchor: StaticBody2D
-var plate_by_bolt: Dictionary = {}
 var anchors: Dictionary = {}
 var hit_targets: Dictionary = {}
 var thawed: Dictionary = {}
@@ -24,12 +21,10 @@ var level_id := 1
 var shown_wave := -1
 var busy := false
 var notice := ""
-var timer_label: Label
+var timer_label: MeshInstance3D
 var clock_acc := 0.0
 var hint_target := ""
 var leave_confirm := false
-const WORKSHOP = preload("res://art/workshop.svg")
-const BOARD_ART = preload("res://art/board.svg")
 
 func _ready():
 	player.load_save()
@@ -65,7 +60,7 @@ func _process(delta):
 		clock_acc = 0
 		player.refresh(player.now())
 		if is_instance_valid(timer_label):
-			timer_label.text = life_text()
+			world3d.set_ui_text(timer_label,life_text())
 
 
 func life_text() -> String:
@@ -142,7 +137,6 @@ func start(id: int):
 
 func discard_board():
 	world3d.clear_board()
-	plate_by_bolt.clear()
 	anchors.clear()
 	shown_wave=-1
 
@@ -259,106 +253,45 @@ func nav(to: String):
 	notice = ""
 	render()
 
-func style(c: Color, radius: int = 15) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = c
-	s.border_color = GOLD if c != DARK else c.lightened(0.2)
-	s.set_border_width_all(2)
-	s.set_corner_radius_all(radius)
-	s.shadow_color = Color(0,0,0,0.4)
-	s.shadow_size = 4
-	s.shadow_offset = Vector2(0,3)
-	return s
-
 func panel(r: Rect2,c: Color,radius: int = 15):
-	var p := Panel.new()
-	ui.add_child(p)
-	p.position = r.position
-	p.size = r.size
-	p.add_theme_stylebox_override("panel",style(c,radius))
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return p
+	return world3d.ui_surface(r,c,float(radius))
 
-func label(r: Rect2,text: String,fs: int=24,c: Color=CREAM) -> Label:
-	var l := Label.new()
-	ui.add_child(l)
-	l.position = r.position
-	l.size = r.size
-	l.text = text
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size",fs)
-	l.add_theme_color_override("font_color",c)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return l
+func label(r: Rect2,text: String,fs: int=24,c: Color=CREAM) -> MeshInstance3D:
+	return world3d.ui_text(r,text,fs,c)
 
-func button(r: Rect2,text: String,c: Color,callback: Callable,enabled: bool=true,fs: int=22):
-	var b := Button.new()
+# Controls are invisible touch targets. All visible controls live in the 3D scene.
+func touch_target(r: Rect2, callback: Callable, enabled: bool=true) -> Button:
+	var b:=Button.new()
 	ui.add_child(b)
-	b.position = r.position
-	b.size = r.size
-	b.text = text
-	b.add_theme_font_size_override("font_size",fs)
-	b.add_theme_color_override("font_color",CREAM)
-	b.add_theme_stylebox_override("normal",style(c))
-	b.add_theme_stylebox_override("hover",style(c.lightened(0.12)))
-	b.add_theme_stylebox_override("pressed",style(c.darkened(0.2)))
-	b.add_theme_stylebox_override("disabled",style(DARK))
-	b.disabled = not enabled
+	b.position=r.position
+	b.size=r.size
+	b.focus_mode=Control.FOCUS_NONE
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	for key in ["normal","hover","pressed","disabled","focus"]:
+		b.add_theme_stylebox_override(key,StyleBoxEmpty.new())
+	b.disabled=not enabled
 	b.pressed.connect(callback)
 	return b
 
-func art(path: String, r: Rect2, parent_node: Node = null) -> TextureRect:
-	var image := TextureRect.new()
-	(parent_node if parent_node != null else ui).add_child(image)
-	image.texture = load("res://art/"+path+".svg")
-	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	image.stretch_mode = TextureRect.STRETCH_SCALE
-	image.position = r.position
-	image.size = r.size
-	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return image
+func button(r: Rect2,text: String,c: Color,callback: Callable,enabled: bool=true,fs: int=22):
+	var b:=touch_target(r,callback,enabled)
+	var face:=world3d.ui_surface(r,c if enabled else DARK,17)
+	if text!="":world3d.ui_text(r,text,fs,CREAM if enabled else Color("#b4a69a"))
+	b.button_down.connect(func():
+		if is_instance_valid(face):face.position.z-=0.055)
+	b.button_up.connect(func():
+		if is_instance_valid(face):face.position.z+=0.055)
+	return b
 
 func icon_button(r: Rect2, title: String, key: String, c: Color, callback: Callable):
-	var b = button(r,"",c,callback)
-	art(key,Rect2(8,5,70,70),b)
-	var l := Label.new()
-	b.add_child(l)
-	l.position = Vector2(81,0)
-	l.size = Vector2(r.size.x-86,r.size.y)
-	l.text = title
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size",19)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var b=button(r,"",c,callback)
+	world3d.ui_icon(key,Rect2(r.position+Vector2(8,6),Vector2(68,68)))
+	label(Rect2(r.position+Vector2(78,0),Vector2(r.size.x-85,r.size.y)),title,19)
 	return b
 
 func animate_letter(id: String):
-	if not anchors.has(id): return
-	var origin: Vector2 = anchors[id]
-	var layer := Node2D.new()
-	add_child(layer)
-	layer.z_index = 30
-	var sprite := Sprite2D.new()
-	sprite.texture = preload("res://art/bolt.svg")
-	sprite.scale = Vector2(0.65,0.65)
-	layer.add_child(sprite)
-	var l := Label.new()
-	l.text = round.by_id[id].letter
-	l.position = Vector2(-17,-20)
-	l.size = Vector2(34,40)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size",25)
-	l.add_theme_color_override("font_color",DARK)
-	layer.add_child(l)
-	layer.position = origin
-	var target := Vector2(270,180) if not round.reserve.has(round.by_id[id].letter) else Vector2(270,775)
-	var tween := create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(layer,"position",target,0.38).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tween.tween_property(layer,"scale",Vector2(0.25,0.25),0.38)
-	tween.tween_property(layer,"modulate:a",0.0,0.38)
-	tween.chain().tween_callback(layer.queue_free)
+	var target:=Vector2(270,180) if not round.reserve.has(round.by_id[id].letter) else Vector2(270,775)
+	world3d.fly_letter(id,round.by_id[id].letter,target)
 
 func header(title: String):
 	panel(Rect2(14,12,512,82),WOOD)
@@ -406,7 +339,7 @@ func shop():
 		var item: Array = items[i]
 		var y := 108+i*71
 		panel(Rect2(25,y,490,64),WOOD)
-		art(item[1],Rect2(32,y+3,58,58))
+		world3d.ui_icon(item[1],Rect2(32,y+3,58,58))
 		label(Rect2(92,y,240,64),item[0],20)
 		button(Rect2(340,y+3,165,58),str(item[2]),COLS[i%6],func():buy(item[1],item[2],item[3]),player.state.coins>=item[2] and (item[1]!="word" or player.state.slots<4))
 	button(Rect2(30,850,480,75),"HOME",WOOD,func():nav("home"))
@@ -414,15 +347,17 @@ func shop():
 func frame(i: int,r: Rect2):
 	if i < round.active.size():
 		var a: Dictionary = round.active[i]
-		art("frame_"+str(i),r)
+		panel(r,COLS[i],14)
+		for x in [r.position.x+13,r.end.x-13]:
+			world3d.cylinder(world3d.panel_nodes,0.062,0.045,BoltWorld3D.point(Vector2(x,r.position.y+13),world3d.hud_depth+0.24),GOLD,0.6)
 		label(Rect2(r.position+Vector2(23,1),Vector2(r.size.x-46,30)),a.word,23)
 		var n: int = a.word.length()
 		var cell := minf(40,(r.size.x-12)/n)
 		var x := r.get_center().x-cell*n/2.0
 		for j in range(n):
 			var q := Rect2(x+j*cell+2,r.position.y+33,cell-4,35)
-			art("tile",q)
-			label(q,a.word.substr(j,1) if a.filled[j] else "_",22,DARK)
+			world3d.ui_surface(q,CREAM if a.filled[j] else Color("#c5a67a"),5,0.20)
+			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "_",22,DARK,0.49)
 	elif i>=round.slots:
 		var price := 2500 if round.slots==2 else 5000
 		button(r,"+ WORD  "+str(price),WOOD,func():buy_word(true),i==round.slots and player.state.coins>=price and round.status=="playing" and not busy and not leave_confirm,20)
@@ -452,45 +387,39 @@ func game_screen():
 			if round.available(b.id) and anchors.has(b.id):
 				var id: String=b.id
 				var pos: Vector2=anchors[id]
-				var hit = button(Rect2(pos-Vector2(25,25),Vector2(50,50)),"",Color("#748c9a"),func():tap(id),true,26)
+				var hit:=touch_target(Rect2(pos-Vector2(25,25),Vector2(50,50)),func():tap(id))
 				hit_targets[id]=hit
-				hit.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-				hit.add_theme_stylebox_override("hover",StyleBoxEmpty.new())
-				hit.add_theme_stylebox_override("pressed",StyleBoxEmpty.new())
-				hit.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
-				if hint_target == id:
-					var mark := art("bolt",Rect2(0,0,50,50),hit)
-					mark.modulate = Color(1.5,1.4,0.65,0.55)
+	world3d.mark_hint(hint_target if round.status=="playing" else "")
+
 	panel(Rect2(22,735,496,83),WOOD)
 	var cell := minf(80,478.0/round.capacity)
 	for i in range(round.capacity):
 		var r := Rect2(30+i*cell,743,cell-5,66)
-		panel(r,Color("#c83c38") if i==round.capacity-1 and round.reserve.size()>=round.capacity-1 else (GOLD if i<round.reserve.size() else DARK))
-		label(r,round.reserve[i] if i<round.reserve.size() else "·",29,DARK if i<round.reserve.size() else CREAM)
+		world3d.ui_surface(r,Color("#c83c38") if i==round.capacity-1 and round.reserve.size()>=round.capacity-1 else (GOLD if i<round.reserve.size() else DARK),12,0.20)
+		world3d.ui_text(r,round.reserve[i] if i<round.reserve.size() else "·",29,DARK if i<round.reserve.size() else CREAM,0.49)
 	var play := round.status=="playing" and not busy and not leave_confirm
 	for i in range(4):
 		var k: String=["hint","extra","magnet","clear"][i]
-		var boost = button(Rect2(20+i*125,831,120,58),"",COLS[i],func():use_booster(k),play and player.state[k]>0,16)
-		art(k,Rect2(4,5,48,48),boost)
-		var count := Label.new()
-		boost.add_child(count)
-		count.position = Vector2(57,12)
-		count.text = "×"+str(int(player.state[k]))
-		count.add_theme_font_size_override("font_size",22)
-		count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button(Rect2(20+i*125,831,120,58),"",COLS[i],func():use_booster(k),play and player.state[k]>0,16)
+		world3d.ui_icon(k,Rect2(24+i*125,836,48,48))
+		label(Rect2(75+i*125,831,60,58),"×"+str(int(player.state[k])),22)
+
 	button(Rect2(20,898,500,42),"LEAVE LEVEL",WOOD,show_leave,play,17)
 	if leave_confirm and round.status=="playing":
+		world3d.hud_depth=4.4
 		panel(Rect2(45,325,450,300),WOOD)
 		label(Rect2(50,345,440,90),"Leave? One life may be lost.",22)
 		button(Rect2(75,435,390,65),"KEEP PLAYING",COLS[2],hide_leave)
 		button(Rect2(75,510,390,65),"LEAVE",COLS[3],confirm_leave)
 	if round.status=="won":
+		world3d.hud_depth=4.4
 		panel(Rect2(45,325,450,310),WOOD)
 		label(Rect2(45,340,450,70),"LEVEL COMPLETE!",32,GOLD)
 		label(Rect2(45,415,450,48),"+"+str(int(round.data.reward))+" COINS" if credited else "REPLAY COMPLETE",24)
 		button(Rect2(75,475,390,65),"NEXT LEVEL" if level_id<10 else "HOME",COLS[2],func():start(level_id+1) if level_id<10 and level_id+1<=player.state.level else end_attempt(false))
 		button(Rect2(75,550,390,60),"HOME",COLS[0],func():end_attempt(false))
 	elif round.status=="lost":
+		world3d.hud_depth=4.4
 		panel(Rect2(45,290,450,400),WOOD)
 		label(Rect2(45,310,450,65),"RESERVE FULL!",34,GOLD)
 		button(Rect2(75,400,390,65),"SECOND CHANCE" if player.state.rescue>0 else "RESCUE 250 COINS",COLS[3],rescue,player.state.rescue>0 or player.state.coins>=250)
@@ -506,7 +435,7 @@ func render():
 	timer_label = null
 	queue_redraw()
 	if screen!="game" and screen!="home":
-		panel(Rect2(12,100,516,842),DARK)
+		world3d.ui_surface(Rect2(12,100,516,842),DARK,24,-0.35)
 	match screen:
 		"home":home()
 		"levels":levels()

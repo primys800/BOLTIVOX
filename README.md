@@ -1,5 +1,5 @@
 # BOLTIVOX: Screw Word Puzzle
-Version 0.8.0 — Godot 4.5.2 migration, ten-level Android mechanics test.
+Version 0.9.0 — Godot 4.5.2 migration, ten-level Android mechanics test.
 Open the Godot project in godot/ or run its main scene. The previous Unity implementation is retained as legacy reference; no Unity license is required for the new Android workflow.
 Level JSON files under Assets/Boltivox/Resources are copied unchanged to godot/levels. GitHub Actions imports the Godot project, runs GDScript mechanics tests and exports a signed debug APK using the official matching export templates. This is a test build, not production signing. The CI debug key is generated on each runner; uninstall an older differently signed test APK if Android rejects an update (local data will be lost).
 Current graphics are procedural placeholders inspired by approved sketches, not finished artwork. Online authentication, cloud saves, leaderboard and remaining boosters are not connected. No fake online results. Android compatibility and physical playability require device testing.
@@ -13,3 +13,5 @@ Campaign revision 2: all ten levels redesigned as interleaved letter stacks with
 Internal stage 0.7.0: eight extruded-style polygon plate designs, one to five screw heads per plate, 48 colored shape assets, polygon collisions and screw heads rendered on moving plates. Campaign revision 3 regenerates the ten levels; previous campaign archived and currencies retained if app data survives installation. Art is 2.5D, not the final 3D interface or approved logo. Do not deliver as full release.
 
 Internal 0.8.0 stage: real orthographic 3D viewport with extruded polygon meshes, metal cylinders and extruded TextMesh letters, lights, RigidBody3D and PinJoint3D. Existing HUD, shop and menu controls still 2D; logo is preliminary extruded text and plaque, not approved final art. Hole recesses are surface geometry, not cut-through holes. Not a release.
+
+Internal 0.9.0: replaces visible 2D controls with real 3D panel solids, brass rims, extruded text, 3D tool icons, screw-letter flight and logo screw O geometry. Canvas controls are transparent input targets only. The final concept match and device performance have not been visually verified; remaining boosters, audio and online features are still outstanding.

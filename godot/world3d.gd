@@ -12,6 +12,9 @@ var screw_by_id: Dictionary = {}
 var pin_by_id: Dictionary = {}
 var remaining: Dictionary = {}
 var panel_nodes: Node3D
+var effects: Node3D
+var hud_depth: float = 3.1
+var hinted: Node3D
 
 static func point(p: Vector2, z: float=0.0) -> Vector3:
 	return Vector3((p.x-270.0)*SCALE_PX,(480.0-p.y)*SCALE_PX,z)
@@ -93,6 +96,8 @@ func setup():
 	add_child(decor)
 	panel_nodes=Node3D.new()
 	add_child(panel_nodes)
+	effects=Node3D.new()
+	add_child(effects)
 
 func clear_node(n: Node3D):
 	for child in n.get_children():
@@ -100,6 +105,7 @@ func clear_node(n: Node3D):
 		child.queue_free()
 
 func clear_board():
+	clear_node(effects)
 	if is_instance_valid(board):
 		remove_child(board)
 		board.queue_free()
@@ -249,21 +255,160 @@ func thaw(id: String):
 
 func show_screen(page: String, colors: Array):
 	clear_node(decor)
+	clear_node(panel_nodes)
+	hud_depth=3.1
 	if page=="game":
 		box(decor,Vector3(5.12,4.37,0.22),point(Vector2(270,514),-0.55),Color("#9a6038"))
 		return
 	if page=="home":
-		box(decor,Vector3(4.85,1.58,0.35),point(Vector2(270,194),0.04),Color("#8a542d"),0.1)
-		box(decor,Vector3(4.64,1.37,0.13),point(Vector2(270,194),0.28),Color("#d69e47"),0.6)
-		text_mesh(decor,"BOLTIVOX",0.57,point(Vector2(270,185),0.39),Color("#ffde82"))
-		text_mesh(decor,"SCREW WORD PUZZLE",0.23,point(Vector2(270,242),0.4),Color("#273d50"))
+		# A wooden sign with a separate brass surround and raised letter meshes.
+		var sign:=Node3D.new()
+		decor.add_child(sign)
+		sign.position=point(Vector2(270,185),0.5)
+		var outline:=rounded_outline(478,145,22)
+		mesh(sign,solid(outline,0.25),Color("#44271b"),Vector3.ZERO,0.1)
+		mesh(sign,solid(rounded_outline(466,133,20),0.10),Color("#dfaa4b"),Vector3(0,0,0.16),0.58)
+		mesh(sign,solid(rounded_outline(450,117,16),0.10),Color("#84512e"),Vector3(0,0,0.23),0.08)
+		for x in [-2.06,2.06]:
+			for y in [-0.46,0.46]:
+				cylinder(sign,0.073,0.055,Vector3(x,y,0.32),Color("#eac167"),0.68)
+		var chars: String="BOLTIVOX"
+		for i in range(chars.length()):
+			var x: float=(float(i)-3.5)*0.51
+			var c: String=chars.substr(i,1)
+			if c=="O":
+				cylinder(sign,0.225,0.13,Vector3(x,0.13,0.35),Color("#b8802b"),0.55)
+				cylinder(sign,0.176,0.09,Vector3(x,0.13,0.44),Color("#f8d774"),0.65)
+				box(sign,Vector3(0.23,0.046,0.018),Vector3(x,0.13,0.495),Color("#7b4b20"),0.32)
+			else:
+				text_mesh(sign,c,0.55,Vector3(x,0.0,0.37),Color("#ffdf87"))
+		box(sign,Vector3(3.58,0.38,0.12),Vector3(0,-0.56,0.32),Color("#255473"),0.25)
+		text_mesh(sign,"SCREW WORD PUZZLE",0.21,Vector3(0,-0.62,0.40),Color("#f8e6b2"))
 		for i in range(3):
 			var n:=Node3D.new()
 			decor.add_child(n)
-			n.position=point(Vector2(270,340+i*49),0.4+i*0.17)
+			n.position=point(Vector2(270,326+i*49),0.5+i*0.20)
 			n.rotation.z=deg_to_rad(float([-16,13,-5][i]))
 			var geo:=BoltShapes.geometry(["cross","diamond","zigzag"][i])
 			mesh(n,solid(geo.outline),colors[i],Vector3.ZERO,0.32)
 			for j in range(geo.holes.size()):
 				var v: Vector2=geo.holes[j]
 				screw(n,Vector3(v.x*SCALE_PX,-v.y*SCALE_PX,0.13),"BOLTIV".substr(j,1),false)
+
+# Rounded rectangles are actual polygonal solids with separate brass rims and caps.
+func rounded_outline(width: float, height: float, radius: float) -> Array:
+	var pts: Array=[]
+	var r:=clampf(radius,1.0,minf(width,height)/2.0-0.5)
+	var centers: Array=[Vector2(width/2-r,-height/2+r),Vector2(width/2-r,height/2-r),Vector2(-width/2+r,height/2-r),Vector2(-width/2+r,-height/2+r)]
+	for i in range(4):
+		var center: Vector2=centers[i]
+		for j in range(5):
+			var angle:=deg_to_rad(-90.0+float(i)*90.0+float(j)*22.5)
+			pts.append(center+Vector2(cos(angle),sin(angle))*r)
+	return pts
+
+func ui_surface(rect: Rect2, color: Color, radius: float=15.0, depth_offset: float=0.0) -> Node3D:
+	var n:=Node3D.new()
+	panel_nodes.add_child(n)
+	n.position=point(rect.get_center(),hud_depth+depth_offset)
+	var width:=rect.size.x
+	var height:=rect.size.y
+	mesh(n,solid(rounded_outline(width,height,radius),0.14),color.darkened(0.50),Vector3(0,-0.035,-0.03),0.15)
+	mesh(n,solid(rounded_outline(width,height,radius),0.10),Color("#d9a34d"),Vector3(0,0,0.06),0.55)
+	mesh(n,solid(rounded_outline(maxf(2,width-5),maxf(2,height-5),maxf(1,radius-2)),0.12),color,Vector3(0,0,0.13),0.16,0.27)
+	return n
+
+func ui_text(rect: Rect2, value: String, fs: int, color: Color, offset: float=0.29) -> MeshInstance3D:
+	var n:=text_mesh(panel_nodes,value,float(fs)*SCALE_PX,point(rect.get_center()+Vector2(0,float(fs)*0.20),hud_depth+offset),color)
+	var m: StandardMaterial3D=n.material_override
+	m.emission_enabled=true
+	m.emission=color
+	m.emission_energy_multiplier=0.23
+	# Fit very long labels without clipping narrow buttons.
+	var width:=n.mesh.get_aabb().size.x
+	var max_width:=maxf(0.1,(rect.size.x-8)*SCALE_PX)
+	if width>max_width:
+		n.scale.x=max_width/width
+	return n
+
+func set_ui_text(n: MeshInstance3D, value: String):
+	if is_instance_valid(n) and n.mesh is TextMesh:
+		var t: TextMesh=n.mesh
+		if t.text!=value:t.text=value
+
+func ui_icon(key: String, rect: Rect2, offset: float=0.31):
+	var n:=Node3D.new()
+	panel_nodes.add_child(n)
+	n.position=point(rect.get_center(),hud_depth+offset)
+	var unit:=minf(rect.size.x,rect.size.y)*SCALE_PX
+	n.scale=Vector3.ONE*unit/0.60
+	var brass:=Color("#edc064")
+	var steel:=Color("#d8e3e8")
+	var navy:=Color("#274356")
+	cylinder(n,0.27,0.075,Vector3.ZERO,Color("#5f422c"),0.3)
+	cylinder(n,0.235,0.055,Vector3(0,0,0.065),brass,0.5)
+	match key:
+		"levels":
+			for i in range(3):
+				var height:=0.11+float(i)*0.08
+				box(n,Vector3(0.087,height,0.06),Vector3(-0.13+float(i)*0.13,-0.15+height/2,0.12),navy,0.4)
+		"shop":
+			box(n,Vector3(0.30,0.20,0.08),Vector3(0,-0.035,0.13),navy,0.3)
+			var handle:=TorusMesh.new()
+			handle.inner_radius=0.083
+			handle.outer_radius=0.12
+			var ring:=mesh(n,handle,steel,Vector3(0,0.09,0.13),0.5)
+			ring.rotation.x=PI/2
+		"ranking":
+			cylinder(n,0.12,0.13,Vector3(0,0.06,0.12),Color("#fff0ad"),0.52)
+			box(n,Vector3(0.06,0.18,0.06),Vector3(0,-0.06,0.12),navy)
+			box(n,Vector3(0.23,0.055,0.06),Vector3(0,-0.15,0.12),navy)
+		"settings":
+			cylinder(n,0.12,0.09,Vector3(0,0,0.12),navy,0.3)
+			for i in range(8):
+				var angle:=float(i)*TAU/8
+				var tooth:=box(n,Vector3(0.075,0.075,0.065),Vector3(cos(angle)*0.15,sin(angle)*0.15,0.12),navy,0.3)
+				tooth.rotation.z=angle
+			cylinder(n,0.052,0.025,Vector3(0,0,0.18),brass,0.4)
+		"magnet":
+			var magnet:=TorusMesh.new()
+			magnet.inner_radius=0.09
+			magnet.outer_radius=0.17
+			var ring:=mesh(n,magnet,Color("#c8423e"),Vector3(0,0,0.15),0.2)
+			ring.rotation.x=PI/2
+			box(n,Vector3(0.15,0.12,0.06),Vector3(0,0.13,0.19),brass,0.5)
+		"clear":
+			var eraser:=box(n,Vector3(0.29,0.15,0.10),Vector3(0,0,0.15),Color("#e48b9e"))
+			eraser.rotation.z=0.55
+		"hint":
+			var bulb:=SphereMesh.new()
+			bulb.radius=0.115
+			bulb.height=0.23
+			mesh(n,bulb,Color("#fff5aa"),Vector3(0,0.04,0.14),0.05)
+			box(n,Vector3(0.105,0.10,0.07),Vector3(0,-0.10,0.13),navy,0.3)
+		_:
+			var symbol: String={"extra":"+","lives":"+","infinite":"∞","rescue":"★","word":"A","undo":"↶","shuffle":"⇄","hammer":"T"}.get(key,"+")
+			text_mesh(n,symbol,0.32,Vector3(0,-0.10,0.13),navy)
+	return n
+
+func mark_hint(id: String):
+	if is_instance_valid(hinted):hinted.queue_free()
+	hinted=null
+	if not screw_by_id.has(id):return
+	var n: Node3D=screw_by_id[id]
+	var ring:=TorusMesh.new()
+	ring.inner_radius=0.235
+	ring.outer_radius=0.29
+	hinted=mesh(n,ring,Color("#fff36d"),Vector3(0,0,0.18),0.1)
+	hinted.rotation.x=PI/2
+
+func fly_letter(id: String, letter: String, to: Vector2):
+	if not screw_by_id.has(id):return
+	var original: Node3D=screw_by_id[id]
+	var copy:=screw(effects,original.global_position,letter,false)
+	var tween:=create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(copy,"position",point(to,4.8),0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(copy,"rotation:z",TAU,0.42)
+	tween.tween_property(copy,"scale",Vector3.ONE*0.55,0.42)
+	tween.chain().tween_callback(copy.queue_free)

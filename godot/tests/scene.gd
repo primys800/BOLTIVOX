@@ -50,6 +50,9 @@ func run():
 		scene.nav(page)
 		await process_frame
 		check(scene.ui.get_child_count()>0,"screen "+page)
+		check(scene.world3d.panel_nodes.get_child_count()>0,"3D HUD "+page)
+		for control in scene.ui.get_children():
+			check(control is Button,"invisible input-only control")
 	scene.queue_free()
 	await process_frame
 	quit(1 if failures>0 else 0)

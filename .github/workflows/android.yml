@@ -51,7 +51,8 @@ jobs:
           godot --headless --path godot --editor --import
           godot --headless --path godot --script res://tests/core.gd
           export XDG_DATA_HOME=$(mktemp -d)
-          godot --headless --path godot --script res://tests/scene.gd 2>&1 | tee /tmp/godot-scene.log
+          set -o pipefail
+          timeout 180s godot --headless --path godot --script res://tests/scene.gd 2>&1 | tee /tmp/godot-scene.log
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL ' /tmp/godot-scene.log; then exit 1; fi
           godot --headless --path godot --quit-after 10 2>&1 | tee /tmp/godot-smoke.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-smoke.log; then exit 1; fi
@@ -61,11 +62,11 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
           export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
           mkdir -p Builds
-          godot --headless --path godot --export-debug Android "$PWD/Builds/BOLTIVOX-0.12.0.apk"
-          test -s Builds/BOLTIVOX-0.12.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify Builds/BOLTIVOX-0.12.0.apk
+          godot --headless --path godot --export-debug Android "$PWD/Builds/BOLTIVOX-0.13.0.apk"
+          test -s Builds/BOLTIVOX-0.13.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify Builds/BOLTIVOX-0.13.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: BOLTIVOX-0.12.0-APK
+          name: BOLTIVOX-0.13.0-APK
           path: Builds/*.apk
           if-no-files-found: error

@@ -15,7 +15,8 @@ jobs:
       - run: godot --headless --path godot --script res://tests/core.gd
       - run: |
           export XDG_DATA_HOME=$(mktemp -d)
-          godot --headless --path godot --script res://tests/scene.gd 2>&1 | tee /tmp/godot-scene.log
+          set -o pipefail
+          timeout 180s godot --headless --path godot --script res://tests/scene.gd 2>&1 | tee /tmp/godot-scene.log
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL ' /tmp/godot-scene.log; then exit 1; fi
       - run: |
           godot --headless --path godot --quit-after 10 2>&1 | tee /tmp/godot-smoke.log

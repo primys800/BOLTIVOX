@@ -29,6 +29,10 @@ var more_boosters := false
 var hammer_mode := false
 var undo_state: Dictionary = {}
 var shop_page := 0
+var edit_name := false
+var name_draft := ""
+var name_error := ""
+var keyboard_uk := false
 var audio: BoltAudio
 var daily_date := -1
 var attempt_boosts := 0
@@ -413,15 +417,20 @@ func rescue():
 		after_action()
 
 func nav(to: String):
+	edit_name=false
+	name_error=""
 	screen = to
 	notice = ""
 	render()
+
+func loc(value: String) -> String:
+	return BoltLocale.ui(value,String(player.state.settings.get("language","en")))
 
 func panel(r: Rect2,c: Color,radius: int = 15):
 	return world3d.ui_surface(r,c,float(radius))
 
 func label(r: Rect2,text: String,fs: int=24,c: Color=CREAM) -> MeshInstance3D:
-	return world3d.ui_text(r,text,fs,c)
+	return world3d.ui_text(r,loc(text),fs,c)
 
 # Controls are invisible touch targets. All visible controls live in the 3D scene.
 func touch_target(r: Rect2, callback: Callable, enabled: bool=true) -> Button:
@@ -440,7 +449,7 @@ func touch_target(r: Rect2, callback: Callable, enabled: bool=true) -> Button:
 func button(r: Rect2,text: String,c: Color,callback: Callable,enabled: bool=true,fs: int=22):
 	var b:=touch_target(r,callback,enabled)
 	var face:=world3d.ui_surface(r,c if enabled else DARK,17,0.10)
-	if text!="":world3d.ui_text(r,text,fs,CREAM if enabled else Color("#b4a69a"),0.40)
+	if text!="":world3d.ui_text(r,loc(text),fs,CREAM if enabled else Color("#b4a69a"),0.40)
 	b.button_down.connect(func():
 		audio.effect("tap")
 		if is_instance_valid(face):face.position.z-=0.055)
@@ -451,7 +460,7 @@ func button(r: Rect2,text: String,c: Color,callback: Callable,enabled: bool=true
 func icon_button(r: Rect2, title: String, key: String, c: Color, callback: Callable):
 	var b=button(r,"",c,callback)
 	world3d.ui_icon(key,Rect2(r.position+Vector2(8,6),Vector2(68,68)),0.43)
-	world3d.ui_text(Rect2(r.position+Vector2(78,0),Vector2(r.size.x-85,r.size.y)),title,19,CREAM,0.40)
+	world3d.ui_text(Rect2(r.position+Vector2(78,0),Vector2(r.size.x-85,r.size.y)),loc(title),19,CREAM,0.40)
 	return b
 
 func animate_letter(id: String):
@@ -473,8 +482,8 @@ func home():
 	icon_button(Rect2(277,717,235,82),"SETTINGS","settings",COLS[0],func():nav("settings"))
 	icon_button(Rect2(28,812,235,72),"DAILY","chest",COLS[3],func():nav("daily"))
 	icon_button(Rect2(277,812,235,72),"ACHIEVEMENTS","ranking",COLS[1],func():nav("stats"))
-	label(Rect2(30,886,480,22),"WORKSHOP %d/10" % mini(10,int(player.state.level)-1),16,GOLD)
-	label(Rect2(20,905,500,35),"Version "+str(ProjectSettings.get_setting("application/config/version")),16)
+	button(Rect2(65,889,410,39),"PROFILE  •  "+str(player.state.profile.nickname),WOOD,func():nav("profile"),true,17)
+	label(Rect2(20,934,500,20),"Version "+str(ProjectSettings.get_setting("application/config/version")),16)
 
 func levels():
 	header("WORKSHOP MAP")
@@ -542,7 +551,7 @@ func frame(i: int,r: Rect2):
 		panel(r,COLS[i],14)
 		for x in [r.position.x+13,r.end.x-13]:
 			world3d.cylinder(world3d.panel_nodes,0.062,0.045,BoltWorld3D.point(Vector2(x,r.position.y+13),world3d.hud_depth+0.24),GOLD,0.6)
-		label(Rect2(r.position+Vector2(23,1),Vector2(r.size.x-46,30)),a.word,23)
+		world3d.ui_text(Rect2(r.position+Vector2(23,1),Vector2(r.size.x-46,30)),a.word,23,CREAM)
 		var n: int = a.word.length()
 		var cell := minf(40,(r.size.x-12)/n)
 		var x := r.get_center().x-cell*n/2.0
@@ -706,6 +715,7 @@ func apply_settings():
 func cycle_setting(key: String):
 	var value=player.state.settings[key]
 	match key:
+		"language":value="uk" if value=="en" else "en"
 		"music","sfx":value=posmod(int(value)+20,120)
 		"quality":value="LOW" if value=="HIGH" else "HIGH"
 		"vibration","reduced":value=not bool(value)
@@ -716,19 +726,106 @@ func cycle_setting(key: String):
 
 func settings_screen():
 	header("SETTINGS")
-	var items: Array=[["MUSIC","music"],["SOUND EFFECTS","sfx"],["VIBRATION","vibration"],["GRAPHICS","quality"],["REDUCED MOTION","reduced"]]
+	var items: Array=[["MUSIC","music"],["SOUND EFFECTS","sfx"],["VIBRATION","vibration"],["GRAPHICS","quality"],["REDUCED MOTION","reduced"],["LANGUAGE","language"]]
 	for i in range(items.size()):
 		var item: Array=items[i]
 		var key: String=item[1]
 		var value=player.state.settings[key]
 		var display: String=("ON" if value else "OFF") if value is bool else str(value)+("%" if value is int or value is float else "")
+		if key=="language":display="УКРАЇНСЬКА" if value=="uk" else "ENGLISH"
 		var y:=135+i*94
 		panel(Rect2(30,y,480,82),WOOD)
 		label(Rect2(35,y,285,82),item[0],22)
 		button(Rect2(320,y+7,180,68),display,COLS[i],func():cycle_setting(key))
-	label(Rect2(30,625,480,45),"Version "+str(ProjectSettings.get_setting("application/config/version")),25,GOLD)
-	label(Rect2(30,690,480,55),"Guest • local save",20)
+	label(Rect2(30,711,480,45),"Version "+str(ProjectSettings.get_setting("application/config/version")),25,GOLD)
+	button(Rect2(30,768,480,60),"PROFILE",COLS[1],func():nav("profile"))
 	button(Rect2(30,850,480,75),"HOME",WOOD,func():nav("home"))
+
+func begin_name():
+	name_draft=String(player.state.profile.nickname)
+	if name_draft=="Guest":name_draft=""
+	edit_name=true
+	name_error=""
+	keyboard_uk=player.state.settings.get("language","en")=="uk"
+	render()
+
+func name_key(c: String):
+	if name_draft.length()<16:
+		name_draft+=c
+		name_error=""
+		render()
+
+func name_delete():
+	if not name_draft.is_empty():name_draft=name_draft.substr(0,name_draft.length()-1)
+	render()
+
+func name_language():
+	keyboard_uk=not keyboard_uk
+	render()
+
+func save_name():
+	if not player.set_profile(name_draft,int(player.state.profile.avatar)):
+		name_error="NAME MUST BE 3–16 CHARACTERS"
+		render()
+		return
+	player.save()
+	edit_name=false
+	name_error=""
+	render()
+
+func choose_avatar(id: int):
+	if player.set_profile(String(player.state.profile.nickname),id):
+		player.save()
+		render()
+
+func profile_screen():
+	header("PROFILE")
+	var id:=int(player.state.profile.avatar)
+	world3d.avatar(id,Rect2(205,113,130,130),COLS)
+	label(Rect2(30,250,480,36),"NICKNAME",19,GOLD)
+	panel(Rect2(40,290,460,68),WOOD)
+	world3d.ui_text(Rect2(40,290,460,68),name_draft+"|" if edit_name else loc(String(player.state.profile.nickname)),28,CREAM)
+	if edit_name:
+		var chars: String="АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ0123456789" if keyboard_uk else "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+		for j in range(chars.length()):
+			var c:=chars.substr(j,1)
+			button(Rect2(26+(j%8)*61,377+(j/8)*56,56,51),c,COLS[j%6],func():name_key(c),true,23)
+		button(Rect2(26,717,155,52),"EN / UA",WOOD,name_language,true,17)
+		button(Rect2(190,717,155,52),"SPACE",WOOD,func():name_key(" "),true,17)
+		button(Rect2(354,717,160,52),"DELETE",WOOD,name_delete,true,17)
+		if name_error!="":label(Rect2(25,780,490,32),name_error,17,GOLD)
+		button(Rect2(26,835,235,75),"SAVE",COLS[2],save_name)
+		button(Rect2(279,835,235,75),"CANCEL",COLS[3],func():nav("profile"))
+		return
+	button(Rect2(40,368,460,58),"EDIT NAME",COLS[0],begin_name)
+	label(Rect2(30,438,480,36),"CHOOSE AVATAR",21,GOLD)
+	for j in range(8):
+		var pos:=Vector2(42+(j%4)*117,482+(j/4)*115)
+		var choice:=j
+		button(Rect2(pos,Vector2(105,105)),"",COLS[2] if id==j else WOOD,func():choose_avatar(choice))
+		world3d.avatar(j,Rect2(pos+Vector2(8,8),Vector2(89,89)),COLS,0.51)
+	label(Rect2(25,718,490,36),"LOCAL PROFILE",22,GOLD)
+	label(Rect2(25,759,490,42),"GOOGLE ACCOUNT NOT CONNECTED",18)
+	button(Rect2(30,850,480,75),"HOME",WOOD,func():nav("home"))
+
+func ranking_screen():
+	header("LEADERBOARD")
+	# No invented players, positions or podium winners while service is offline.
+	for j in range(3):
+		var index: int=[1,0,2][j]
+		var height: float=[120,168,94][j]
+		var x: float=35+j*160
+		world3d.ui_surface(Rect2(x,365-height,145,height),[Color("#a8b1bc"),Color("#b98b39"),Color("#9a633e")][j],16)
+		label(Rect2(x,365-height,145,48),str(index+1),29,GOLD)
+		label(Rect2(x,300,145,55),"—",35)
+	label(Rect2(25,395,490,44),"NO ONLINE DATA",22,GOLD)
+	label(Rect2(25,442,490,44),"ONLINE SERVICE NOT CONNECTED",18)
+	world3d.ui_surface(Rect2(28,625,484,145),WOOD,17)
+	world3d.avatar(int(player.state.profile.avatar),Rect2(45,650,90,90),COLS,0.40)
+	world3d.ui_text(Rect2(146,635,347,49),loc(String(player.state.profile.nickname)),26,GOLD,0.40)
+	label(Rect2(146,686,347,34),"LOCAL PROGRESS",17)
+	label(Rect2(146,723,347,36),str(maxi(0,int(player.state.level)-1))+" / 10",22,GOLD)
+	button(Rect2(30,850,480,70),"HOME",WOOD,func():nav("home"))
 
 func render():
 	hit_targets.clear()
@@ -747,11 +844,9 @@ func render():
 		"game":game_screen()
 		"daily":daily()
 		"stats":stats()
-		"ranking":
-			header("LEADERBOARD")
-			label(Rect2(30,350,480,80),"ONLINE SERVICE NOT CONNECTED",20)
-			button(Rect2(30,850,480,70),"HOME",WOOD,func():nav("home"))
+		"ranking":ranking_screen()
+		"profile":profile_screen()
 		"settings":settings_screen()
-	if notice!="":
+	if notice!="" and screen!="profile":
 		label(Rect2(25,705,490,30),notice,18,GOLD)
 

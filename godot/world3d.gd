@@ -516,3 +516,38 @@ func refresh_specials(round: BoltRound):
 			if t.text!=b.letter:t.text=b.letter
 		var lock_badge:=n.get_node_or_null("LockBadge") as Node3D
 		if is_instance_valid(lock_badge):lock_badge.visible=not round.lock_met(b)
+
+# Eight sculpted, local workshop avatars. No downloaded or invented profile photos.
+func avatar(index: int, rect: Rect2, colors: Array, offset: float=0.36) -> Node3D:
+	var n:=Node3D.new()
+	panel_nodes.add_child(n)
+	n.position=point(rect.get_center(),hud_depth+offset)
+	n.scale=Vector3.ONE*minf(rect.size.x,rect.size.y)/100.0
+	var c: Color=colors[posmod(index,colors.size())]
+	var gold:=Color("#e3b556")
+	var iron:=Color("#d8e4ea")
+	cylinder(n,0.47,0.09,Vector3.ZERO,gold,0.55)
+	cylinder(n,0.41,0.06,Vector3(0,0,0.07),c.darkened(0.30),0.24)
+	var head:=SphereMesh.new()
+	head.radius=0.23
+	head.height=0.46
+	var face:=mesh(n,head,iron,Vector3(0,0.015,0.14),0.42)
+	face.scale=Vector3(1.0,0.94,0.65)
+	for x in [-0.083,0.083]:
+		cylinder(n,0.037,0.025,Vector3(x,0.04,0.29),Color("#244253"),0.18)
+	box(n,Vector3(0.13,0.027,0.024),Vector3(0,-0.072,0.28),Color("#614325"))
+	if index%2==0:
+		var hat:=CylinderMesh.new()
+		hat.top_radius=0.18
+		hat.bottom_radius=0.25
+		hat.height=0.17
+		mesh(n,hat,c,Vector3(0,0.235,0.18),0.24)
+		box(n,Vector3(0.51,0.06,0.20),Vector3(0,0.166,0.23),gold,0.5)
+	else:
+		box(n,Vector3(0.45,0.13,0.10),Vector3(0,0.042,0.28),Color("#724d32"),0.35)
+		for x in [-0.09,0.09]:
+			cylinder(n,0.068,0.032,Vector3(x,0.042,0.345),c.lightened(0.25),0.4)
+	if index>=4:
+		box(n,Vector3(0.28,0.08,0.065),Vector3(0,-0.25,0.20),c,0.2)
+		text_mesh(n,str(index+1),0.09,Vector3(0,-0.28,0.25),gold)
+	return n

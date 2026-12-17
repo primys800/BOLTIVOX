@@ -9,6 +9,9 @@ func check(ok: bool, message: String):
 func _initialize():
 	call_deferred("run")
 func run():
+	create_timer(150.0).timeout.connect(func():
+		push_error("FAIL scene test watchdog")
+		quit(1))
 	var scene = load("res://main.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame
@@ -79,13 +82,26 @@ func run():
 		scene.end_attempt(false)
 		await process_frame
 	check(scene.player.state.level==11,"ten levels unlock sequentially")
-	for page in ["levels","shop","ranking","settings","daily","stats","home"]:
+	for page in ["levels","shop","ranking","settings","daily","stats","profile","home"]:
 		scene.nav(page)
 		await process_frame
 		check(scene.ui.get_child_count()>0,"screen "+page)
 		check(scene.world3d.panel_nodes.get_child_count()>0,"3D HUD "+page)
 		for control in scene.ui.get_children():
 			check(control is Button,"invisible input-only control")
+	scene.nav("profile")
+	scene.begin_name()
+	scene.name_key("A")
+	scene.name_key("B")
+	scene.name_key("C")
+	scene.save_name()
+	check(scene.player.state.profile.nickname.length()>=3,"3D keyboard profile saves")
+	scene.choose_avatar(7)
+	check(scene.player.state.profile.avatar==7,"avatar selection")
+	scene.player.state.settings.language="uk"
+	scene.nav("shop")
+	check(scene.world3d.panel_nodes.get_child_count()>0,"Ukrainian 3D UI")
+	scene.player.state.settings.language="en"
 	# Engine-only fixture; not an additional campaign level.
 	var fixture: Dictionary={"words":["AB","CD"],"plates":[{"id":0,"shape":"ring","mechanism":"glass"},{"id":1,"shape":"ring","mechanism":"rail"},{"id":2,"shape":"ring","mechanism":"hinge"},{"id":3,"shape":"ring"}],"bolts":[{"id":"a","letter":"A","kind":7,"linked_plates":[1],"plate":0,"wave":0,"blockedBy":[]},{"id":"b","letter":"B","kind":8,"linked_plates":[2],"plate":1,"wave":0,"blockedBy":[]},{"id":"c","letter":"C","kind":4,"unlock_after":["a"],"plate":2,"wave":0,"blockedBy":[]},{"id":"d","letter":"D","kind":6,"plate":3,"wave":0,"blockedBy":["a"]}]}
 	var special:=BoltRound.new(fixture)

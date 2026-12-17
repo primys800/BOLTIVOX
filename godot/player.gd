@@ -1,7 +1,7 @@
 extends RefCounted
 class_name BoltPlayer
 const PATH = "user://player.json"
-var state: Dictionary = {"lives":5,"coins":300,"level":1,"slots":2,"hint":3,"undo":0,"shuffle":0,"hammer":0,"extra":1,"magnet":2,"clear":1,"rescue":0,"next_life":0,"infinite_until":0,"last_seen":0,"session":{},"campaign_revision":3,"legacy_level":1,"schema_version":4,"daily_day":-1,"daily_index":0,"daily_won_day":-1,"daily_streak":0,"daily_total":0,"wins":0,"losses":0,"words_total":0,"bolts_total":0,"earned":0,"boosters_used":0,"streak":0,"best_streak":0,"play_seconds":0,"achievements":{},"clean_wins":0,"hard_clean":0,"settings":{"music":60,"sfx":80,"vibration":true,"quality":"HIGH","reduced":false},"profile":{"nickname":"Guest","avatar":0}}
+var state: Dictionary = {"lives":5,"coins":300,"level":1,"slots":2,"hint":3,"undo":0,"shuffle":0,"hammer":0,"extra":1,"magnet":2,"clear":1,"rescue":0,"next_life":0,"infinite_until":0,"last_seen":0,"session":{},"campaign_revision":3,"legacy_level":1,"schema_version":4,"daily_day":-1,"daily_index":0,"daily_won_day":-1,"daily_streak":0,"daily_total":0,"wins":0,"losses":0,"words_total":0,"bolts_total":0,"earned":0,"boosters_used":0,"streak":0,"best_streak":0,"play_seconds":0,"achievements":{},"clean_wins":0,"hard_clean":0,"settings":{"music":60,"sfx":80,"vibration":true,"quality":"HIGH","reduced":false,"language":"en"},"profile":{"nickname":"Guest","avatar":0}}
 
 func now() -> int:
 	return maxi(int(Time.get_unix_time_from_system()),int(state.last_seen))
@@ -65,7 +65,10 @@ func load_save():
 				parsed["campaign_revision"] = 3
 			for k in state:
 				if parsed.has(k):
-					state[k] = parsed[k]
+					if k in ["settings","profile"] and parsed[k] is Dictionary:
+						for field in state[k]:
+							if parsed[k].has(field):state[k][field]=parsed[k][field]
+					else:state[k] = parsed[k]
 	refresh(now())
 	save()
 
@@ -149,3 +152,23 @@ func set_setting(key: String, value):
 func success_rate() -> int:
 	var total:=int(state.wins)+int(state.losses)
 	return int(round(100.0*float(state.wins)/float(total))) if total>0 else 0
+
+func valid_nickname(value: String) -> bool:
+	var s:=value.strip_edges()
+	if s.length()<3 or s.length()>16:return false
+	for c in s:
+		var code: int=c.unicode_at(0)
+		if c in [" ","_","-"]:continue
+		if code>=48 and code<=57:continue
+		if code>=65 and code<=90:continue
+		if code>=97 and code<=122:continue
+		if code>=0x0410 and code<=0x044F:continue
+		if c in "ІіЇїЄєҐґ":continue
+		return false
+	return true
+
+func set_profile(name: String, avatar: int) -> bool:
+	if not valid_nickname(name) or avatar<0 or avatar>7:return false
+	state.profile.nickname=name.strip_edges()
+	state.profile.avatar=avatar
+	return true

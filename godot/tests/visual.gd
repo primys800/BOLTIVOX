@@ -116,6 +116,9 @@ func run():
 	Engine.time_scale=0.12
 	await capture(scene,"17-unscrew-effect")
 	Engine.time_scale=1.0
+	scene.discard_board()
+	scene.round=null
+	scene.screen="home"
 	scene.player.state.level=10
 	scene.start(10)
 	check_board(scene)

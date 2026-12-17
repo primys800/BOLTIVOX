@@ -272,8 +272,8 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 		p.position=point(Vector2(270+float(shifts[design][row])+float(layer%2)*17,360+row*135+float(layer%3)*3),1.75-float(layer)*0.46)
 		p.rotation.z=deg_to_rad(-float((row+design+layer)%3-1)*3.0)
 		if poses.has(str(key)):
-			var pose: Array=poses[str(key)]
-			if pose.size()==4:
+			var pose=poses[str(key)]
+			if valid_plate_pose(pose):
 				p.position=Vector3(float(pose[0]),float(pose[1]),float(pose[2]))
 				p.rotation.z=float(pose[3])
 		plate_by_index[str(key)]=p
@@ -338,7 +338,8 @@ func release(id: String):
 	if kind in [BoltRound.SPRING,BoltRound.CHAIN]:
 		for target in meta.get("linked_plates",[]):
 			var other=plate_by_index.get(str(target))
-			if is_instance_valid(other) and other!=p:
+			if is_instance_valid(other) and other!=p and int(remaining.get(other,0))>0:
+				other.sleeping=false
 				other.apply_central_impulse(Vector3(0.15,-0.12,0))
 				other.apply_torque_impulse(Vector3(0,0,0.07))
 	screw_meta.erase(id)
@@ -350,8 +351,15 @@ func release(id: String):
 	screw_by_id.erase(id)
 	pin_by_id.erase(id)
 	plate_by_id.erase(id)
+	# Hide the extracted head immediately, even before deferred deletion.
+	n.visible=false
 	n.queue_free()
 	remaining[p]-=1
+	p.sleeping=false
+	if remaining[p]==1:
+		# One remaining real pin: give the hanging plate a small nudge about
+		# that pin, keeping the screen-plane constraint and normal gravity.
+		p.apply_torque_impulse(Vector3(0,0,0.035))
 	if remaining[p]==0:
 		# Once unpinned, the falling plate cannot cover another selectable screw.
 		p.axis_lock_linear_z=false
@@ -360,7 +368,7 @@ func release(id: String):
 			p.axis_lock_linear_y=true
 			p.axis_lock_angular_z=true
 			p.gravity_scale=0.0
-			p.linear_velocity=Vector3(2.2,0,0)
+			p.linear_velocity=Vector3(2.2,0,-4.5)
 			get_tree().create_timer(0.40).timeout.connect(func():
 				if is_instance_valid(p):
 					p.axis_lock_linear_y=false
@@ -371,7 +379,12 @@ func release(id: String):
 			p.apply_torque_impulse(Vector3(0,0,0.08))
 		var timer:=get_tree().create_timer(2.0)
 		timer.timeout.connect(func():
-			if is_instance_valid(p):p.queue_free())
+			if is_instance_valid(p):
+				remaining.erase(p)
+				plate_modes.erase(p)
+				for key in plate_by_index.keys():
+					if plate_by_index[key]==p:plate_by_index.erase(key)
+				p.queue_free())
 
 func thaw(id: String):
 	if screw_by_id.has(id):
@@ -975,3 +988,10 @@ func enamel(node: MeshInstance3D,color: Color):
 	polish(node,color,0.70,0.0)
 	var material: ShaderMaterial=node.material_override
 	material.set_shader_parameter("enamel",0.92)
+
+# Reject malformed/non-finite local save transforms before feeding the physics engine.
+func valid_plate_pose(pose) -> bool:
+	if not pose is Array or pose.size()!=4:return false
+	for value in pose:
+		if not (value is int or value is float) or not is_finite(float(value)):return false
+	return absf(float(pose[0]))<=8.0 and absf(float(pose[1]))<=8.0 and absf(float(pose[2]))<=8.0 and absf(float(pose[3]))<=TAU*8.0

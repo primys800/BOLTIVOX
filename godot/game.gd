@@ -157,7 +157,7 @@ func restore_session():
 		if not action is String or not candidate.apply(action):
 			player.state.session = {}
 			return
-	if not candidate.letter_balance_ok() or candidate.status == "won":
+	if not candidate.letter_balance_ok() or candidate.status == "won" or candidate.slots!=int(player.state.slots):
 		player.state.session = {}
 		return
 	attempt_generation+=1
@@ -168,6 +168,12 @@ func restore_session():
 	thawed = state.get("thawed",{}).duplicate()
 	protected_start = state.get("protection",false)
 	screen = "game"
+	busy=false
+	leave_confirm=false
+	more_boosters=false
+	hammer_mode=false
+	hint_target=""
+	credited=false
 	undo_state=state.get("undo",{}).duplicate(true)
 	spawn_board(state.get("poses",{}))
 
@@ -179,9 +185,11 @@ func save_game():
 	player.save()
 
 func start(id: int, challenge_day: int=-1):
+	# No silent restart or replacement of an unfinished attempt.
+	if screen=="game" and round!=null and (busy or round.status!="won" or not result_recorded):return
 	if id<1 or id>10:return
 	if challenge_day<0 and id>int(player.state.level):return
-	if challenge_day>=0 and challenge_day<=int(player.state.daily_won_day):return
+	if challenge_day>=0 and (challenge_day<=int(player.state.daily_won_day) or challenge_day>player.day(player.now()) or id!=player.daily_level(challenge_day)):return
 	player.refresh(player.now())
 	if player.state.lives <= 0 and not player.infinite(player.now()):
 		screen = "shop"
@@ -254,6 +262,7 @@ func tap(id: String, magnet := false):
 	undo_state=before
 	journal.append("@magnet:"+id if magnet else id)
 	hint_target = ""
+	notice=""
 	animate_letter(id,frames_before,reserve_before)
 	if magnet:
 		player.state.magnet -= 1
@@ -314,7 +323,7 @@ func use_booster(kind: String):
 		return
 	match kind:
 		"hint":
-			if player.state.hint<=0:return
+			if player.state.hint<=0 or (hint_target!="" and round.available(hint_target)):return
 			var path:=round.continuation()
 			if path.is_empty():
 				notice="No verified hint found"
@@ -462,8 +471,10 @@ func nav(to: String):
 		if round.status=="won":end_attempt(false)
 		elif busy:return
 		else:
-			show_leave()
-			return
+			if round.status=="lost":end_attempt(false)
+			else:
+				show_leave()
+				return
 	edit_name=false
 	name_error=""
 	screen = to
@@ -694,6 +705,7 @@ func frame(i: int,r: Rect2):
 		label(r,"COMPLETE",18,GOLD)
 
 func show_more():
+	if busy or round==null or round.status!="playing" or leave_confirm:return
 	more_boosters=true
 	render()
 
@@ -702,9 +714,10 @@ func hide_more():
 	render()
 
 func choose_tool(key: String):
+	if not more_boosters or busy or round==null or round.status!="playing":return
 	more_boosters=false
 	use_booster(key)
-	if key=="undo" and undo_state.is_empty():render()
+	if not busy:render()
 
 func cancel_hammer():
 	hammer_mode=false
@@ -712,6 +725,7 @@ func cancel_hammer():
 	render()
 
 func show_leave():
+	if busy or round==null or round.status!="playing":return
 	leave_confirm = true
 	render()
 
@@ -762,7 +776,11 @@ func game_screen():
 	var play := round.status=="playing" and not busy and not leave_confirm and not more_boosters
 	for i in range(4):
 		var k: String=["hint","extra","magnet","clear"][i]
-		button(Rect2(20+i*125,831,120,58),"",COLS[i],func():use_booster(k),play and player.state[k]>0,16)
+		var usable: bool=play and player.state[k]>0
+		if k=="extra":usable=usable and round.capacity<6
+		if k=="clear":usable=usable and not round.reserve.is_empty()
+		if k=="hint":usable=usable and (hint_target=="" or not round.available(hint_target))
+		button(Rect2(20+i*125,831,120,58),"",COLS[i],func():use_booster(k),usable,16)
 		world3d.ui_icon(k,Rect2(24+i*125,836,48,48),0.43)
 		world3d.ui_text(Rect2(75+i*125,831,60,58),"×"+str(int(player.state[k])),22,CREAM,0.40)
 

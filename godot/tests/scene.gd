@@ -57,6 +57,8 @@ func run():
 	scene.nav("home")
 	check(scene.screen=="game" and scene.leave_confirm,"active attempt cannot bypass leave confirmation")
 	scene.hide_leave()
+	scene.start(1)
+	check(scene.round.removed.size()==initial_size and scene.start_slots==2,"unfinished attempt cannot be silently restarted")
 	scene.player.state.undo=1
 	var pose_before: Dictionary=scene.world3d.capture_poses()
 	if int(scene.round.by_id[first].kind)==1:scene.tap(first)
@@ -76,9 +78,37 @@ func run():
 	for key in pose_before:
 		if pose_after.has(key):
 			check(Vector3(pose_before[key][0],pose_before[key][1],pose_before[key][2]).distance_to(Vector3(pose_after[key][0],pose_after[key][1],pose_after[key][2]))<0.05,"undo restores 3D position")
+	# Exercise serialized session recovery with a real move and paid reserve expansion.
+	scene.player.state.extra=2
+	scene.use_booster("extra")
+	check(scene.round.capacity==6 and scene.player.state.extra==1,"temporary extra slot charged once")
+	scene.use_booster("extra")
+	check(scene.round.capacity==6 and scene.player.state.extra==1,"extra slot cap prevents duplicate charge")
+	scene.player.state.hint=2
+	scene.use_booster("hint")
+	var hints_left: int=scene.player.state.hint
+	scene.use_booster("hint")
+	check(hints_left==1 and scene.player.state.hint==1,"same active hint not charged twice")
+	var move: String=scene.hint_target
+	if int(scene.round.by_id[move].kind)==1:scene.tap(move)
+	scene.tap(move)
+	await process_frame
+	scene.save_game()
+	var saved: Dictionary=JSON.parse_string(JSON.stringify(scene.player.state.session))
+	var removed_before: int=scene.round.removed.size()
 	scene.discard_board()
 	scene.round=null
 	scene.screen="home"
+	scene.player.state.session=saved
+	scene.restore_session()
+	check(scene.round!=null and scene.round.removed.size()==removed_before and scene.round.capacity==6,"serialized move and slot restored")
+	check(scene.round.letter_balance_ok() and scene.player.state.extra==1,"restore does not consume booster again")
+	check(not scene.world3d.valid_plate_pose([0,"bad",0,0]),"malformed physics pose rejected")
+	scene.end_attempt(false)
+	check(scene.player.state.lives==4,"finalized unfinished attempt costs one life")
+	scene.end_attempt(false)
+	check(scene.player.state.lives==4,"duplicate finalization cannot charge another life")
+	scene.player.state.lives=5
 	scene.player.state.session={}
 	scene.render()
 	var money: int=scene.player.state.coins
@@ -173,6 +203,21 @@ func run():
 	check(special.tap("b"),"chain fixture")
 	scene.world3d.release("b")
 	check(rail.axis_lock_linear_y,"rail constrains freed plate")
+	check(rail.linear_velocity.z<0.0,"rail slides behind active pieces")
+	# Two physical fasteners: only the last removal releases the rigid body.
+	var pivot_data: Dictionary={"words":["AB","C"],"plates":[{"id":0,"shape":"capsule"},{"id":1,"shape":"ring"}],"bolts":[{"id":"x","letter":"A","plate":0,"wave":0,"blockedBy":[]},{"id":"y","letter":"B","plate":0,"wave":0,"blockedBy":[]},{"id":"z","letter":"C","plate":1,"wave":0,"blockedBy":[]}]}
+	var pivot:=BoltRound.new(pivot_data)
+	scene.world3d.make_board(pivot,1,scene.COLS,{})
+	var moving: RigidBody3D=scene.world3d.plate_by_id["x"]
+	var last_pin: PinJoint3D=scene.world3d.pin_by_id["y"]
+	pivot.tap("x")
+	scene.world3d.release("x")
+	check(scene.world3d.remaining[moving]==1 and scene.world3d.pin_by_id.has("y") and moving.axis_lock_linear_z,"plate remains attached to final physical pin")
+	check(is_instance_valid(last_pin) and last_pin.node_b!=NodePath(""),"last joint stays connected")
+	pivot.tap("y")
+	scene.world3d.release("y")
+	check(scene.world3d.remaining[moving]==0 and not moving.axis_lock_linear_z and not scene.world3d.pin_by_id.has("y"),"last removal detaches plate")
+	check(moving.linear_velocity.z<0.0,"released plate retreats behind active ones")
 	var before_fx: int=scene.world3d.effects.get_child_count()
 	scene.world3d.celebration(Vector2(270,350),true)
 	check(scene.world3d.effects.get_child_count()==before_fx,"reduced motion skips celebration")

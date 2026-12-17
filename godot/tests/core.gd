@@ -89,6 +89,7 @@ func _initialize():
 		check(puzzle.apply("@shuffle:"+JSON.stringify(plan)),"shuffle action replay")
 		check(not puzzle.continuation(32).is_empty(),"shuffle remains solvable")
 		check(prior.data.bolts.size()==puzzle.data.bolts.size(),"shuffle bolt count")
+		check(puzzle.letter_balance_ok(),"shuffle letter conservation")
 	var hammered:=false
 	puzzle=BoltRound.new(sample,2)
 	for plate in sample.plates:
@@ -96,9 +97,20 @@ func _initialize():
 			check(puzzle.apply("@hammer:"+str(int(plate.id))),"hammer command")
 			check(puzzle.status!="lost","hammer cannot cause instant loss")
 			check(puzzle.status=="won" or not puzzle.continuation(32).is_empty(),"hammer preserves solution")
+			check(puzzle.letter_balance_ok(),"hammer letter conservation")
 			hammered=true
 			break
 	check(hammered,"at least one hammer target")
+	var magnet_test:=BoltRound.new(sample,2)
+	var found_magnet:=false
+	for b in sample.bolts:
+		if magnet_test.safe_magnet(b.id):
+			check(magnet_test.apply("@magnet:"+String(b.id)) and magnet_test.letter_balance_ok(),"magnet replay preserves letters")
+			check(not magnet_test.magnet(b.id),"magnet cannot collect the same screw twice")
+			found_magnet=true
+			break
+	check(found_magnet,"at least one verified magnet move")
+	check(not magnet_test.apply("@hammer:garbage"),"malformed hammer journal rejected")
 	var daily:=BoltPlayer.new()
 	check(daily.claim_daily(86400),"first daily reward")
 	check(daily.state.coins==350,"daily day one 50 coins")

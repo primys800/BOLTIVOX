@@ -120,19 +120,47 @@
   "plates": [
     {
       "id": 0,
-      "shape": "elbow"
+      "shape": "rocket_nose",
+      "pose": [
+        270,
+        390,
+        1.75,
+        0
+      ],
+      "color": "#E34B79"
     },
     {
       "id": 1,
-      "shape": "diamond"
+      "shape": "rocket_body",
+      "pose": [
+        270,
+        510,
+        1.75,
+        0
+      ],
+      "color": "#22A7DD"
     },
     {
       "id": 2,
-      "shape": "zigzag"
+      "shape": "rocket_fins",
+      "pose": [
+        270,
+        625,
+        1.75,
+        0
+      ],
+      "color": "#EAA52D"
     },
     {
       "id": 3,
-      "shape": "ring"
+      "shape": "ring",
+      "pose": [
+        270,
+        388,
+        1.29,
+        0
+      ],
+      "color": "#76CB62"
     }
   ],
   "solution": [
@@ -155,5 +183,7 @@
     "random_trials": 1000,
     "random_wins": 315,
     "solution_peak_reserve": 0
-  }
+  },
+  "figure": "rocket",
+  "layout_revision": 2
 }

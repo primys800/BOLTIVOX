@@ -308,6 +308,11 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 		var design := (level-1)%5
 		p.position=point(Vector2(270+float(shifts[design][row])+float(layer%2)*17,360+row*135+float(layer%3)*3),1.75-float(layer)*0.46)
 		p.rotation.z=deg_to_rad(-float((row+design+layer)%3-1)*3.0)
+		# Authored silhouette pieces override the legacy test/level layout.
+		if descriptor.has("pose"):
+			var authored: Array=descriptor.pose
+			p.position=point(Vector2(float(authored[0]),float(authored[1])),float(authored[2]))
+			p.rotation.z=deg_to_rad(float(authored[3]))
 		if poses.has(str(key)):
 			var pose=poses[str(key)]
 			if valid_plate_pose(pose):
@@ -315,7 +320,7 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 				p.rotation.z=float(pose[3])
 		plate_by_index[str(key)]=p
 		plate_modes[p]=mode
-		var color: Color=colors[(int(key)+level)%colors.size()]
+		var color: Color=Color(String(descriptor.color)) if descriptor.has("color") else colors[(int(key)+level)%colors.size()]
 		var surface:=mesh(p,plate_geometry(descriptor.shape),color,Vector3.ZERO,0.30,0.23)
 		surface.name="MachinedPlate"
 		if mode!="glass":enamel(surface,color)

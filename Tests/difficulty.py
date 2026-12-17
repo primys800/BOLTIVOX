@@ -48,9 +48,12 @@ for i,p in enumerate(sorted(root.glob('level_*.json'))):
     assert d['reward'] in (50,75,100,150,250)
     assert Counter(''.join(d['words']))==Counter(''.join(b['letter'] for b in d['bolts']))
     counts=Counter(b['plate'] for b in d['bolts'])
-    shapes={'ring':1,'capsule':2,'triangle':3,'elbow':3,'square':4,'diamond':4,'cross':5,'zigzag':5}
+    shapes={'ring':1,'capsule':2,'triangle':3,'elbow':3,'square':4,'diamond':4,'cross':5,'zigzag':5,'rocket_nose':3,'rocket_body':4,'rocket_fins':5}
     assert len(set(counts.values()))>=3
     assert all(counts[p['id']]==shapes[p['shape']] for p in d['plates'])
+    if 'figure' in d:
+        assert all(len(p['pose'])==4 and 60<=p['pose'][0]<=480 and 310<=p['pose'][1]<=710 and -2<=p['pose'][2]<=2 and abs(p['pose'][3])<=180 for p in d['plates'])
+        assert all('color' in p and len(p['color'])==7 and p['color'].startswith('#') for p in d['plates'])
     assert all(run(d,s,d['solution']) for s in (2,3,4)),p
     wins=sum(run(d) for _ in range(1000))
     print(f'{p.name}: solution 2/3/4 frames PASS; random wins {wins}/1000')

@@ -58,6 +58,13 @@ func run():
 	var pegs: MultiMeshInstance3D=scene.world3d.decor.get_node("PegHoleBatch")
 	check(pegs.multimesh.instance_count==120,"peg holes use one instanced mesh")
 	check(scene.viewport3d.render_target_update_mode==SubViewport.UPDATE_ALWAYS,"physical game continuously renders")
+	check(scene.round.data.figure=="rocket" and int(scene.round.data.layout_revision)==2,"authored rocket level revision")
+	for part in scene.round.data.plates:
+		var body: RigidBody3D=scene.world3d.plate_by_index[str(part.id)]
+		var expected:=BoltWorld3D.point(Vector2(part.pose[0],part.pose[1]),part.pose[2])
+		check(body.position.distance_to(expected)<0.05,"authored pose "+str(part.id))
+		check(String(body.get_meta("plate_shape"))==String(part.shape),"authored figure mesh "+str(part.id))
+	check(not scene.world3d.physically_accessible("b13"),"rocket has real rear layer occlusion")
 	var first_head: Node3D=scene.world3d.screw_by_id.values()[0]
 	var notches: MeshInstance3D=first_head.get_node("MachinedNotches")
 	check(notches.mesh is ArrayMesh and notches.mesh.get_surface_count()==1,"six notches merged into one surface")

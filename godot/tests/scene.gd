@@ -36,6 +36,18 @@ func run():
 			for hole in geo.holes:
 				if Geometry2D.is_point_in_polygon(hole,triangle):covered=true
 		check(not covered,"open screw holes "+key)
+	# Shared immutable resources: tinting one screw must not affect others.
+	check(scene.world3d.mat(Color.RED)==scene.world3d.mat(Color.RED),"identical static material shared")
+	var base_material: Material=scene.world3d.mat(Color.RED)
+	var private_material: StandardMaterial3D=base_material.duplicate()
+	private_material.albedo_color=Color.BLUE
+	check(base_material.albedo_color==Color.RED,"private material edit isolated")
+	scene.player.state.settings.quality="LOW"
+	scene.apply_settings()
+	check(Engine.max_fps==30 and scene.viewport3d.msaa_3d==Viewport.MSAA_DISABLED,"low quality frame cap and MSAA")
+	scene.player.state.settings.quality="HIGH"
+	scene.apply_settings()
+	check(Engine.max_fps==60 and scene.viewport3d.msaa_3d==Viewport.MSAA_2X,"high quality frame cap and MSAA")
 	scene.player.state.level = 1
 	scene.player.state.lives = 5
 	scene.player.state.slots = 2
@@ -43,6 +55,9 @@ func run():
 	# Exercise actual scene controls, pose restoration and inventory transactions.
 	scene.start(1)
 	await process_frame
+	var pegs: MultiMeshInstance3D=scene.world3d.decor.get_node("PegHoleBatch")
+	check(pegs.multimesh.instance_count==120,"peg holes use one instanced mesh")
+	check(scene.viewport3d.render_target_update_mode==SubViewport.UPDATE_ALWAYS,"physical game continuously renders")
 	var first: String=scene.round.data.solution[0]
 	var initial_size: int=scene.round.removed.size()
 	var slot_a: Rect2=scene.reserve_cell_rect(5,0)
@@ -197,6 +212,10 @@ func run():
 	scene.world3d.make_board(special,1,scene.COLS,{})
 	scene.world3d.refresh_specials(special)
 	check(not scene.world3d.screw_by_id["d"].visible,"hidden 3D screw not rendered")
+	var hidden_cap: MeshInstance3D=scene.world3d.screw_by_id["d"].get_child(1)
+	var normal_cap: MeshInstance3D=scene.world3d.screw_by_id["a"].get_child(1)
+	check(hidden_cap.material_override!=normal_cap.material_override,"blocked tint not shared with active screw")
+	check(normal_cap.material_override.albedo_color==Color("#dde5e8"),"active screw retains original color")
 	check(scene.world3d.plate_modes[scene.world3d.plate_by_id["a"]]=="glass","3D glass plate")
 	var rail=scene.world3d.plate_by_id["b"]
 	check(special.tap("a"),"spring fixture")

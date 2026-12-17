@@ -7,6 +7,8 @@ func _initialize():
 	call_deferred("run")
 
 func capture(scene: Node, name: String):
+	# Refresh explicitly so software-rendered captures also cover idle menus.
+	scene.request_viewport_frame()
 	for i in range(4):
 		await process_frame
 		await RenderingServer.frame_post_draw
@@ -32,6 +34,7 @@ func capture(scene: Node, name: String):
 		push_error("FAIL write PNG "+name)
 		failed=true
 	print("VISUAL "+name+" colors="+str(colors.size()))
+	print("PERF "+name+" objects="+str(scene.viewport3d.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_OBJECTS_IN_FRAME))+" draws="+str(scene.viewport3d.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME))+" primitives="+str(scene.viewport3d.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME))+" cached_materials="+str(scene.world3d.material_cache.size()+scene.world3d.finish_cache.size()+scene.world3d.flat_cache.size()))
 
 func check_board(scene: Node):
 	var expected:=0

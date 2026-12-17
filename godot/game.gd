@@ -85,9 +85,8 @@ func _ready():
 	render()
 
 func _process(delta):
-	if screen=="game" and is_instance_valid(world3d):
-		for id in world3d.screw_by_id:
-			anchors[id]=world3d.pixel(id)
+	# Picking uses the current world-space projection only on a real input event.
+	# anchors are membership/snapshot data, not an every-frame projection cache.
 	if screen=="game" and round!=null and round.status=="playing" and not leave_confirm and not more_boosters:
 		play_clock+=minf(delta,0.25)
 		if play_clock>=1.0:
@@ -102,7 +101,10 @@ func _process(delta):
 		clock_acc = 0
 		player.refresh(player.now())
 		if is_instance_valid(timer_label):
-			world3d.set_ui_text(timer_label,life_text())
+			var value:=life_text()
+			if timer_label.mesh is TextMesh and timer_label.mesh.text!=value:
+				world3d.set_ui_text(timer_label,value)
+				request_viewport_frame()
 
 
 func _notification(what):
@@ -112,11 +114,13 @@ func _notification(what):
 			audio.music.stream_paused=true
 			if is_instance_valid(world3d.board):
 				world3d.board.process_mode=Node.PROCESS_MODE_DISABLED
+			viewport3d.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	elif what==NOTIFICATION_APPLICATION_RESUMED:
 		if is_instance_valid(audio):
 			audio.configure(player.state.settings)
 			if is_instance_valid(world3d.board):
 				world3d.board.process_mode=Node.PROCESS_MODE_INHERIT
+			request_viewport_frame()
 
 func life_text() -> String:
 	var t := player.now()
@@ -518,10 +522,12 @@ func button(r: Rect2,text: String,c: Color,callback: Callable,enabled: bool=true
 		if is_instance_valid(face):
 			face.position=resting-Vector3(0,0.025,0.060)
 		if is_instance_valid(title_mesh):
-			title_mesh.position=title_rest-Vector3(0,0.025,0.060))
+			title_mesh.position=title_rest-Vector3(0,0.025,0.060)
+		request_viewport_frame())
 	b.button_up.connect(func():
 		if is_instance_valid(face):face.position=resting
-		if is_instance_valid(title_mesh):title_mesh.position=title_rest)
+		if is_instance_valid(title_mesh):title_mesh.position=title_rest
+		request_viewport_frame())
 	return b
 
 func icon_button(r: Rect2, title: String, key: String, c: Color, callback: Callable):
@@ -874,6 +880,8 @@ func switch_stats(index: int):
 func apply_settings():
 	var high: bool=player.state.settings.quality=="HIGH"
 	viewport3d.msaa_3d=Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
+	# Preserve the 540x960 coordinate space and 60 Hz physics on both modes.
+	Engine.max_fps=60 if high else 30
 	for child in world3d.get_children():
 		if child is DirectionalLight3D:child.shadow_enabled=high and child.light_energy>0.7
 	audio.configure(player.state.settings)
@@ -1210,6 +1218,12 @@ func ranking_screen():
 	label(Rect2(118,794,365,37),("RANK "+str(own_rank)+" • LEVEL "+str(verified_level)) if own_rank>0 else ("VERIFIED LEVEL "+str(verified_level) if account.signed_in() else "LOCAL PROGRESS "+str(maxi(0,int(player.state.level)-1))),17)
 	button(Rect2(30,850,480,70),"HOME",WOOD,func():nav("home"),not account_busy)
 
+func request_viewport_frame():
+	if not is_instance_valid(viewport3d):return
+	# Physical gameplay and effects render continuously; static screens redraw
+	# only on navigation, input feedback, or a changed countdown.
+	viewport3d.render_target_update_mode=SubViewport.UPDATE_ALWAYS if screen=="game" else SubViewport.UPDATE_ONCE
+
 func render():
 	hit_targets.clear()
 	world3d.show_screen(screen,COLS)
@@ -1233,4 +1247,5 @@ func render():
 		"settings":settings_screen()
 	if notice!="" and screen!="profile":
 		label(Rect2(25,705,490,30),notice,18,GOLD)
+	request_viewport_frame()
 

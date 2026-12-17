@@ -20,7 +20,8 @@ void fragment() {
  float shade = mix(0.54,1.14,upper);
  shade *= mix(0.57+0.27*max(n.y,0.0),1.0,smoothstep(0.25,0.95,face));
  vec3 col = base_color.rgb*shade;
- float glint = exp(-pow((p.y-0.60+0.16*p.x)*5.5,2.0))*face;
+ float glint_pos = (p.y-0.60+0.16*p.x)*5.5;
+ float glint = exp(-glint_pos*glint_pos)*face;
  float rim = smoothstep(0.79,1.0,edge)*face;
  col = mix(col,vec3(0.92,0.97,1.0),gleam*0.42*glint);
  col = mix(col,base_color.rgb*1.26,rim*0.22);
@@ -28,7 +29,8 @@ void fragment() {
  brass = mix(brass,vec3(1.0,0.95,0.63),glint*0.85);
  brass *= mix(0.45,1.0,face);
  float curved = clamp(1.0-dot(p*vec2(0.7,0.92),p*vec2(0.7,0.92)),0.0,1.0);
- float streak = exp(-pow((p.y-0.64+0.11*p.x)*10.0,2.0))*(1.0-smoothstep(0.15,1.0,abs(p.x)));
+ float streak_pos = (p.y-0.64+0.11*p.x)*10.0;
+ float streak = exp(-streak_pos*streak_pos)*(1.0-smoothstep(0.15,1.0,abs(p.x)));
  vec3 acrylic = base_color.rgb*(0.46+0.72*curved+0.17*upper);
  acrylic = mix(acrylic,vec3(0.90,0.96,1.0),streak*0.48*face);
  acrylic = mix(acrylic,base_color.rgb*1.28,rim*0.38);

@@ -25,6 +25,8 @@ var hud_mesh_cache: Dictionary = {}
 var plate_mesh_cache: Dictionary = {}
 var access_cache: Dictionary = {}
 var material_cache: Dictionary = {}
+var finish_cache: Dictionary = {}
+var flat_cache: Dictionary = {}
 var thread_mesh: ArrayMesh
 var primitive_cache: Dictionary = {}
 var logo_meshes: Dictionary = {}
@@ -35,15 +37,16 @@ static func point(p: Vector2, z: float=0.0) -> Vector3:
 
 func mat(color: Color, metal: float=0.0, rough: float=0.32) -> StandardMaterial3D:
 	var cache_key: String=str(color)+":"+str(metal)+":"+str(rough)
-	if material_cache.has(cache_key):return material_cache[cache_key].duplicate()
+	if material_cache.has(cache_key):return material_cache[cache_key]
 	var m := StandardMaterial3D.new()
 	m.albedo_color=color
 	m.metallic=metal
 	m.roughness=maxf(rough,0.48)
 	m.metallic_specular=0.24
 	m.cull_mode=BaseMaterial3D.CULL_DISABLED
+	if material_cache.size()>=512:material_cache.clear()
 	material_cache[cache_key]=m
-	return m.duplicate()
+	return m
 
 func mesh(parent: Node3D, resource: Mesh, color: Color, pos: Vector3, metal: float=0.0, rough: float=0.32) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
@@ -207,8 +210,7 @@ func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool, kind: int
 	var size:=0.18 if glyph.length()>1 else 0.245
 	var face:=text_mesh(n,glyph,size,Vector3(0,-size*0.31,0.176),Color("#38291e"))
 	face.name="Letter"
-	var face_mat: StandardMaterial3D=face.material_override
-	face_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	face.material_override=flat_material(Color("#38291e"),false)
 	face.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var bevel_ring:=TorusMesh.new()
 	bevel_ring.inner_radius=0.167
@@ -283,7 +285,8 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 		surface.name="MachinedPlate"
 		if mode!="glass":enamel(surface,color)
 		if mode=="glass":
-			var glass: StandardMaterial3D=surface.material_override
+			var glass: StandardMaterial3D=surface.material_override.duplicate()
+			surface.material_override=glass
 			glass.albedo_color=Color(color.r,color.g,color.b,0.36)
 			glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 			glass.metallic=0.05
@@ -394,6 +397,7 @@ func thaw(id: String):
 			var tint:=Color("#dde5e8") if i==1 else Color("#f4efde")
 			part.material_override=mat(tint,0.48 if i==1 else 0.05)
 			part.set_meta("original_color",tint)
+			part.set_meta("base_material",part.material_override)
 		access_cache.erase(id)
 
 func show_screen(page: String, colors: Array):
@@ -417,9 +421,26 @@ func show_screen(page: String, colors: Array):
 			for y in [311,716]:
 				var bolt:=cylinder(decor,0.075,0.035,point(Vector2(x,y),-0.16),Color("#d6a757"),0.45)
 				polish(bolt,Color("#d6a757"),0.2,0.75)
+		# 120 identical peg holes are one instanced mesh instead of 120 nodes.
+		var peg_mesh:=CylinderMesh.new()
+		peg_mesh.top_radius=0.022
+		peg_mesh.bottom_radius=0.022
+		peg_mesh.height=0.012
+		peg_mesh.radial_segments=24
+		var batch:=MultiMesh.new()
+		batch.transform_format=MultiMesh.TRANSFORM_3D
+		batch.mesh=peg_mesh
+		batch.instance_count=range(55,500,40).size()*range(320,720,40).size()
+		var instance:=0
 		for x in range(55,500,40):
 			for y in range(320,720,40):
-				cylinder(decor,0.022,0.012,point(Vector2(x,y),-0.29),Color("#182830"))
+				batch.set_instance_transform(instance,Transform3D(Basis(Vector3.RIGHT,PI/2),point(Vector2(x,y),-0.29)))
+				instance+=1
+		var pegs:=MultiMeshInstance3D.new()
+		pegs.name="PegHoleBatch"
+		pegs.multimesh=batch
+		pegs.material_override=mat(Color("#182830"))
+		decor.add_child(pegs)
 		for y in range(330,710,20):
 			for x in [42,498]:
 				box(decor,Vector3(0.09 if y%60==30 else 0.045,0.013,0.012),point(Vector2(x,y),-0.22),Color("#a38a63"))
@@ -489,12 +510,7 @@ func ui_surface(rect: Rect2, color: Color, radius: float=15.0, depth_offset: flo
 
 func ui_text(rect: Rect2, value: String, fs: int, color: Color, offset: float=0.29) -> MeshInstance3D:
 	var n:=text_mesh(panel_nodes,value,float(fs)*SCALE_PX,point(rect.get_center()+Vector2(0,float(fs)*0.20),hud_depth+offset),color)
-	var m: StandardMaterial3D=n.material_override
-	m.emission_enabled=false
-	m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.metallic=0.0
-	m.metallic_specular=0.0
-	m.roughness=1.0
+	n.material_override=flat_material(color,true)
 	n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Fit very long labels without clipping narrow buttons.
 	var width:=n.mesh.get_aabb().size.x
@@ -631,8 +647,7 @@ func mark_hint(id: String, reduced: bool=false):
 	ring.outer_radius=0.28
 	hinted=mesh(n,ring,Color("#fff36d"),Vector3(0,0,0.20),0.1)
 	hinted.rotation.x=PI/2
-	var material: StandardMaterial3D=hinted.material_override
-	material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	hinted.material_override=flat_material(Color("#fff36d"),false,0.1)
 	hinted.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not reduced:
 		var pulse:=hinted.create_tween().set_loops()
@@ -699,11 +714,16 @@ func refresh_specials(round: BoltRound):
 				if part is MeshInstance3D and part.has_meta("original_color"):
 					var c: Color=part.get_meta("original_color")
 					var tint: Color=c if accessible else c.lerp(Color("#514b43"),0.52)
-					var material: Material=part.material_override
-					if material is StandardMaterial3D:
-						material.albedo_color=tint
-					elif material is ShaderMaterial:
-						material.set_shader_parameter("base_color",tint)
+					# Cached base materials are immutable; only this screw gets a tinted copy.
+					if not part.has_meta("base_material"):
+						part.set_meta("base_material",part.material_override)
+					var base: Material=part.get_meta("base_material")
+					if accessible:part.material_override=base
+					else:
+						var material: Material=base.duplicate()
+						if material is StandardMaterial3D:material.albedo_color=tint
+						elif material is ShaderMaterial:material.set_shader_parameter("base_color",tint)
+						part.material_override=material
 		var face:=n.get_node_or_null("Letter") as MeshInstance3D
 		if is_instance_valid(face) and face.mesh is TextMesh and kind!=BoltRound.JOKER:
 			var t: TextMesh=face.mesh
@@ -818,22 +838,47 @@ func celebration(center: Vector2, reduced: bool):
 		tween.tween_property(n,"scale",Vector3.ZERO,0.38).set_delay(0.29)
 		tween.chain().tween_callback(n.queue_free)
 
-func polish(node: MeshInstance3D,color: Color,gleam: float=0.25,gold: float=0.0):
-	var material:=ShaderMaterial.new()
-	material.shader=POLISHED
+# Shared, immutable materials. Mutable glass and screw highlights use private copies.
+func flat_material(color: Color, hud: bool, metal: float=0.15) -> StandardMaterial3D:
+	var key:=str(color)+":"+str(hud)+":"+str(metal)
+	if not flat_cache.has(key):
+		var m: StandardMaterial3D=mat(color,metal).duplicate()
+		m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		if hud:
+			m.emission_enabled=false
+			m.metallic=0.0
+			m.metallic_specular=0.0
+			m.roughness=1.0
+		if flat_cache.size()>=128:flat_cache.clear()
+		flat_cache[key]=m
+	return flat_cache[key]
+
+func polish(node: MeshInstance3D,color: Color,gleam: float=0.25,gold: float=0.0,acrylic: float=0.0):
 	var size:=node.mesh.get_aabb().size
-	material.set_shader_parameter("half_size",Vector2(maxf(0.01,size.x/2),maxf(0.01,size.y/2)))
-	material.set_shader_parameter("base_color",color)
-	material.set_shader_parameter("gleam",gleam)
-	material.set_shader_parameter("gold",gold)
-	node.material_override=material
+	var half:=Vector2(maxf(0.01,size.x/2),maxf(0.01,size.y/2))
+	var key: String="polish:"+str(color)+":"+str(half)+":"+str(gleam)+":"+str(gold)+":"+str(acrylic)
+	if not finish_cache.has(key):
+		var material:=ShaderMaterial.new()
+		material.shader=POLISHED
+		material.set_shader_parameter("half_size",half)
+		material.set_shader_parameter("base_color",color)
+		material.set_shader_parameter("gleam",gleam)
+		material.set_shader_parameter("gold",gold)
+		material.set_shader_parameter("enamel",acrylic)
+		if finish_cache.size()>=512:finish_cache.clear()
+		finish_cache[key]=material
+	node.material_override=finish_cache[key]
 	node.set_meta("original_color",color)
 
 func wood_finish(node: MeshInstance3D,color: Color):
-	var material:=ShaderMaterial.new()
-	material.shader=WOOD_SHADER
-	material.set_shader_parameter("wood_color",color)
-	node.material_override=material
+	var key: String="wood:"+str(color)
+	if not finish_cache.has(key):
+		var material:=ShaderMaterial.new()
+		material.shader=WOOD_SHADER
+		material.set_shader_parameter("wood_color",color)
+		if finish_cache.size()>=512:finish_cache.clear()
+		finish_cache[key]=material
+	node.material_override=finish_cache[key]
 
 func build_logo(parent: Node3D,pos: Vector3,factor: float=1.0) -> Node3D:
 	var sign:=Node3D.new()
@@ -877,8 +922,7 @@ func build_logo(parent: Node3D,pos: Vector3,factor: float=1.0) -> Node3D:
 	var blue:=mesh(sign,rounded_mesh(381,32,9,0.10),Color("#124d8b"),Vector3(0,-0.59,0.43))
 	polish(blue,Color("#124d8b"),0.32,0.0)
 	var caption:=text_mesh(sign,"SCREW WORD PUZZLE",0.24,Vector3(0,-0.62,0.51),Color("#fff3c8"))
-	var cm: StandardMaterial3D=caption.material_override
-	cm.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	caption.material_override=flat_material(Color("#fff3c8"),false)
 	return sign
 
 func make_icon(colors: Array):
@@ -987,9 +1031,7 @@ func workshop_detail():
 
 # Local curved acrylic finish on the existing physical plate mesh.
 func enamel(node: MeshInstance3D,color: Color):
-	polish(node,color,0.70,0.0)
-	var material: ShaderMaterial=node.material_override
-	material.set_shader_parameter("enamel",0.92)
+	polish(node,color,0.70,0.0,0.92)
 
 # Reject malformed/non-finite local save transforms before feeding the physics engine.
 func valid_plate_pose(pose) -> bool:

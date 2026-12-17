@@ -626,6 +626,12 @@ func home_tile(r: Rect2,title: String,key: String,color: Color,callback: Callabl
 	world3d.ui_surface(nameplate,Color("#f1d8a5"),10,0.30)
 	world3d.ui_text(nameplate,loc(title),17,DARK,0.62)
 
+# Compact navigation keeps a large touch target and an individually sculpted icon.
+func compact_nav(r: Rect2,title: String,key: String,tint: Color,callback: Callable):
+	button(r,"",tint,callback)
+	world3d.ui_icon(key,Rect2(r.position+Vector2(6,6),Vector2(33,33)),0.43)
+	world3d.ui_text(Rect2(r.position+Vector2(42,0),Vector2(r.size.x-47,r.size.y)),loc(title),17,CREAM,0.42)
+
 func home():
 	# Open workshop scene instead of a redundant heading over the logo.
 	world3d.ui_surface(Rect2(18,18,219,58),Color("#6b3526"),25)
@@ -646,9 +652,9 @@ func home():
 	world3d.ui_text(Rect2(82,672,320,28),str(maxi(0,int(player.state.level)-1))+" / 10",23,DARK,0.46)
 	world3d.workshop_progress(Rect2(83,706,327,17),maxi(0,int(player.state.level)-1),10)
 	world3d.ui_icon("chest",Rect2(445,676,53,53),0.43)
-	button(Rect2(22,750,153,45),"RANKING",WOOD,func():nav("ranking"),true,18)
-	button(Rect2(193,750,153,45),"ACHIEVEMENTS",WOOD,func():nav("stats"),true,16)
-	button(Rect2(364,750,154,45),"PROFILE",WOOD,func():nav("profile"),true,18)
+	compact_nav(Rect2(22,750,153,45),"RANKING","ranking",Color("#805630"),func():nav("ranking"))
+	compact_nav(Rect2(193,750,153,45),"ACHIEVEMENTS","chest",Color("#805630"),func():nav("stats"))
+	compact_nav(Rect2(364,750,154,45),"PROFILE","profile",Color("#805630"),func():nav("profile"))
 	var nickname: String="Google" if account.signed_in() and player.state.profile.nickname=="Guest" else str(player.state.profile.nickname)
 	label(Rect2(22,798,496,24),nickname,17,CREAM)
 	panel(Rect2(22,827,496,99),Color("#564254"),19)
@@ -988,11 +994,21 @@ func settings_screen():
 		if key=="language":display="УКРАЇНСЬКА" if value=="uk" else "ENGLISH"
 		var y:=135+i*94
 		panel(Rect2(30,y,480,82),Color("#6e4b33"))
-		world3d.ui_icon("settings",Rect2(42,y+17,48,48),0.42)
+		world3d.ui_icon(key,Rect2(42,y+17,48,48),0.42)
 		label(Rect2(96,y,213,82),item[0],22)
-		button(Rect2(320,y+7,180,68),display,COLS[i],func():cycle_setting(key))
+		var tint: Color=COLS[i]
+		if value is bool:tint=Color("#4a963c") if value else Color("#794c3a")
+		button(Rect2(320,y+7,180,68),display,tint,func():cycle_setting(key))
+		if key=="music" or key=="sfx":
+			var fraction:=clampf(float(value)/100.0,0.0,1.0)
+			for j in range(5):
+				var lit:=float(j+1)<=fraction*5.0+0.01
+				var dot_color:=Color("#f5d474") if lit else Color("#473122")
+				var meter:=world3d.cylinder(world3d.panel_nodes,0.033,0.024,BoltWorld3D.point(Vector2(378+j*16,y+62),world3d.hud_depth+0.44),dot_color,0.20)
+				world3d.polish(meter,dot_color,0.15,0.2 if lit else 0.0)
 	label(Rect2(30,711,480,45),"Version "+str(ProjectSettings.get_setting("application/config/version")),25,GOLD)
 	button(Rect2(30,768,480,60),"PROFILE",COLS[1],func():nav("profile"))
+	world3d.ui_icon("profile",Rect2(45,775,46,46),0.43)
 	button(Rect2(30,850,480,75),"HOME",WOOD,func():nav("home"))
 
 func begin_name():

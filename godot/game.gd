@@ -590,8 +590,8 @@ func word_cell_rect(r: Rect2,n: int,j: int) -> Rect2:
 	return Rect2(x+j*cell+2,r.position.y+28,cell-4,32)
 
 func reserve_cell_rect(capacity: int,i: int) -> Rect2:
-	var spacing:=46.0
-	return Rect2(270.0-float(capacity)*spacing/2.0+i*spacing+4.0,264,38,34)
+	var spacing:=61.0
+	return Rect2(270.0-float(capacity)*spacing/2.0+i*spacing+4.0,762,53,46)
 
 func flight_target(letter: String,frames_before: Array,reserve_before: Array) -> Vector2:
 	# The first collected character follows the same first-empty-slot order as put().
@@ -642,7 +642,7 @@ func home():
 	world3d.ui_icon("coin",Rect2(292,24,44,44),0.45)
 	world3d.ui_text(Rect2(336,19,138,56),str(int(player.state.coins)),26,GOLD,0.45)
 	button(Rect2(480,27,34,36),"+",COLS[2],func():nav("shop"),true,25)
-	button(Rect2(55,465,430,83),"▶  PLAY  LEVEL %d" % int(player.state.level) if player.state.level<=10 else "REPLAY LEVELS",COLS[2],func():start(int(player.state.level)) if player.state.level<=10 else nav("levels"),true,30)
+	button(Rect2(65,465,410,83),"▶  "+loc("PLAY")+"  "+str(int(player.state.level)) if player.state.level<=10 else "REPLAY LEVELS",Color("#56b900"),func():start(int(player.state.level)) if player.state.level<=10 else nav("levels"),true,35)
 	home_tile(Rect2(18,562,119,94),"LEVELS","levels",COLS[0],func():nav("levels"))
 	home_tile(Rect2(146,562,119,94),"SHOP","shop",COLS[1],func():nav("shop"))
 	home_tile(Rect2(274,562,119,94),"DAILY","chest",COLS[3],func():nav("daily"))
@@ -794,8 +794,8 @@ func shop():
 func frame(i: int,r: Rect2):
 	if i < round.active.size():
 		var a: Dictionary = round.active[i]
-		panel(r,Color("#b47c40"),14)
-		world3d.ui_surface(Rect2(r.position+Vector2(4,3),Vector2(r.size.x-8,27)),COLS[i],9,0.04)
+		panel(r,COLS[i],14)
+		world3d.ui_surface(Rect2(r.position+Vector2(4,3),Vector2(r.size.x-8,27)),COLS[i].lightened(0.08),9,0.04)
 		for x in [r.position.x+15,r.end.x-15]:
 			var rivet:=world3d.cylinder(world3d.panel_nodes,0.052,0.045,BoltWorld3D.point(Vector2(x,r.position.y+15),world3d.hud_depth+0.27),GOLD,0.6)
 			world3d.polish(rivet,GOLD,0.45,0.8)
@@ -803,8 +803,8 @@ func frame(i: int,r: Rect2):
 		var n: int = a.word.length()
 		for j in range(n):
 			var q:=word_cell_rect(r,n,j)
-			socket(q,a.filled[j])
-			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "·",22,DARK if a.filled[j] else Color("#e8c48c"),0.49)
+			socket(q,true)
+			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "_",22,DARK,0.49)
 	elif i>=round.slots and ranked_attempt:
 		panel(r,DARK)
 		label(r,"RANKED LOCKED",18,GOLD)
@@ -870,14 +870,24 @@ func _unhandled_input(event: InputEvent):
 		tap(id)
 
 func game_screen():
-	header("RANKED LEVEL "+str(level_id) if ranked_attempt else ("DAILY PUZZLE" if daily_date>=0 else "LEVEL "+str(level_id)))
-	label(Rect2(20,95,500,28),"WORDS %d / %d  •  RESERVE %d/%d" %[round.completed,round.data.words.size(),round.reserve.size(),round.capacity],19,GOLD)
+	# Compact logo and live counters, then the machined level plaque.
+	world3d.build_logo(world3d.panel_nodes,BoltWorld3D.point(Vector2(270,42),3.05),0.40)
+	world3d.ui_surface(Rect2(12,18,146,46),Color("#6b3526"),21)
+	world3d.ui_icon("lives",Rect2(16,24,34,34),0.45)
+	timer_label=world3d.ui_text(Rect2(48,18,106,46),life_text(),19,CREAM,0.45)
+	world3d.ui_surface(Rect2(382,18,146,46),Color("#69431f"),21)
+	world3d.ui_icon("coin",Rect2(386,24,34,34),0.45)
+	world3d.ui_text(Rect2(420,18,103,46),str(int(player.state.coins)),22,GOLD,0.45)
+	world3d.ui_surface(Rect2(112,78,316,39),Color("#d9dee3"),13,0.02)
+	world3d.ui_text(Rect2(117,78,306,39),loc("RANKED LEVEL "+str(level_id) if ranked_attempt else ("DAILY PUZZLE" if daily_date>=0 else "LEVEL "+str(level_id))),25,DARK,0.42)
+	world3d.ui_surface(Rect2(13,119,514,170),Color("#6b4228"),22,-0.30)
 	for i in range(4):
 		frame(i,word_frame_rect(i))
 
 	world3d.mark_hint(hint_target if round.status=="playing" else "",bool(player.state.settings.reduced))
 
-	panel(Rect2(103,258,334,44),WOOD,20)
+	world3d.ui_surface(Rect2(45,737,450,80),Color("#a56b38"),24)
+	world3d.ui_text(Rect2(62,739,416,23),loc("WORDS %d / %d  •  RESERVE %d/%d" %[round.completed,round.data.words.size(),round.reserve.size(),round.capacity]),17,CREAM,0.42)
 	for i in range(round.capacity):
 		var r:=reserve_cell_rect(round.capacity,i)
 		var filled: bool=i<round.reserve.size()
@@ -885,21 +895,22 @@ func game_screen():
 		socket(r,filled,danger)
 		world3d.ui_text(r,round.reserve[i] if filled else ("!" if danger else "·"),23,DARK if filled and not danger else CREAM,0.49)
 	var play := round.status=="playing" and not busy and not leave_confirm and not more_boosters
-	panel(Rect2(22,742,496,65),Color("#5d3b28"),20)
-	world3d.ui_icon("hammer",Rect2(39,750,44,44),0.42)
-	world3d.ui_icon("settings",Rect2(457,750,44,44),0.42)
-	label(Rect2(89,749,362,47),"WORKSHOP TOOLS",23,GOLD)
-	for i in range(4):
-		var k: String=["hint","extra","magnet","clear"][i]
+	# Seven real booster controls in the reference's compact glossy toolbar.
+	for i in range(7):
+		var k: String=["undo","hint","hammer","magnet","shuffle","clear","extra"][i]
 		var usable: bool=play and not ranked_attempt and player.state[k]>0
 		if k=="extra":usable=usable and round.capacity<6
 		if k=="clear":usable=usable and not round.reserve.is_empty()
 		if k=="hint":usable=usable and (hint_target=="" or not round.available(hint_target))
-		touch_target(Rect2(20+i*125,826,120,65),func():use_booster(k),usable)
-		world3d.ui_surface(Rect2(47+i*125,826,65,65),COLS[i] if usable else DARK,32,0.10)
-		world3d.ui_icon(k,Rect2(53+i*125,832,53,53),0.43)
-		world3d.ui_surface(Rect2(95+i*125,861,38,25),Color("#7f3927"),11,0.48)
-		world3d.ui_text(Rect2(95+i*125,860,38,25),str(int(player.state[k])),18,CREAM,0.73)
+		if k=="undo":usable=usable and not undo_state.is_empty()
+		var r:=Rect2(12+i*74,826,68,64)
+		var tint: Color=[COLS[0],COLS[3],COLS[4],COLS[1],COLS[2],COLS[0],COLS[0]][i]
+		touch_target(r,func():use_booster(k),usable)
+		world3d.ui_surface(r,tint if usable else Color("#645344"),18,0.10)
+		world3d.ui_icon(k,Rect2(r.position+Vector2(7,4),Vector2(54,54)),0.43)
+		var counter:=Rect2(r.end-Vector2(28,23),Vector2(28,23))
+		world3d.ui_surface(counter,Color("#6a3b26"),11,0.48)
+		world3d.ui_text(counter,str(int(player.state[k])),17,CREAM,0.73)
 
 	button(Rect2(20,898,235,42),"MORE TOOLS",WOOD,show_more,play and not ranked_attempt,17)
 	button(Rect2(265,898,255,42),"CANCEL HAMMER" if hammer_mode else "LEAVE LEVEL",WOOD,cancel_hammer if hammer_mode else show_leave,play,17)

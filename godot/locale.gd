@@ -16,6 +16,8 @@ const UK = {
   "VERIFICATION UNAVAILABLE": "ПЕРЕВІРКА НЕДОСТУПНА",
   "NO PLAYERS": "НЕМАЄ ГРАВЦІВ",
   "GOOGLE ANDROID SETUP REQUIRED": "ПОТРІБНЕ НАЛАШТУВАННЯ GOOGLE",
+  "SIGN-IN FAILED": "НЕ ВДАЛОСЯ УВІЙТИ",
+  "SIGN-IN CANCELLED OR FAILED": "ВХІД СКАСОВАНО АБО НЕВДАЛИЙ",
   "REPLAY LEVELS": "ПОВТОРИТИ РІВНІ",
   "WORKSHOP MAP": "КАРТА РІВНІВ",
   "HOME": "ГОЛОВНА",

@@ -44,6 +44,16 @@ jobs:
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           EOF
+      - name: Build Android Google bridge and install Gradle template
+        run: |
+          set -eu
+          mkdir -p godot/android/build
+          unzip -q "$HOME/.local/share/godot/export_templates/4.5.2.stable/android_source.zip" -d godot/android/build
+          printf '%s' '4.5.2.stable' > godot/android/.build_version
+          touch godot/android/.gdignore
+          chmod +x godot/android/build/gradlew
+          godot/android/build/gradlew -p "$PWD/android-google" assembleRelease --no-daemon
+          cp android-google/build/outputs/aar/bolt-google-release.aar godot/addons/bolt_google/bolt-google-release.aar
       - name: Configure public Firebase client values
         env:
           BOLTIVOX_BASE_URL: ${{ vars.BOLTIVOX_BASE_URL }}
@@ -82,11 +92,14 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
           export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
           mkdir -p Builds
-          godot --headless --path godot --export-debug Android "$PWD/Builds/BOLTIVOX-0.29.0.apk"
-          test -s Builds/BOLTIVOX-0.29.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify Builds/BOLTIVOX-0.29.0.apk
+          godot --headless --path godot --export-debug Android "$PWD/Builds/BOLTIVOX-0.30.0.apk"
+          test -s Builds/BOLTIVOX-0.30.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs Builds/BOLTIVOX-0.30.0.apk | tee Builds/signing-fingerprints.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree Builds/BOLTIVOX-0.30.0.apk AndroidManifest.xml | grep -F "org.godotengine.plugin.v2.BoltGoogleSignIn"
       - uses: actions/upload-artifact@v4
         with:
-          name: BOLTIVOX-0.29.0-APK
-          path: Builds/*.apk
+          name: BOLTIVOX-0.30.0-APK
+          path: |
+            Builds/*.apk
+            Builds/signing-fingerprints.txt
           if-no-files-found: error

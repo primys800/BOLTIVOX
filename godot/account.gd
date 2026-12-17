@@ -66,6 +66,37 @@ func request(url: String, method: int, data: Dictionary={}, token: String="") ->
 	var result_code:=int(response[1])
 	return {"ok":response[0]==HTTPRequest.RESULT_SUCCESS and result_code>=200 and result_code<300 and (parsed is Dictionary or parsed is Array),"code":result_code,"data":parsed if parsed is Dictionary or parsed is Array else {}}
 
+func native_google_sign_in() -> bool:
+	if not spark_mode or not configured() or busy or signed_in():return false
+	var plugin=Engine.get_singleton("BoltGoogleSignIn")
+	busy=true
+	generation+=1
+	var epoch:=generation
+	if not plugin.beginSignIn(web_client_id):
+		busy=false
+		status="SIGN-IN FAILED"
+		return false
+	var deadline:=Time.get_ticks_msec()+120000
+	while Time.get_ticks_msec()<deadline:
+		await get_tree().process_frame
+		if generation!=epoch:return false
+		var raw: String=plugin.takeResult()
+		if raw.is_empty():continue
+		var result=JSON.parse_string(raw)
+		if not result is Dictionary or not bool(result.get("ok",false)):
+			busy=false
+			status="SIGN-IN CANCELLED OR FAILED"
+			return false
+		var ok:=await sign_in_google_token(String(result.get("token","")))
+		if generation!=epoch:return false
+		busy=false
+		status="CONNECTED" if ok else "SIGN-IN FAILED"
+		return ok
+	plugin.cancelSignIn()
+	busy=false
+	status="CODE EXPIRED"
+	return false
+
 func begin_pair() -> bool:
 	if spark_mode:return false
 	if not configured() or busy or signed_in():return false
@@ -189,6 +220,7 @@ func api(route: String, method: int=HTTPClient.METHOD_GET, data: Dictionary={}, 
 	return result
 
 func sign_out():
+	if spark_mode and Engine.has_singleton("BoltGoogleSignIn"):Engine.get_singleton("BoltGoogleSignIn").cancelSignIn()
 	cancel_pair()
 	if spark_store!=null:
 		spark_store.backup_revision=-1

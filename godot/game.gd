@@ -1004,9 +1004,17 @@ func open_pair():
 	if account_busy:return
 	account_busy=true
 	render()
-	var ok:=await account.begin_pair()
+	var ok: bool
+	if account.spark_mode:
+		ok=await account.native_google_sign_in()
+		if ok:
+			reset_online_view()
+			online_message="CONNECTED"
+			await refresh_account_data()
+	else:
+		ok=await account.begin_pair()
+		if ok:OS.shell_open(account.browser_link())
 	account_busy=false
-	if ok:OS.shell_open(account.browser_link())
 	if screen=="account":render()
 
 func check_pair():
@@ -1147,7 +1155,7 @@ func account_screen():
 	if not account.configured():
 		world3d.avatar(int(player.state.profile.avatar),Rect2(200,155,140,140),COLS,0.44)
 		panel(Rect2(38,325,464,178),WOOD,20)
-		label(Rect2(48,337,444,65),"ONLINE SERVICE NOT CONNECTED",22,GOLD)
+		label(Rect2(48,337,444,65),account.status if account.spark_mode else "ONLINE SERVICE NOT CONNECTED",22,GOLD)
 		label(Rect2(48,407,444,55),"GUEST MODE AVAILABLE",20)
 	elif account.signed_in():
 		label(Rect2(30,118,480,38),"CONNECTED",24,GOLD)

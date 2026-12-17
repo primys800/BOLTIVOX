@@ -1025,7 +1025,7 @@ func frame(i: int,r: Rect2):
 		label(r,"RANKED LOCKED",18,GOLD)
 	elif i>=round.slots:
 		var price := 2500 if i==2 else 5000
-		var enabled:=i==round.slots and player.state.coins>=price and round.status=="playing" and not busy and not leave_confirm and not more_boosters and not game_settings_open and not game_store_open
+		var enabled: bool=i==round.slots and player.state.coins>=price and round.status=="playing" and not busy and not leave_confirm and not more_boosters and not game_settings_open and not game_store_open
 		touch_target(r,func():buy_word(true),enabled)
 		world3d.ui_button_face(r,WOOD if enabled else Color("#695343"))
 		world3d.ui_text(Rect2(r.position+Vector2(0,8),Vector2(r.size.x,35)),"+",32,GOLD,0.42)

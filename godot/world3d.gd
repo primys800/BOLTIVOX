@@ -489,7 +489,7 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 			var n := screw(p,offset,b.letter,kind==BoltRound.ICE and not thawed.has(b.id),kind)
 			if String(descriptor.shape).begins_with("gear_bar_"):
 				var letter_mesh: MeshInstance3D=n.get_node("Letter")
-				letter_mesh.rotation.z=-deg_to_rad(float(descriptor.pose[3]))
+				letter_mesh.rotation.z=-p.rotation.z
 				var center: Vector3=letter_mesh.mesh.get_aabb().get_center()
 				var rotated:=Basis(Vector3.BACK,letter_mesh.rotation.z)*center
 				letter_mesh.position.x=-rotated.x

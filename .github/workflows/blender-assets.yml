@@ -1,0 +1,46 @@
+name: Blender Asset Studio - Home
+on:
+  push:
+    paths:
+      - 'blender/**'
+      - '.github/workflows/blender-assets.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  home:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y blender
+          blender --version
+      - name: Model and render home assets
+        run: |
+          set -o pipefail
+          blender -b -t 4 --python-exit-code 1 -P blender/build_home.py -- "$PWD/BlenderPreviews" 2>&1 | tee /tmp/blender-home.log
+          python3 - <<'PY'
+          import json, pathlib, struct
+          d=pathlib.Path("BlenderPreviews")
+          manifest=json.loads((d/"manifest.json").read_text())
+          for name in manifest["assets"]:
+              p=d/name
+              assert p.is_file() and p.stat().st_size>1000,name
+              if p.suffix==".png": assert p.read_bytes()[:8]==b"\x89PNG\r\n\x1a\n",name
+              if p.suffix==".glb":
+                  data=p.read_bytes()
+                  magic,version,length=struct.unpack("<4sII",data[:12])
+                  assert magic==b"glTF" and version==2 and length==len(data),name
+          print("Asset files validated")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: BOLTIVOX-Blender-home
+          path: |
+            BlenderPreviews/
+            /tmp/blender-home.log
+          if-no-files-found: error

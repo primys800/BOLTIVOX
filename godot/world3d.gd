@@ -293,14 +293,16 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 		var layer: int=int(key)/3
 		var p := RigidBody3D.new()
 		p.mass=1.5
-		p.linear_damp=1.1
-		p.angular_damp=1.3
+		p.linear_damp=0.45
+		p.angular_damp=0.28
+		p.can_sleep=false
 		p.axis_lock_linear_z=true
 		p.axis_lock_angular_x=true
 		p.axis_lock_angular_y=true
 		p.gravity_scale=1.0
 		p.collision_layer=0
 		p.collision_mask=0
+		p.set_meta("plate_shape",String(descriptor.shape))
 		board.add_child(p)
 		var shifts: Array=[[0,0,0],[-22,26,-12],[26,-26,20],[-20,15,24],[0,24,-24]]
 		var design := (level-1)%5
@@ -396,9 +398,9 @@ func release(id: String):
 	remaining[p]-=1
 	p.sleeping=false
 	if remaining[p]==1:
-		# One remaining real pin: give the hanging plate a small nudge about
-		# that pin, keeping the screen-plane constraint and normal gravity.
-		p.apply_torque_impulse(Vector3(0,0,0.035))
+		# One remaining pin: a small physical impulse starts pendulum motion.
+		# Gravity and the off-center pin then determine the swing, not a tween.
+		p.apply_torque_impulse(Vector3(0,0,0.12))
 	if remaining[p]==0:
 		# Once unpinned, the falling plate cannot cover another selectable screw.
 		p.axis_lock_linear_z=false
@@ -722,13 +724,45 @@ func capture_poses() -> Dictionary:
 			poses[key]=[p.position.x,p.position.y,p.position.z,p.rotation.z]
 	return poses
 
+# Screen-facing world-space test against the CURRENT transformed perforated
+# plates. A center covered by material cannot be selected, even from its edge.
+# Hole bores stay open; the remaining screw heads are tested separately.
+func plate_covers_point(p: RigidBody3D, target: Vector3) -> bool:
+	if not is_instance_valid(p) or int(remaining.get(p,0))<=0:return false
+	if p.global_position.z+0.105<=target.z+0.001:return false
+	var local:=p.to_local(Vector3(target.x,target.y,p.global_position.z))
+	var sample:=Vector2(local.x,-local.y)/SCALE_PX
+	var geometry:=BoltShapes.geometry(String(p.get_meta("plate_shape","capsule")))
+	if not Geometry2D.is_point_in_polygon(sample,PackedVector2Array(geometry.outline)):return false
+	for hole in geometry.holes:
+		# Narrow through-bore is 15 pixels. Its bevel is not a full opening.
+		if sample.distance_squared_to(hole)<225.0:return false
+	return true
+
+func physically_accessible(id: String) -> bool:
+	if not screw_by_id.has(id) or not plate_by_id.has(id):return false
+	var head: Node3D=screw_by_id[id]
+	if not is_instance_valid(head) or not head.visible:return false
+	var center:=head.global_position+Vector3(0,0,0.15)
+	var own: RigidBody3D=plate_by_id[id]
+	for body in plate_by_index.values():
+		if body!=own and plate_covers_point(body,center):return false
+	for other_id in screw_by_id:
+		if other_id==id:continue
+		var other: Node3D=screw_by_id[other_id]
+		if not is_instance_valid(other) or not other.visible:continue
+		var other_center:=other.global_position+Vector3(0,0,0.15)
+		if other_center.z<=center.z+0.01:continue
+		if Vector2(center.x-other_center.x,center.y-other_center.y).length_squared()<0.245*0.245:return false
+	return true
+
 func pick_screw(pos: Vector2,round: BoltRound) -> String:
 	if pos.y<294.0 or pos.y>732.0 or pos.x<12.0 or pos.x>528.0:return ""
 	var chosen: String=""
 	var best: float=1000000.0
 	var best_depth: float=-10000.0
 	for id in screw_by_id:
-		if not round.available(id):continue
+		if not round.available(id) or not physically_accessible(id):continue
 		var n: Node3D=screw_by_id[id]
 		if not n.visible:continue
 		var d: float=pos.distance_to(pixel(id))

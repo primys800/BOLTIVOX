@@ -247,6 +247,25 @@ func run():
 	scene.world3d.release("x")
 	check(scene.world3d.remaining[moving]==1 and scene.world3d.pin_by_id.has("y") and moving.axis_lock_linear_z,"plate remains attached to final physical pin")
 	check(is_instance_valid(last_pin) and last_pin.node_b!=NodePath(""),"last joint stays connected")
+	# Put the rear head under an actual solid part of the hanging capsule.
+	# Moving the capsule alone must change access without changing logical state.
+	var rear: Node3D=scene.world3d.screw_by_id["z"]
+	var rear_plate: RigidBody3D=scene.world3d.plate_by_id["z"]
+	var old_rear:=rear_plate.global_position
+	rear_plate.global_position=moving.to_global(Vector3(0,0,0))
+	rear_plate.global_position.z=moving.global_position.z-0.46
+	check(pivot.available("z"),"logical rear screw is available")
+	check(not scene.world3d.physically_accessible("z"),"foreground material blocks rear screw")
+	check(scene.world3d.pick_screw(scene.world3d.pixel("z"),pivot)!="z","covered screw cannot be picked")
+	# Turn the capsule around its actual surviving pin: the formerly covered
+	# position is now outside the solid. No screw or logical dependency changes.
+	var old_pose:=moving.global_transform
+	var anchor: Vector3=last_pin.global_position
+	var rotation:=Basis(Vector3.BACK,PI*0.5)
+	moving.global_transform=Transform3D(rotation*old_pose.basis,anchor+rotation*(old_pose.origin-anchor))
+	check(scene.world3d.physically_accessible("z"),"swing uncovers rear screw")
+	moving.global_transform=old_pose
+	rear_plate.global_position=old_rear
 	pivot.tap("y")
 	scene.world3d.release("y")
 	check(scene.world3d.remaining[moving]==0 and not moving.axis_lock_linear_z and not scene.world3d.pin_by_id.has("y"),"last removal detaches plate")

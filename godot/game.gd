@@ -255,7 +255,7 @@ func tap(id: String, magnet := false):
 		return
 	if busy or round.status != "playing":
 		return
-	if not magnet and not round.available(id):
+	if not magnet and (not round.available(id) or not world3d.physically_accessible(id)):
 		return
 	if not magnet and int(round.by_id[id].get("kind",BoltRound.NORMAL))==BoltRound.ICE and not thawed.has(id):
 		thawed[id] = true
@@ -340,7 +340,7 @@ func use_booster(kind: String):
 		"hint":
 			if player.state.hint<=0 or (hint_target!="" and round.available(hint_target)):return
 			var path:=round.continuation()
-			if path.is_empty():
+			if path.is_empty() or not world3d.physically_accessible(String(path[0])):
 				notice="No verified hint found"
 				render()
 				return
@@ -429,6 +429,7 @@ func use_undo():
 func use_hammer(id: String):
 	if ranked_attempt:return
 	if screen!="game" or round==null or leave_confirm or more_boosters or not hammer_mode or busy or not round.available(id) or player.state.hammer<=0:return
+	if not world3d.physically_accessible(id):return
 	var plate:=int(round.by_id[id].plate)
 	if not round.safe_hammer(plate):
 		notice="Choose another plate"

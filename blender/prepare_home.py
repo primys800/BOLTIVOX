@@ -79,4 +79,13 @@ for i,key in enumerate(keys):
 icon_atlas.save(target/"blender_hud_icons.webp",quality=90,method=6)
 
 gear=Image.open(src/"game_gear.png").convert("RGBA")
+alpha=gear.getchannel("A")
+rgb=ImageEnhance.Color(gear.convert("RGB")).enhance(1.45)
+rgb=ImageEnhance.Contrast(rgb).enhance(1.35)
+rgb=ImageEnhance.Brightness(rgb).enhance(.79)
+gear=rgb.convert("RGBA");gear.putalpha(alpha)
 gear.save(target/"blender_gear.webp",quality=91,method=6)
+for name,output in [("game_screw_blank","blender_screw"),("game_toolbar_blank","blender_toolbar")]:
+    asset=Image.open(src/(name+".png")).convert("RGBA")
+    asset=asset.crop(asset.getchannel("A").getbbox())
+    asset.resize((256,256),Image.Resampling.LANCZOS).save(target/(output+".webp"),quality=93,method=6)

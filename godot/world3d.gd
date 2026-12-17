@@ -23,6 +23,8 @@ var workshop_art: Texture2D
 var logo_art: Texture2D
 var workshop_backdrop: MeshInstance3D
 var gear_art: Texture2D
+var screw_art: Texture2D
+var toolbar_art: Texture2D
 const WORKSHOP_ART_PATH="res://art/hybrid/game_workshop.webp"
 const LOGO_ART_PATH="res://art/hybrid/game_logo.webp"
 var camera: Camera3D
@@ -126,7 +128,7 @@ func replace_glyph(n: MeshInstance3D, value: String):
 	if old.text==value:return
 	n.mesh=glyph_mesh(value,old.pixel_size*64.0)
 	if n.name=="Letter":
-		var center:=n.mesh.get_aabb().get_center()
+		var center:=Basis(Vector3.BACK,n.rotation.z)*n.mesh.get_aabb().get_center()
 		n.position.x=-center.x
 		n.position.y=-center.y
 	if n.has_meta("fit_width"):
@@ -139,6 +141,10 @@ func setup():
 		blender_hud_icons=load("res://art/hybrid/blender_hud_icons.webp") as Texture2D
 	if ResourceLoader.exists("res://art/hybrid/blender_gear.webp"):
 		gear_art=load("res://art/hybrid/blender_gear.webp") as Texture2D
+	if ResourceLoader.exists("res://art/hybrid/blender_screw.webp"):
+		screw_art=load("res://art/hybrid/blender_screw.webp") as Texture2D
+	if ResourceLoader.exists("res://art/hybrid/blender_toolbar.webp"):
+		toolbar_art=load("res://art/hybrid/blender_toolbar.webp") as Texture2D
 	thread_mesh=BoltMetalwork.thread()
 	camera=Camera3D.new()
 	add_child(camera)
@@ -354,7 +360,7 @@ func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool, kind: int
 	mesh(shaft,thread_mesh,Color("#dbe2e5"),Vector3.ZERO,0.68,0.25)
 	shaft.visible=false
 	var glyph: String="★" if kind==BoltRound.JOKER else letter
-	var size:=0.18 if glyph.length()>1 else 0.27
+	var size:=0.18 if glyph.length()>1 else 0.30
 	var face:=text_mesh(n,glyph,size,Vector3(0,0,0.183),Color("#142839"))
 	# Center the actual glyph bounds on the chrome crown rather than the font baseline.
 	var glyph_center:=face.mesh.get_aabb().get_center()
@@ -750,6 +756,7 @@ func rendered_hud_quad(parent: Node3D,rect: Rect2,tex: Texture2D,region: Rect2,t
 		var sz:=Vector2(tex.get_size())
 		m.set_shader_parameter("region",Vector4(region.position.x/sz.x,region.position.y/sz.y,region.size.x/sz.x,region.size.y/sz.y))
 		m.set_shader_parameter("target_size",rect.size)
+		m.set_shader_parameter("source_size",region.size)
 		m.set_shader_parameter("tint",tint)
 		m.set_shader_parameter("button_skin",button_skin)
 		if rendered_hud_materials.size()>=256:rendered_hud_materials.clear()
@@ -769,13 +776,15 @@ func rendered_game_logo(rect: Rect2):
 
 func ui_button_face(rect: Rect2,tint: Color,offset: float=0.10) -> Node3D:
 	# Leave tiny +/- and narrow utility buttons on their existing rounded geometry.
-	if rect.size.x<52 or rect.size.y<28:
+	if rect.size.x<40 or rect.size.y<28:
 		return ui_surface(rect,tint,17,offset)
 	var node:=Node3D.new()
 	node.name="RenderedButtonFace"
 	panel_nodes.add_child(node)
 	node.position=point(rect.get_center(),hud_depth+offset)
-	var art:=rendered_hud_quad(node,rect,HOME_CONTROLS,Rect2(0,0,324,100),tint,true,0.0)
+	var tex: Texture2D=toolbar_art if toolbar_art!=null and rect.size.x<=110 and rect.size.y>=rect.size.x*0.72 else HOME_CONTROLS
+	var region:=Rect2(Vector2.ZERO,Vector2(tex.get_size())) if tex==toolbar_art else Rect2(0,0,324,100)
+	var art:=rendered_hud_quad(node,rect,tex,region,tint,true,0.0)
 	art.position=Vector3(0,0,0.205)
 	node.set_meta("rendered_button",true)
 	return node
@@ -1485,6 +1494,9 @@ func chrome(node: MeshInstance3D,color: Color):
 		var material:=ShaderMaterial.new()
 		material.shader=CHROME_SHADER
 		material.set_shader_parameter("base_color",color)
+		if screw_art!=null:
+			material.set_shader_parameter("crown_art",screw_art)
+			material.set_shader_parameter("has_crown_art",true)
 		finish_cache[key]=material
 	node.material_override=finish_cache[key]
 	node.set_meta("original_color",color)

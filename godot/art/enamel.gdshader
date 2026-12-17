@@ -57,10 +57,16 @@ void fragment() {
  if(figure_style==6){detail=exp(-pow((p.y+.75)*30.0,2.0));}
  if(figure_style>6){detail=exp(-pow((p.y-.65)*35.0,2.0));}
  if(figure_style==10){
-  float facets=abs(fract((local_pos.x+local_pos.y)*5.8)-.5)+abs(fract((local_pos.x-local_pos.y)*5.8)-.5);
-  col=mix(col,pigment*1.32,facets*.22*face);
-  float edge_light=exp(-pow((abs(p.y)-.81)*15.0,2.0));
-  col=mix(col,vec3(.8,.94,1.0),edge_light*.33*face);
+  float a=floor((local_pos.x+local_pos.y)*5.8);
+  float b=floor((local_pos.x-local_pos.y)*5.8);
+  float facets=fract(sin(a*71.7+b*123.1)*43758.54);
+  float inset=1.0-smoothstep(.60,.96,abs(p.y));
+  col=pigment*(.56+.36*inset+.17*facets+.14*upper);
+  float line=exp(-pow((abs(p.y)-.80)*28.0,2.0));
+  float inner=exp(-pow((abs(p.y)-.68)*21.0,2.0));
+  col=mix(col,vec3(.86,.95,1.0),line*.48*face);
+  col=mix(col,pigment*1.45+vec3(.10),inner*.22*face);
+  col=mix(col,vec3(.93,.98,1.0),band*.10+thin*.19);
   detail=0.0;
  }
  col=mix(col,pigment*.43,detail*safe_mask*face*.65);

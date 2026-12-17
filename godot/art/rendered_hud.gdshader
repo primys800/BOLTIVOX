@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled;
 uniform sampler2D art : source_color, filter_linear, repeat_disable;
 uniform vec4 region = vec4(0.0,0.0,1.0,1.0);
 uniform vec2 target_size=vec2(300.0,92.0);
+uniform vec2 source_size=vec2(324.0,100.0);
 uniform vec4 tint : source_color = vec4(1.0);
 uniform bool button_skin=false;
 float remap_axis(float u,float dst,float src,float border){
@@ -15,7 +16,7 @@ float remap_axis(float u,float dst,float src,float border){
 void fragment(){
  vec2 uv=UV;
  if(button_skin){
-  uv=vec2(remap_axis(uv.x,target_size.x,324.0,18.0),remap_axis(uv.y,target_size.y,100.0,14.0));
+  uv=vec2(remap_axis(uv.x,target_size.x,source_size.x,min(source_size.x*.14,24.0)),remap_axis(uv.y,target_size.y,source_size.y,min(source_size.y*.14,24.0)));
  }
  vec4 px=texture(art,region.xy+uv*region.zw);
  if(button_skin){

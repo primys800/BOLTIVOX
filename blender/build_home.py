@@ -130,13 +130,17 @@ def sphere(name,loc,scale,m):
     return o
 def arc_arrow(material,reverse=False):
     pts=[]
+    start=-115;end=90
     for i in range(33):
-        a=math.radians(-45+235*i/32);pts.append((.78*math.cos(a),.78*math.sin(a)))
-    pts.extend([(-.91,-.02),(-.40,-.39),(-.31,.22)])
+        a=math.radians(start+(end-start)*i/32)
+        pts.append((.77*math.cos(a),.77*math.sin(a)))
+    pts.extend([(0,.94),(-.70,.61),(0,.27)])
     for i in range(32,-1,-1):
-        a=math.radians(-45+235*i/32);pts.append((.46*math.cos(a),.46*math.sin(a)))
-    o=extruded("Curved arrow",pts,0,.25,material,.05)
+        a=math.radians(start+(end-start)*i/32)
+        pts.append((.43*math.cos(a),.43*math.sin(a)))
+    o=extruded("Continuous arrow",pts,0,.25,material,.05)
     if reverse:o.rotation_euler.z=math.pi
+
 def icon(key):
     reset()
     gold=mat("Honey gold",(.95,.47,.025),.56,.25,.38)
@@ -230,6 +234,23 @@ def gear_backplate():
     studio((800,800),(0,-.45,9),(0,0,0),4.55)
     render("game_gear")
 
-hero();play();coin();gear_backplate()
+def gameplay_surfaces():
+    reset()
+    silver=mat("Bright satin nickel",(.89,.92,.96),.66,.27,.32)
+    gold=mat("Warm beveled steel",(.96,.69,.33),.77,.24,.28)
+    cyl("Beveled warm metal outer rim",(0,0,0),.98,.32,gold,.105)
+    cyl("Silver letter face",(0,0,.19),.87,.22,silver,.12)
+    torus("Fine machined highlight",(0,0,.292),.78,.025,silver)
+    studio((256,256),(0,0,8),(0,0,.15),2.02)
+    render("game_screw_blank")
+    reset()
+    brass=mat("Warm gold trim",(.95,.51,.055),.73,.22,.4)
+    emerald=mat("Glossy color face",(.12,.70,.012),.10,.21,.72)
+    slab("Rounded brass tile",(0,0,0),(1.82,1.82,.28),brass,.32)
+    slab("Raised lacquer tile",(0,0,.21),(1.60,1.60,.25),emerald,.25)
+    studio((256,256),(0,0,8),(0,0,.15),2.0)
+    render("game_toolbar_blank")
+
+hero();play();coin();gear_backplate();gameplay_surfaces()
 for key in ICON_KEYS:icon(key)
-(OUT/"manifest.json").write_text(json.dumps({"assets":["home_hero.blend","home_hero.glb","home_hero.png","home_play_blank.png","home_coin.png","game_gear.png"]+["hud_"+key+".png" for key in ICON_KEYS],"source":"build_home.py","scope":"home only","approval":"pending visual review"},indent=2))
+(OUT/"manifest.json").write_text(json.dumps({"assets":["home_hero.blend","home_hero.glb","home_hero.png","home_play_blank.png","home_coin.png","game_gear.png","game_screw_blank.png","game_toolbar_blank.png"]+["hud_"+key+".png" for key in ICON_KEYS],"source":"build_home.py","scope":"home only","approval":"pending visual review"},indent=2))

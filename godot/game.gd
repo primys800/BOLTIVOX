@@ -144,7 +144,7 @@ func _process(delta):
 			hybrid_timer.text=life_text()
 			request_viewport_frame()
 		if is_instance_valid(timer_label):
-			var value:=life_text()
+			var value:=life_text().trim_prefix("♥ ") if screen=="game" else life_text()
 			if timer_label.mesh is TextMesh and timer_label.mesh.text!=value:
 				world3d.set_ui_text(timer_label,value)
 				request_viewport_frame()
@@ -567,15 +567,15 @@ func socket(r: Rect2, filled: bool, danger: bool=false):
 	var width:=r.size.x
 	var height:=r.size.y
 	var radius:=minf(width,height)*0.26
-	var rim_color:=Color("#bd7c38") if danger else Color("#b99257")
+	var rim_color:=Color("#bd7c38") if danger else Color("#e5bc74")
 	var rim:=world3d.mesh(root,world3d.rounded_mesh(width,height,radius,0.09),rim_color,Vector3.ZERO)
 	world3d.polish(rim,rim_color,0.24,0.65)
-	var inner_color:=Color("#a9382c") if danger else (Color("#fff1cc") if filled else Color("#66472f"))
+	var inner_color:=Color("#a9382c") if danger else (Color("#fff2cf") if filled else Color("#66472f"))
 	var well:=world3d.mesh(root,world3d.rounded_mesh(width-5,height-5,maxf(1.0,radius-2.5),0.065),inner_color,Vector3(0,0,0.055))
 	world3d.polish(well,inner_color,0.12 if filled else 0.0,0.0)
 	if filled:
-		var tile:=world3d.mesh(root,world3d.rounded_mesh(width-9,height-9,maxf(1.0,radius-4.0),0.06),inner_color,Vector3(0,0,0.103))
-		world3d.polish(tile,inner_color,0.22,0.0)
+		var tile:=world3d.mesh(root,world3d.rounded_mesh(width-5,height-5,maxf(1.0,radius-2.5),0.06),inner_color,Vector3(0,0,0.103))
+		tile.material_override=world3d.flat_material(inner_color,true)
 
 # A common machined plaque for the in-game modal family.
 func dialog_shell(r: Rect2, accent: Color):
@@ -1019,13 +1019,19 @@ func frame(i: int,r: Rect2):
 		for j in range(n):
 			var q:=word_cell_rect(r,n,j)
 			socket(q,true)
-			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "_",18,DARK,0.49)
+			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "_",20,DARK,0.57)
 	elif i>=round.slots and ranked_attempt:
 		panel(r,DARK)
 		label(r,"RANKED LOCKED",18,GOLD)
 	elif i>=round.slots:
-		var price := 2500 if round.slots==2 else 5000
-		button(r,"+ WORD  "+str(price),WOOD,func():buy_word(true),i==round.slots and player.state.coins>=price and round.status=="playing" and not busy and not leave_confirm and not more_boosters and not game_settings_open and not game_store_open,16)
+		var price := 2500 if i==2 else 5000
+		var enabled:=i==round.slots and player.state.coins>=price and round.status=="playing" and not busy and not leave_confirm and not more_boosters and not game_settings_open and not game_store_open
+		touch_target(r,func():buy_word(true),enabled)
+		world3d.ui_button_face(r,WOOD if enabled else Color("#695343"))
+		world3d.ui_text(Rect2(r.position+Vector2(0,8),Vector2(r.size.x,35)),"+",32,GOLD,0.42)
+		world3d.ui_text(Rect2(r.position+Vector2(0,45),Vector2(r.size.x,23)),loc("WORDS"),14,CREAM,0.42)
+		world3d.ui_icon("coin",Rect2(r.position+Vector2(15,73),Vector2(21,21)),0.44)
+		world3d.ui_text(Rect2(r.position+Vector2(38,70),Vector2(r.size.x-41,26)),str(price),17,GOLD,0.45)
 	else:
 		panel(r,DARK)
 		label(r,"COMPLETE",18,GOLD)
@@ -1090,7 +1096,7 @@ func game_screen():
 	button(Rect2(8,15,46,48),"Ⅱ",COLS[0],show_leave,play,26)
 	world3d.ui_surface(Rect2(57,22,113,39),Color("#6b3526"),19)
 	world3d.ui_icon("lives",Rect2(59,26,30,30),0.45)
-	timer_label=world3d.ui_text(Rect2(88,22,81,39),life_text(),17,CREAM,0.45)
+	timer_label=world3d.ui_text(Rect2(88,22,81,39),life_text().trim_prefix("♥ "),19,CREAM,0.45)
 	world3d.ui_surface(Rect2(370,22,115,39),Color("#69431f"),19)
 	world3d.ui_icon("coin",Rect2(371,26,30,30),0.45)
 	world3d.ui_text(Rect2(400,22,85,39),str(int(player.state.coins)),19,GOLD,0.45)
@@ -1121,7 +1127,7 @@ func game_screen():
 		var filled: bool=i<round.reserve.size()
 		var danger: bool=i==round.capacity-1
 		socket(r,filled,danger)
-		world3d.ui_text(r,round.reserve[i] if filled else ("!" if danger else "·"),23,DARK if filled and not danger else CREAM,0.49)
+		world3d.ui_text(r,round.reserve[i] if filled else ("!" if danger else ""),27,DARK if filled and not danger else CREAM,0.57)
 	# Shop and the five direct tools plus reserve expansion.
 	for i in range(7):
 		var k: String=["shop","undo","hint","hammer","magnet","shuffle","extra"][i]

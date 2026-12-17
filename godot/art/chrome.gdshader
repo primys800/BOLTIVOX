@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform vec4 base_color : source_color = vec4(0.80,0.83,0.86,1.0);
+uniform sampler2D crown_art : source_color, filter_linear, repeat_disable;
+uniform bool has_crown_art=false;
 varying vec3 local_pos;
 varying vec3 local_normal;
 void vertex(){
@@ -18,10 +20,16 @@ void fragment(){
  float direction=0.5+0.5*dot(normalize(p+vec2(0.0001)),normalize(vec2(-0.7,1.0)));
  float brushing=sin(r*680.0)*0.018;
  float gold_reflect=exp(-pow(abs(h+0.66)*10.0,2.0))*rim;
- float value=0.76+0.36*band-0.34*dark+0.10*h+brushing;
+ float value=0.93+0.16*band-0.10*dark+0.05*h+brushing;
  value=mix(value,0.38+0.68*direction,rim*0.80);
  value*=0.62+0.38*abs(n.z);
  vec3 tint=mix(vec3(0.73,0.78,0.84),base_color.rgb,0.55);
  vec3 col=tint*value+vec3(0.18)*band+vec3(0.21,0.11,0.025)*gold_reflect;
- ALBEDO=clamp(col,vec3(0.07),vec3(0.95));
+ if(has_crown_art && n.z>0.15){
+  vec2 uv=vec2(p.x*.5+.5,.5-p.y*.5);
+  vec3 art=texture(crown_art,uv).rgb;
+  vec3 tint_factor=clamp(base_color.rgb/vec3(.80,.83,.86),vec3(.40),vec3(1.10));
+  col=mix(col,art*tint_factor,smoothstep(.15,.90,n.z));
+ }
+ ALBEDO=clamp(col,vec3(0.07),vec3(1.0));
 }

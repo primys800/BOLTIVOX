@@ -78,6 +78,16 @@ func run():
 	scene.player.state.level=10
 	scene.start(10)
 	await capture(scene,"08-level-10")
+	# Render result dialogs separately; no persistent reward/economy mutations.
+	scene.round.status="won"
+	scene.credited=false
+	scene.render()
+	await capture(scene,"13-win-dialog")
+	scene.round.status="lost"
+	scene.render()
+	await capture(scene,"14-loss-dialog")
+	scene.nav("account")
+	await capture(scene,"15-account")
 	scene.queue_free()
 	await process_frame
 	quit(1 if failed else 0)

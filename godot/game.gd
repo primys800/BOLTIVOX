@@ -464,12 +464,19 @@ func touch_target(r: Rect2, callback: Callable, enabled: bool=true) -> Button:
 func button(r: Rect2,text: String,c: Color,callback: Callable,enabled: bool=true,fs: int=22):
 	var b:=touch_target(r,callback,enabled)
 	var face:=world3d.ui_surface(r,c if enabled else DARK,17,0.10)
-	if text!="":world3d.ui_text(r,loc(text),fs,CREAM if enabled else Color("#b4a69a"),0.40)
+	var title_mesh: MeshInstance3D
+	if text!="":title_mesh=world3d.ui_text(r,loc(text),fs,CREAM if enabled else Color("#b4a69a"),0.40)
+	var resting:=face.position
+	var title_rest:=title_mesh.position if is_instance_valid(title_mesh) else Vector3.ZERO
 	b.button_down.connect(func():
 		audio.effect("tap")
-		if is_instance_valid(face):face.position.z-=0.055)
+		if is_instance_valid(face):
+			face.position=resting-Vector3(0,0.025,0.060)
+		if is_instance_valid(title_mesh):
+			title_mesh.position=title_rest-Vector3(0,0.025,0.060))
 	b.button_up.connect(func():
-		if is_instance_valid(face):face.position.z+=0.055)
+		if is_instance_valid(face):face.position=resting
+		if is_instance_valid(title_mesh):title_mesh.position=title_rest)
 	return b
 
 func icon_button(r: Rect2, title: String, key: String, c: Color, callback: Callable):
@@ -642,7 +649,7 @@ func game_screen():
 	for i in range(4):
 		frame(i,Rect2(22+(i%2)*250,136+(i/2)*78,245,73))
 
-	world3d.mark_hint(hint_target if round.status=="playing" else "")
+	world3d.mark_hint(hint_target if round.status=="playing" else "",bool(player.state.settings.reduced))
 
 	panel(Rect2(22,735,496,83),WOOD)
 	var cell := minf(80,478.0/round.capacity)

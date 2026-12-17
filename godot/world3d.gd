@@ -137,8 +137,9 @@ func clear_node(n: Node3D):
 func clear_board():
 	clear_node(effects)
 	if is_instance_valid(board):
-		remove_child(board)
+		if board.get_parent()==self:remove_child(board)
 		board.queue_free()
+	board=null
 	plate_by_id.clear()
 	plate_by_index.clear()
 	plate_modes.clear()
@@ -573,27 +574,43 @@ func ui_icon(key: String, rect: Rect2, offset: float=0.31):
 			text_mesh(n,"+",0.32,Vector3(0,-0.10,0.13),navy)
 	return n
 
-func mark_hint(id: String):
+func mark_hint(id: String, reduced: bool=false):
 	if is_instance_valid(hinted):hinted.queue_free()
 	hinted=null
 	if not screw_by_id.has(id):return
 	var n: Node3D=screw_by_id[id]
 	var ring:=TorusMesh.new()
-	ring.inner_radius=0.235
-	ring.outer_radius=0.29
-	hinted=mesh(n,ring,Color("#fff36d"),Vector3(0,0,0.18),0.1)
+	ring.inner_radius=0.24
+	ring.outer_radius=0.28
+	hinted=mesh(n,ring,Color("#fff36d"),Vector3(0,0,0.20),0.1)
 	hinted.rotation.x=PI/2
+	var material: StandardMaterial3D=hinted.material_override
+	material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	hinted.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not reduced:
+		var pulse:=hinted.create_tween().set_loops()
+		pulse.tween_property(hinted,"scale",Vector3.ONE*1.13,0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		pulse.tween_property(hinted,"scale",Vector3.ONE,0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func fly_letter(id: String, letter: String, to: Vector2):
 	if not screw_by_id.has(id):return
 	var original: Node3D=screw_by_id[id]
 	var copy:=screw(effects,original.global_position,letter,false)
+	copy.name="FlyingScrew"
 	copy.get_node("ThreadedShaft").visible=true
-	var tween:=copy.create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(copy,"position",point(to,4.8),0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tween.tween_property(copy,"rotation",Vector3(-0.25,0.55,TAU),0.42)
-	tween.tween_property(copy,"scale",Vector3.ONE*0.55,0.42)
+	var start_pos:=copy.position
+	var lifted:=start_pos+Vector3(0,0,0.58)
+	var landing:=point(to,4.85)
+	# Lift and rotate out of the machined hole first, then arc into the word tray.
+	var tween:=copy.create_tween().set_parallel(true)
+	tween.tween_property(copy,"position",lifted,0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(copy,"rotation",Vector3(-0.16,0.3,TAU*0.70),0.15)
+	var midway:=lifted.lerp(landing,0.52)+Vector3(0,0.38,0.18)
+	tween.chain().tween_property(copy,"position",midway,0.16).set_trans(Tween.TRANS_SINE)
+	tween.parallel().tween_property(copy,"rotation",Vector3(-0.25,0.55,TAU*1.15),0.16)
+	tween.chain().tween_property(copy,"position",landing,0.21).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tween.parallel().tween_property(copy,"rotation",Vector3(0,0,TAU*2),0.21)
+	tween.parallel().tween_property(copy,"scale",Vector3.ONE*0.46,0.21)
 	tween.chain().tween_callback(copy.queue_free)
 
 func capture_poses() -> Dictionary:
@@ -634,8 +651,12 @@ func refresh_specials(round: BoltRound):
 			for part in n.get_children():
 				if part is MeshInstance3D and part.has_meta("original_color"):
 					var c: Color=part.get_meta("original_color")
-					var material: StandardMaterial3D=part.material_override
-					material.albedo_color=c if accessible else c.lerp(Color("#514b43"),0.52)
+					var tint: Color=c if accessible else c.lerp(Color("#514b43"),0.52)
+					var material: Material=part.material_override
+					if material is StandardMaterial3D:
+						material.albedo_color=tint
+					elif material is ShaderMaterial:
+						material.set_shader_parameter("base_color",tint)
 		var face:=n.get_node_or_null("Letter") as MeshInstance3D
 		if is_instance_valid(face) and face.mesh is TextMesh and kind!=BoltRound.JOKER:
 			var t: TextMesh=face.mesh
@@ -726,16 +747,28 @@ func workshop_props():
 
 func celebration(center: Vector2, reduced: bool):
 	if reduced:return
-	for i in range(16):
+	for i in range(24):
 		var n:=Node3D.new()
 		effects.add_child(n)
-		n.position=point(center,4.95)
-		cylinder(n,0.046,0.027,Vector3.ZERO,Color("#f2bf45") if i%2==0 else Color("#fff0a0"),0.52)
-		var angle:=TAU*float(i)/16
-		var target:=n.position+Vector3(cos(angle)*1.6,sin(angle)*1.2,0)
+		n.position=point(center,5.15)
+		var color:=Color("#f2bf45") if i%3!=0 else Color("#fff0a0")
+		if i%3==0:
+			var star: Array=[]
+			for j in range(10):
+				var angle:=float(j)*TAU/10.0-PI/2
+				star.append(Vector2(cos(angle),sin(angle))*(8.0 if j%2==0 else 3.6))
+			var sparkle:=mesh(n,solid(star,0.025),color,Vector3.ZERO,0.2)
+			polish(sparkle,color,0.6,0.4)
+		else:
+			var coin:=cylinder(n,0.061,0.035,Vector3.ZERO,color,0.52)
+			polish(coin,color,0.3,0.8)
+		var angle:=TAU*float(i)/24
+		var distance:=1.15+float(i%4)*0.34
+		var target:=n.position+Vector3(cos(angle)*distance,sin(angle)*distance*0.76,0)
 		var tween:=n.create_tween().set_parallel(true)
-		tween.tween_property(n,"position",target,0.65).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-		tween.tween_property(n,"scale",Vector3.ZERO,0.65)
+		tween.tween_property(n,"position",target,0.67).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tween.tween_property(n,"rotation",Vector3(0.3,TAU*float(i%2),TAU),0.67)
+		tween.tween_property(n,"scale",Vector3.ZERO,0.38).set_delay(0.29)
 		tween.chain().tween_callback(n.queue_free)
 
 func polish(node: MeshInstance3D,color: Color,gleam: float=0.25,gold: float=0.0):

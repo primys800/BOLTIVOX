@@ -146,6 +146,11 @@ func run():
 	check(special.tap("b"),"chain fixture")
 	scene.world3d.release("b")
 	check(rail.axis_lock_linear_y,"rail constrains freed plate")
+	var before_fx: int=scene.world3d.effects.get_child_count()
+	scene.world3d.celebration(Vector2(270,350),true)
+	check(scene.world3d.effects.get_child_count()==before_fx,"reduced motion skips celebration")
+	scene.world3d.celebration(Vector2(270,350),false)
+	check(scene.world3d.effects.get_child_count()==before_fx+24,"3D celebration particle models")
 	scene.world3d.clear_board()
 	scene.queue_free()
 	await process_frame

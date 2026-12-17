@@ -1,7 +1,55 @@
 extends RefCounted
 class_name BoltPlayer
 const PATH = "user://player.json"
-var state: Dictionary = {"lives":5,"coins":300,"level":1,"slots":2,"hint":3,"undo":0,"shuffle":0,"hammer":0,"extra":1,"magnet":2,"clear":1,"rescue":0,"next_life":0,"infinite_until":0,"last_seen":0,"session":{},"campaign_revision":3,"legacy_level":1,"schema_version":5,"balance_revision":2,"rank_proofs":{},"daily_day":-1,"daily_index":0,"daily_won_day":-1,"daily_streak":0,"daily_total":0,"wins":0,"losses":0,"words_total":0,"bolts_total":0,"earned":0,"boosters_used":0,"streak":0,"best_streak":0,"play_seconds":0,"achievements":{},"clean_wins":0,"hard_clean":0,"settings":{"music":60,"sfx":80,"vibration":true,"quality":"HIGH","reduced":false,"language":"en"},"profile":{"nickname":"Guest","avatar":0}}
+const ITEM_PRICES={"hint":50,"undo":75,"shuffle":120,"magnet":150,"clear":150,"hammer":200,"extra":300,"rescue":250,"lives":300}
+const TIME_PRICES={6:5000,12:9000,24:16000}
+const AUDIT_FIELDS=["coins","earned","level","slots","lives","next_life","infinite_until","hint","undo","shuffle","hammer","extra","magnet","clear","rescue"]
+const AUDIT_LIMIT=128
+var audit_baseline: Dictionary={}
+var state: Dictionary = {"lives":5,"coins":300,"level":1,"slots":2,"hint":3,"undo":0,"shuffle":0,"hammer":0,"extra":1,"magnet":2,"clear":1,"rescue":0,"next_life":0,"infinite_until":0,"last_seen":0,"session":{},"campaign_revision":3,"legacy_level":1,"schema_version":6,"economy_history":[],"balance_revision":2,"rank_proofs":{},"daily_day":-1,"daily_index":0,"daily_won_day":-1,"daily_streak":0,"daily_total":0,"wins":0,"losses":0,"words_total":0,"bolts_total":0,"earned":0,"boosters_used":0,"streak":0,"best_streak":0,"play_seconds":0,"achievements":{},"clean_wins":0,"hard_clean":0,"settings":{"music":60,"sfx":80,"vibration":true,"quality":"HIGH","reduced":false,"language":"en"},"profile":{"nickname":"Guest","avatar":0}}
+
+func economy_snapshot() -> Dictionary:
+	var result: Dictionary={}
+	for key in AUDIT_FIELDS:result[key]=int(state[key])
+	return result
+
+# This is a bounded local diagnostic history of committed save deltas.
+# It is not server evidence or an online currency ledger.
+func checkpoint_economy():
+	var current:=economy_snapshot()
+	if audit_baseline.is_empty():
+		audit_baseline=current
+		return
+	var changes: Dictionary={}
+	for key in AUDIT_FIELDS:
+		if current[key]!=audit_baseline[key]:changes[key]=[audit_baseline[key],current[key]]
+	if not changes.is_empty():
+		if not state.economy_history is Array:state.economy_history=[]
+		state.economy_history.append({"at":now(),"changes":changes})
+		while state.economy_history.size()>AUDIT_LIMIT:state.economy_history.pop_front()
+	audit_baseline=current
+
+func word_price() -> int:
+	return 2500 if int(state.slots)==2 else (5000 if int(state.slots)==3 else -1)
+
+func purchase_word() -> bool:
+	var price:=word_price()
+	if price<0 or not spend(price):return false
+	state.slots+=1
+	check_achievements()
+	return true
+
+func purchase_item(key: String) -> bool:
+	if not ITEM_PRICES.has(key):return false
+	if key=="lives":
+		refresh(now())
+		if int(state.lives)>=5:return false
+	if not spend(int(ITEM_PRICES[key])):return false
+	if key=="lives":
+		state.lives=5
+		state.next_life=0
+	else:state[key]+=1
+	return true
 
 func now() -> int:
 	return maxi(int(Time.get_unix_time_from_system()),int(state.last_seen))
@@ -40,14 +88,13 @@ func spend(price: int) -> bool:
 
 func buy_infinite(hours: int, t: int) -> bool:
 	refresh(t)
-	var prices := {6:5000,12:9000,24:16000}
-	if not prices.has(hours) or not spend(prices[hours]):
+	if not TIME_PRICES.has(hours) or not spend(TIME_PRICES[hours]):
 		return false
 	state.infinite_until = maxi(int(state.infinite_until),int(state.last_seen))+hours*3600
 	return true
 
 func win(level: int, reward: int) -> bool:
-	if level != int(state.level):
+	if level<1 or level>10 or level != int(state.level) or reward<0:
 		return false
 	state.coins += reward
 	state.earned += reward
@@ -76,10 +123,15 @@ func load_save():
 						for field in state[k]:
 							if parsed[k].has(field):state[k][field]=parsed[k][field]
 					else:state[k] = parsed[k]
+	state.schema_version=6
+	if not state.economy_history is Array:state.economy_history=[]
+	while state.economy_history.size()>AUDIT_LIMIT:state.economy_history.pop_front()
+	audit_baseline=economy_snapshot()
 	refresh(now())
 	save()
 
 func save():
+	checkpoint_economy()
 	var file := FileAccess.open(PATH+".tmp",FileAccess.WRITE)
 	if file == null:
 		return
@@ -194,7 +246,7 @@ func import_backup(data: Dictionary) -> bool:
 	if level<1 or level>11:return false
 	var copy: Dictionary=state.duplicate(true)
 	for k in copy:
-		if not data.has(k) or k in ["schema_version","session","rank_proofs"]:continue
+		if not data.has(k) or k in ["schema_version","session","rank_proofs","economy_history"]:continue
 		var value=data[k]
 		if k=="settings":
 			if not value is Dictionary: return false
@@ -228,6 +280,8 @@ func import_backup(data: Dictionary) -> bool:
 	safety.store_string(JSON.stringify(state))
 	safety.close()
 	state=copy
+	state.economy_history=[]
+	audit_baseline=economy_snapshot()
 	refresh(now())
 	save()
 	return true

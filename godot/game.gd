@@ -442,15 +442,13 @@ func use_hammer(id: String):
 
 func buy_word(in_game: bool):
 	var count:=int(player.state.slots)
-	var price:=2500 if count==2 else 5000
+	var price:=player.word_price()
 	if count>=4 or count<2 or int(player.state.coins)<price:return
 	if in_game:
 		if round==null or screen!="game" or busy or leave_confirm or more_boosters or round.status!="playing" or round.slots!=count:return
 		if not round.expand_words():return
 	elif screen!="shop":return
-	player.spend(price)
-	player.state.slots=count+1
-	player.check_achievements()
+	if not player.purchase_word():return
 	if in_game:
 		boost_used()
 		undo_state.clear()
@@ -614,21 +612,16 @@ func levels():
 
 func buy(k: String,price: int,hours: int=0):
 	if screen!="shop":return
-	var costs: Dictionary={"hint":50,"undo":75,"shuffle":120,"magnet":150,"clear":150,"hammer":200,"extra":300,"rescue":250,"lives":300}
-	if k!="word" and k!="infinite" and (not costs.has(k) or int(costs[k])!=price):return
-	if k == "word":
+	if k=="word":
+		if price!=player.word_price():return
 		buy_word(false)
 		return
-	if k == "infinite":
+	if k=="infinite":
+		if not BoltPlayer.TIME_PRICES.has(hours) or int(BoltPlayer.TIME_PRICES[hours])!=price:return
 		if not player.buy_infinite(hours,player.now()):return
-	elif k == "lives":
-		player.refresh(player.now())
-		if player.state.lives>=5 or not player.spend(price):return
-		player.state.lives=5
-		player.state.next_life=0
 	else:
-		if not player.spend(price):return
-		player.state[k]+=1
+		if not BoltPlayer.ITEM_PRICES.has(k) or int(BoltPlayer.ITEM_PRICES[k])!=price:return
+		if not player.purchase_item(k):return
 	player.save()
 	audio.effect("coin")
 	render()
@@ -1080,6 +1073,7 @@ func do_cloud():
 	elif action=="upload" and cloud_revision>=0:
 		var snapshot:=player.state.duplicate(true)
 		snapshot.erase("rank_proofs")
+		snapshot.erase("economy_history")
 		snapshot.session={}
 		var result:=await account.api("/api/backup",HTTPClient.METHOD_POST,{"expectedRevision":cloud_revision,"state":snapshot})
 		if result.ok:

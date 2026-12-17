@@ -614,30 +614,43 @@ func show_screen(page: String, colors: Array):
 			for y in [-0.77,0.77]:
 				var cap:=cylinder(jig,0.085,0.08,Vector3(x,y,0.36),Color("#d9ae5d"),0.55)
 				polish(cap,Color("#d9ae5d"),0.2,0.85)
-		# Display the same original robot geometry as level 2, not a static mockup.
+		# The approved home sketch has a layered word-puzzle jig with raised W O R D
+		# screws, not a screenshot of a playable robot.
 		var demo:=Node3D.new()
 		jig.add_child(demo)
-		demo.position=Vector3(0,0,0.49)
-		demo.scale=Vector3.ONE*0.67
-		var robot=JSON.parse_string(FileAccess.get_file_as_string("res://levels/level_002.json"))
-		if robot is Dictionary and robot.get("figure","")=="robot":
-			for part in robot.plates:
-				var n:=Node3D.new()
-				demo.add_child(n)
-				var pose: Array=part.pose
-				n.position=Vector3((float(pose[0])-270.0)*SCALE_PX,(512.0-float(pose[1]))*SCALE_PX,float(pose[2])-0.83)
-				n.rotation.z=deg_to_rad(float(pose[3]))
-				var color:=Color(String(part.color))
-				var piece:=mesh(n,plate_geometry(String(part.shape)),color,Vector3.ZERO,0.32)
-				enamel(piece,color,String(part.shape))
-				if part.shape=="robot_head":robot_face(n)
-				var geo:=BoltShapes.geometry(String(part.shape))
-				for b in robot.bolts:
-					if int(b.plate)!=int(part.id):continue
-					var group: Array=robot.bolts.filter(func(item):return int(item.plate)==int(part.id))
-					var index:=group.find(b)
-					var v: Vector2=geo.holes[index]
-					screw(n,Vector3(v.x*SCALE_PX,-v.y*SCALE_PX,0.105),String(b.letter),false)
+		demo.position=Vector3(0,0,0.47)
+		demo.rotation=Vector3(-0.24,0.12,0.10)
+		var bottom:=mesh(demo,rounded_mesh(307,198,28,0.20),Color("#8d39d2"),Vector3.ZERO)
+		enamel(bottom,Color("#a33ce9"))
+		var outline:=rounded_outline(278,180,24)
+		var cutouts: Array=[BoltMetalwork.ring(Vector2(-105,55),17),BoltMetalwork.ring(Vector2(105,-55),17)]
+		if not ornament_meshes.has("home_wood_plate"):
+			ornament_meshes["home_wood_plate"]=BoltMetalwork.beveled(outline,cutouts,0.23,3.2)
+		var upper:=mesh(demo,ornament_meshes["home_wood_plate"],Color("#d79742"),Vector3(0,0,0.24))
+		wood_finish(upper,Color("#d79543"))
+		var top_outline:=BoltMetalwork.polygon([[-110,-57],[-85,-76],[-43,-76],[-25,-52],[25,-52],[43,-76],[85,-76],[110,-57],[110,57],[85,76],[43,76],[25,52],[-25,52],[-43,76],[-85,76],[-110,57]])
+		if not ornament_meshes.has("home_chrome_plate"):
+			ornament_meshes["home_chrome_plate"]=BoltMetalwork.beveled(top_outline,[],0.20,4.0)
+		var top:=mesh(demo,ornament_meshes["home_chrome_plate"],Color("#dce7ee"),Vector3(0,0,0.52),0.65,0.23)
+		polish(top,Color("#c8d9e4"),0.76)
+		for i in range(4):
+			var x: float=-0.72 if i%2==0 else 0.72
+			var y: float=0.48 if i<2 else -0.48
+			var pin:=Node3D.new()
+			demo.add_child(pin)
+			pin.position=Vector3(x,y,0.70)
+			var stem:=cylinder(pin,0.115,0.30,Vector3(0,0,0.09),Color("#a6b4c1"),0.72)
+			polish(stem,Color("#b6c3ce"),0.55)
+			mesh(pin,thread_mesh,Color("#dae2e8"),Vector3(0,0,0.08),0.65)
+			var tint:=Color(["#e923aa","#ffbc18","#08a9e8","#65c91b"][i])
+			var cap:=cylinder(pin,0.255,0.15,Vector3(0,0,0.30),tint)
+			polish(cap,tint,0.85,0.0,0.9)
+			var letter:=text_mesh(pin,"WORD".substr(i,1),0.28,Vector3(0,0,0.40),Color("#15202e"))
+			var center:=letter.mesh.get_aabb().get_center()
+			letter.position.x=-center.x
+			letter.position.y=-center.y
+			letter.material_override=flat_material(Color("#15202e"),false)
+
 		build_logo(decor,point(Vector2(270,143),1.8),0.86)
 
 # Rounded rectangles are actual polygonal solids with separate brass rims and caps.

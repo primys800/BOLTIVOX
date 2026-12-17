@@ -21,6 +21,7 @@ var hinted: Node3D
 var decor_page := ""
 var hud_mesh_cache: Dictionary = {}
 var plate_mesh_cache: Dictionary = {}
+var access_cache: Dictionary = {}
 var material_cache: Dictionary = {}
 var thread_mesh: ArrayMesh
 var primitive_cache: Dictionary = {}
@@ -34,7 +35,8 @@ func mat(color: Color, metal: float=0.0, rough: float=0.32) -> StandardMaterial3
 	var m := StandardMaterial3D.new()
 	m.albedo_color=color
 	m.metallic=metal
-	m.roughness=rough
+	m.roughness=maxf(rough,0.48)
+	m.metallic_specular=0.24
 	m.cull_mode=BaseMaterial3D.CULL_DISABLED
 	material_cache[cache_key]=m
 	return m.duplicate()
@@ -89,20 +91,20 @@ func setup():
 	env.background_mode=Environment.BG_COLOR
 	env.background_color=Color("#38241d")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("#fff0d6")
-	env.ambient_light_energy=0.72
+	env.ambient_light_color=Color("#f1e8da")
+	env.ambient_light_energy=0.52
 	world_env.environment=env
 	add_child(world_env)
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees=Vector3(-35,-27,0)
-	key.light_color=Color("#ffe3b8")
-	key.light_energy=1.55
+	key.light_color=Color("#ffedda")
+	key.light_energy=0.92
 	key.shadow_enabled=true
 	add_child(key)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees=Vector3(-22,33,0)
 	fill.light_color=Color("#b6dcff")
-	fill.light_energy=0.65
+	fill.light_energy=0.28
 	add_child(fill)
 	stage=Node3D.new()
 	add_child(stage)
@@ -137,6 +139,7 @@ func clear_board():
 	plate_by_index.clear()
 	plate_modes.clear()
 	screw_meta.clear()
+	access_cache.clear()
 	screw_by_id.clear()
 	pin_by_id.clear()
 	remaining.clear()
@@ -290,6 +293,9 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 			var kind:=int(b.get("kind",0))
 			var n := screw(p,offset,b.letter,kind==BoltRound.ICE and not thawed.has(b.id),kind)
 			screw_meta[b.id]=b.duplicate(true)
+			for part in n.get_children():
+				if part is MeshInstance3D:
+					part.set_meta("original_color",part.material_override.albedo_color)
 			if kind==BoltRound.HIDDEN:n.visible=round.exposed(b.id)
 			var pin := PinJoint3D.new()
 			board.add_child(pin)
@@ -319,6 +325,7 @@ func release(id: String):
 				other.apply_central_impulse(Vector3(0.15,-0.12,0))
 				other.apply_torque_impulse(Vector3(0,0,0.07))
 	screw_meta.erase(id)
+	access_cache.erase(id)
 	var joint: PinJoint3D=pin_by_id[id]
 	joint.node_a=NodePath("")
 	joint.node_b=NodePath("")
@@ -329,6 +336,9 @@ func release(id: String):
 	n.queue_free()
 	remaining[p]-=1
 	if remaining[p]==0:
+		# Once unpinned, the falling plate cannot cover another selectable screw.
+		p.axis_lock_linear_z=false
+		p.linear_velocity.z=-4.5
 		if plate_modes.get(p,"normal")=="rail":
 			p.axis_lock_linear_y=true
 			p.axis_lock_angular_z=true
@@ -351,6 +361,8 @@ func thaw(id: String):
 		var n: Node3D=screw_by_id[id]
 		var cap: MeshInstance3D=n.get_child(1)
 		cap.material_override=mat(Color("#dde5e8"),0.48)
+		cap.set_meta("original_color",Color("#dde5e8"))
+		access_cache.erase(id)
 
 func show_screen(page: String, colors: Array):
 	clear_node(panel_nodes)
@@ -394,10 +406,10 @@ func show_screen(page: String, colors: Array):
 				letters.depth=0.085
 				var gold: StandardMaterial3D=raised.material_override
 				gold.metallic=0.55
-				gold.roughness=0.26
+				gold.roughness=0.43
 				gold.emission_enabled=true
 				gold.emission=Color("#a77525")
-				gold.emission_energy_multiplier=0.18
+				gold.emission_energy_multiplier=0.09
 		mesh(sign,solid(rounded_outline(372,43,10),0.13),Color("#d4a14c"),Vector3(0,-0.56,0.30),0.6)
 		mesh(sign,solid(rounded_outline(360,35,8),0.12),Color("#255473"),Vector3(0,-0.56,0.39),0.25)
 		text_mesh(sign,"SCREW WORD PUZZLE",0.21,Vector3(0,-0.62,0.49),Color("#f8e6b2"))
@@ -448,7 +460,11 @@ func ui_text(rect: Rect2, value: String, fs: int, color: Color, offset: float=0.
 	var m: StandardMaterial3D=n.material_override
 	m.emission_enabled=true
 	m.emission=color
-	m.emission_energy_multiplier=0.23
+	m.emission_energy_multiplier=0.48
+	m.metallic=0.0
+	m.metallic_specular=0.0
+	m.roughness=1.0
+	n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Fit very long labels without clipping narrow buttons.
 	var width:=n.mesh.get_aabb().size.x
 	var max_width:=maxf(0.1,(rect.size.x-8)*SCALE_PX)
@@ -577,12 +593,38 @@ func capture_poses() -> Dictionary:
 			poses[key]=[p.position.x,p.position.y,p.position.z,p.rotation.z]
 	return poses
 
+func pick_screw(pos: Vector2,round: BoltRound) -> String:
+	if pos.y<294.0 or pos.y>732.0 or pos.x<12.0 or pos.x>528.0:return ""
+	var chosen: String=""
+	var best: float=1000000.0
+	var best_depth: float=-10000.0
+	for id in screw_by_id:
+		if not round.available(id):continue
+		var n: Node3D=screw_by_id[id]
+		if not n.visible:continue
+		var d: float=pos.distance_to(pixel(id))
+		if d>25.0:continue
+		var z: float=n.global_position.z
+		if d<best-0.5 or (absf(d-best)<=0.5 and z>best_depth):
+			chosen=id
+			best=d
+			best_depth=z
+	return chosen
+
 func refresh_specials(round: BoltRound):
 	for id in screw_by_id:
 		var n: Node3D=screw_by_id[id]
 		var b: Dictionary=round.by_id[id]
 		var kind:=int(b.get("kind",0))
 		if kind==BoltRound.HIDDEN:n.visible=round.exposed(id)
+		var accessible: bool=round.available(id)
+		if not access_cache.has(id) or access_cache[id]!=accessible:
+			access_cache[id]=accessible
+			for part in n.get_children():
+				if part is MeshInstance3D and part.has_meta("original_color"):
+					var c: Color=part.get_meta("original_color")
+					var material: StandardMaterial3D=part.material_override
+					material.albedo_color=c if accessible else c.lerp(Color("#514b43"),0.52)
 		var face:=n.get_node_or_null("Letter") as MeshInstance3D
 		if is_instance_valid(face) and face.mesh is TextMesh and kind!=BoltRound.JOKER:
 			var t: TextMesh=face.mesh

@@ -87,8 +87,6 @@ func _process(delta):
 	if screen=="game" and is_instance_valid(world3d):
 		for id in world3d.screw_by_id:
 			anchors[id]=world3d.pixel(id)
-			if hit_targets.has(id) and is_instance_valid(hit_targets[id]):
-				hit_targets[id].position=anchors[id]-Vector2(25,25)
 	if screen=="game" and round!=null and round.status=="playing" and not leave_confirm and not more_boosters:
 		play_clock+=minf(delta,0.25)
 		if play_clock>=1.0:
@@ -615,18 +613,32 @@ func confirm_leave():
 	leave_confirm = false
 	end_attempt(false)
 
+# Real pointer input is resolved against current projected 3D screw centers,
+# rather than overlapping rectangular buttons with arbitrary draw-order priority.
+func _unhandled_input(event: InputEvent):
+	if screen!="game" or round==null or busy or leave_confirm or more_boosters or round.status!="playing":return
+	var pos:=Vector2.ZERO
+	if event is InputEventScreenTouch:
+		if not event.pressed:return
+		# Godot also emulates mouse from touch; consume the native event once.
+		pos=event.position
+	elif event is InputEventMouseButton:
+		if not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT:return
+		if event.device==InputEvent.DEVICE_ID_EMULATION:return
+		pos=event.position
+	else:return
+	var logical: Vector2=get_global_transform_with_canvas().affine_inverse()*pos
+	var id:=world3d.pick_screw(logical,round)
+	if id!="":
+		get_viewport().set_input_as_handled()
+		tap(id)
+
 func game_screen():
 	header("DAILY PUZZLE" if daily_date>=0 else "LEVEL "+str(level_id))
 	label(Rect2(20,100,500,30),"WORDS %d / %d  •  RESERVE %d/%d" %[round.completed,round.data.words.size(),round.reserve.size(),round.capacity],19,GOLD)
 	for i in range(4):
 		frame(i,Rect2(22+(i%2)*250,136+(i/2)*78,245,73))
-	if not busy and not leave_confirm and not more_boosters and round.status=="playing":
-		for b in round.data.bolts:
-			if round.available(b.id) and anchors.has(b.id):
-				var id: String=b.id
-				var pos: Vector2=anchors[id]
-				var hit:=touch_target(Rect2(pos-Vector2(25,25),Vector2(50,50)),func():tap(id))
-				hit_targets[id]=hit
+
 	world3d.mark_hint(hint_target if round.status=="playing" else "")
 
 	panel(Rect2(22,735,496,83),WOOD)
@@ -728,7 +740,7 @@ func apply_settings():
 	var high: bool=player.state.settings.quality=="HIGH"
 	viewport3d.msaa_3d=Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
 	for child in world3d.get_children():
-		if child is DirectionalLight3D:child.shadow_enabled=high and child.light_energy>1.0
+		if child is DirectionalLight3D:child.shadow_enabled=high and child.light_energy>0.7
 	audio.configure(player.state.settings)
 
 func cycle_setting(key: String):

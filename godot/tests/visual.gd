@@ -16,10 +16,15 @@ func capture(scene: Node, name: String):
 		failed=true
 		return
 	var colors: Dictionary={}
+	var clipped:=0
+	var count:=0
 	for x in range(0,540,18):
 		for y in range(0,960,18):
 			var c:=image.get_pixel(x,y)
+			count+=1
+			if c.r>0.98 and c.g>0.98 and c.b>0.98:clipped+=1
 			colors[Vector3i(int(c.r*15),int(c.g*15),int(c.b*15))]=true
+	print("WHITE_CLIPPING "+name+" "+str(float(clipped)/maxi(count,1)))
 	if colors.size()<20:
 		push_error("FAIL blank or uniform image "+name)
 		failed=true

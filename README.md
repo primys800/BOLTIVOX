@@ -1,5 +1,5 @@
 # BOLTIVOX: Screw Word Puzzle
-Version 0.16.0 — Godot 4.5.2 migration, ten-level Android mechanics test.
+Version 0.17.0 — Godot 4.5.2 migration, ten-level Android mechanics test.
 Open the Godot project in godot/ or run its main scene. The previous Unity implementation is retained as legacy reference; no Unity license is required for the new Android workflow.
 Level JSON files under Assets/Boltivox/Resources are copied unchanged to godot/levels. GitHub Actions imports the Godot project, runs GDScript mechanics tests and exports a signed debug APK using the official matching export templates. This is a test build, not production signing. The CI debug key is generated on each runner; uninstall an older differently signed test APK if Android rejects an update (local data will be lost).
 Current graphics are procedural placeholders inspired by approved sketches, not finished artwork. Online authentication, cloud saves, leaderboard and remaining boosters are not connected. No fake online results. Android compatibility and physical playability require device testing.
@@ -31,3 +31,5 @@ Internal 0.14.0: HTTPS Android account client, Google browser pairing, in-memory
 Internal 0.15.0: eight machined polygon shapes now have real through-holes, chamfered front/back rims and hole walls. Adds helical screw shaft revealed during collection, procedural wooden plank workbench and pegboard detailing. Reuses generated plate meshes. Tests assert thickness, cache identity and unobstructed hole centers. Visual comparison against approved artwork, on-device FPS and Firebase deployment remain unverified.
 
 Internal 0.16.0: sculpted workshop shelving, jars and tools, raised metallic logo, dimensional shop grid and more modeled booster icons, win effects and shared primitive meshes. New software-rendered visual CI captures eight actual Godot screens (not concept art) and checks dimensions/color variation. Visual artifacts still need human review; software rendering does not certify phone FPS. No new campaign levels, no live Firebase deployment.
+
+Internal 0.17.0: reviewed actual 0.16 renders (too-bright specular highlights, ambiguous back screws). Reduced specular/lighting, improved text contrast, dimmed unavailable screws, and switched board input to current projected screw centers with touch/mouse handling; released plates move away in depth. Scene test now exercises the pointer path and checks each solution screw's center. Rerender and phone performance validation still needed; no online deployment.

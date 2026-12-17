@@ -91,9 +91,16 @@ func run():
 			check(geometry.holes.size()==int(counts[int(descriptor.id)]),"shape hole count "+str(i)+":"+str(descriptor.id))
 		for id in scene.round.data.solution:
 			check(scene.anchors.has(id) and scene.round.available(id),"accessible anchored bolt "+str(i)+":"+id)
+			var center: Vector2=scene.world3d.pixel(id)
+			check(scene.world3d.pick_screw(center,scene.round)==id,"pointer resolves screw "+str(i)+":"+id)
+			check(scene.world3d.pick_screw(Vector2(270,100),scene.round)=="","HUD is not board input")
 			if int(scene.round.by_id[id].kind)==1:
 				scene.tap(id)
-			scene.tap(id)
+			var event:=InputEventMouseButton.new()
+			event.position=scene.world3d.pixel(id)
+			event.button_index=MOUSE_BUTTON_LEFT
+			event.pressed=true
+			scene._unhandled_input(event)
 			var guard := 0
 			while scene.busy and guard<120:
 				await create_timer(0.02).timeout

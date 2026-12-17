@@ -120,47 +120,47 @@
   "plates": [
     {
       "id": 0,
-      "shape": "rocket_nose",
+      "shape": "gear_bar_3",
       "pose": [
-        270,
-        390,
-        1.75,
-        0
+        265,
+        515,
+        1.98,
+        -27
       ],
-      "color": "#E34B79"
+      "color": "#04BFF0"
     },
     {
       "id": 1,
-      "shape": "rocket_body",
+      "shape": "gear_bar_4",
       "pose": [
-        270,
-        510,
-        1.75,
-        0
+        245,
+        430,
+        1.74,
+        43
       ],
-      "color": "#22A7DD"
+      "color": "#A52BE8"
     },
     {
       "id": 2,
-      "shape": "rocket_fins",
+      "shape": "gear_bar_5",
       "pose": [
-        270,
-        625,
-        1.75,
-        0
+        300,
+        595,
+        1.5,
+        -98
       ],
-      "color": "#EAA52D"
+      "color": "#9BDF16"
     },
     {
       "id": 3,
-      "shape": "ring",
+      "shape": "gear_bar_1",
       "pose": [
         270,
-        388,
-        1.29,
+        525,
+        1.26,
         0
       ],
-      "color": "#76CB62"
+      "color": "#FFAA05"
     }
   ],
   "solution": [
@@ -184,6 +184,6 @@
     "random_wins": 315,
     "solution_peak_reserve": 0
   },
-  "figure": "rocket",
-  "layout_revision": 2
+  "figure": "gear",
+  "layout_revision": 3
 }

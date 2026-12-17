@@ -244,35 +244,91 @@
   "plates": [
     {
       "id": 0,
-      "shape": "zigzag"
+      "shape": "gear_bar_5",
+      "pose": [
+        255,
+        525,
+        1.98,
+        -43
+      ],
+      "color": "#F97518"
     },
     {
       "id": 1,
-      "shape": "capsule"
+      "shape": "gear_bar_2",
+      "pose": [
+        325,
+        575,
+        1.74,
+        33
+      ],
+      "color": "#9954EB"
     },
     {
       "id": 2,
-      "shape": "triangle"
+      "shape": "gear_bar_3",
+      "pose": [
+        345,
+        540,
+        1.5,
+        -83
+      ],
+      "color": "#4CCB2A"
     },
     {
       "id": 3,
-      "shape": "square"
+      "shape": "gear_bar_4",
+      "pose": [
+        255,
+        505,
+        1.26,
+        -45
+      ],
+      "color": "#04BFF0"
     },
     {
       "id": 4,
-      "shape": "capsule"
+      "shape": "gear_bar_2",
+      "pose": [
+        335,
+        580,
+        1.02,
+        45
+      ],
+      "color": "#A52BE8"
     },
     {
       "id": 5,
-      "shape": "diamond"
+      "shape": "gear_bar_4",
+      "pose": [
+        345,
+        535,
+        0.78,
+        -90
+      ],
+      "color": "#9BDF16"
     },
     {
       "id": 6,
-      "shape": "ring"
+      "shape": "gear_bar_1",
+      "pose": [
+        265,
+        520,
+        0.54,
+        28
+      ],
+      "color": "#FFAA05"
     },
     {
       "id": 7,
-      "shape": "ring"
+      "shape": "gear_bar_1",
+      "pose": [
+        300,
+        590,
+        0.3,
+        65
+      ],
+      "color": "#EC279C"
     }
   ],
   "solution": [
@@ -304,5 +360,7 @@
     "random_trials": 1000,
     "random_wins": 1,
     "solution_peak_reserve": 3
-  }
+  },
+  "figure": "gear",
+  "layout_revision": 3
 }

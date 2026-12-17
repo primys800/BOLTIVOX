@@ -41,8 +41,10 @@ room=Image.composite(room.filter(ImageFilter.GaussianBlur(9)),clean,Image.fromar
 room=room.resize((540,660),Image.Resampling.LANCZOS)
 # Extend the quiet warm center beneath the moving board with a mirrored wood-grain
 # strip from the art, blending the desk join rather than stretching the whole room.
-desk=ref.crop((120,385,420,439)).resize((540,110),Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(8))
-desk=ImageEnhance.Color(desk).enhance(.62)
+desk=ref.crop((175,421,365,441)).resize((540,110),Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(5))
+desk=ImageEnhance.Color(desk).enhance(.35)
+wood_tint=Image.new("RGB",desk.size,(115,65,34))
+desk=Image.blend(desk,wood_tint,.55)
 canvas=Image.new("RGB",(540,960),(92,52,29))
 canvas.paste(room,(0,0))
 for y in range(645,960,110):
@@ -75,3 +77,6 @@ for i,key in enumerate(keys):
     image.thumbnail((112,112),Image.Resampling.LANCZOS)
     icon_atlas.alpha_composite(image,((i%4)*128+(128-image.width)//2,(i//4)*128+(128-image.height)//2))
 icon_atlas.save(target/"blender_hud_icons.webp",quality=90,method=6)
+
+gear=Image.open(src/"game_gear.png").convert("RGBA")
+gear.save(target/"blender_gear.webp",quality=91,method=6)

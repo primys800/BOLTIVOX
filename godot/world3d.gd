@@ -22,6 +22,7 @@ const BLENDER_ICON_KEYS=["hint","undo","clear","extra","lives","ranking","profil
 var workshop_art: Texture2D
 var logo_art: Texture2D
 var workshop_backdrop: MeshInstance3D
+var gear_art: Texture2D
 const WORKSHOP_ART_PATH="res://art/hybrid/game_workshop.webp"
 const LOGO_ART_PATH="res://art/hybrid/game_logo.webp"
 var camera: Camera3D
@@ -109,10 +110,6 @@ func glyph_mesh(value: String, size: float) -> TextMesh:
 	if not text_mesh_cache.has(key):
 		var m:=TextMesh.new()
 		m.text=value
-		var heavy:=FontVariation.new()
-		heavy.base_font=ThemeDB.fallback_font
-		heavy.variation_embolden=0.55
-		m.font=heavy
 		m.font_size=64
 		m.pixel_size=size/64.0
 		m.depth=0.035
@@ -140,6 +137,8 @@ func replace_glyph(n: MeshInstance3D, value: String):
 func setup():
 	if ResourceLoader.exists("res://art/hybrid/blender_hud_icons.webp"):
 		blender_hud_icons=load("res://art/hybrid/blender_hud_icons.webp") as Texture2D
+	if ResourceLoader.exists("res://art/hybrid/blender_gear.webp"):
+		gear_art=load("res://art/hybrid/blender_gear.webp") as Texture2D
 	thread_mesh=BoltMetalwork.thread()
 	camera=Camera3D.new()
 	add_child(camera)
@@ -482,6 +481,13 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 			if round.removed.has(b.id):continue
 			var kind:=int(b.get("kind",0))
 			var n := screw(p,offset,b.letter,kind==BoltRound.ICE and not thawed.has(b.id),kind)
+			if String(descriptor.shape).begins_with("gear_bar_"):
+				var letter_mesh: MeshInstance3D=n.get_node("Letter")
+				letter_mesh.rotation.z=-deg_to_rad(float(descriptor.pose[3]))
+				var center: Vector3=letter_mesh.mesh.get_aabb().get_center()
+				var rotated:=Basis(Vector3.BACK,letter_mesh.rotation.z)*center
+				letter_mesh.position.x=-rotated.x
+				letter_mesh.position.y=-rotated.y
 			screw_meta[b.id]=b.duplicate(true)
 
 			if kind==BoltRound.HIDDEN:n.visible=round.exposed(b.id)
@@ -604,6 +610,11 @@ func show_screen(page: String, colors: Array):
 			for turn in [0.0,PI/2]:
 				var slot:=box(decor,Vector3(0.12,0.026,0.018),point(center,-0.633),Color("#4c4542"))
 				slot.rotation.z=turn
+		if gear_art!=null:
+			for item in decor.get_children():
+				if item is Node3D:item.hide()
+			var rendered_gear:=rendered_hud_quad(decor,Rect2(45,290,450,450),gear_art,Rect2(Vector2.ZERO,Vector2(gear_art.get_size())),Color.WHITE,false,-0.64)
+			rendered_gear.name="BlenderGearBackplate"
 		var tray:=mesh(decor,rounded_mesh(514,439,30,0.32),Color("#59301b"),point(Vector2(270,514),-0.55))
 		wood_finish(tray,Color("#754527"))
 		tray.visible=false

@@ -318,43 +318,113 @@
   "plates": [
     {
       "id": 0,
-      "shape": "zigzag"
+      "shape": "gear_bar_5",
+      "pose": [
+        250,
+        505,
+        1.98,
+        37
+      ],
+      "color": "#2758EE"
     },
     {
       "id": 1,
-      "shape": "cross"
+      "shape": "gear_bar_5",
+      "pose": [
+        345,
+        495,
+        1.74,
+        -78
+      ],
+      "color": "#00C3B7"
     },
     {
       "id": 2,
-      "shape": "elbow"
+      "shape": "gear_bar_3",
+      "pose": [
+        320,
+        610,
+        1.5,
+        -36
+      ],
+      "color": "#F97518"
     },
     {
       "id": 3,
-      "shape": "square"
+      "shape": "gear_bar_4",
+      "pose": [
+        235,
+        525,
+        1.26,
+        45
+      ],
+      "color": "#9954EB"
     },
     {
       "id": 4,
-      "shape": "ring"
+      "shape": "gear_bar_1",
+      "pose": [
+        340,
+        530,
+        1.02,
+        -65
+      ],
+      "color": "#4CCB2A"
     },
     {
       "id": 5,
-      "shape": "capsule"
+      "shape": "gear_bar_2",
+      "pose": [
+        290,
+        600,
+        0.78,
+        -28
+      ],
+      "color": "#04BFF0"
     },
     {
       "id": 6,
-      "shape": "ring"
+      "shape": "gear_bar_1",
+      "pose": [
+        255,
+        510,
+        0.54,
+        12
+      ],
+      "color": "#A52BE8"
     },
     {
       "id": 7,
-      "shape": "cross"
+      "shape": "gear_bar_5",
+      "pose": [
+        285,
+        475,
+        0.3,
+        -45
+      ],
+      "color": "#9BDF16"
     },
     {
       "id": 8,
-      "shape": "triangle"
+      "shape": "gear_bar_3",
+      "pose": [
+        325,
+        605,
+        0.06,
+        0
+      ],
+      "color": "#FFAA05"
     },
     {
       "id": 9,
-      "shape": "ring"
+      "shape": "gear_bar_1",
+      "pose": [
+        245,
+        525,
+        -0.18,
+        -28
+      ],
+      "color": "#EC279C"
     }
   ],
   "solution": [
@@ -394,5 +464,7 @@
     "random_trials": 1000,
     "random_wins": 30,
     "solution_peak_reserve": 3
-  }
+  },
+  "figure": "gear",
+  "layout_revision": 3
 }

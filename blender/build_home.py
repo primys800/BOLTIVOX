@@ -205,6 +205,31 @@ def icon(key):
     bpy.context.scene.cycles.samples=16
     render("hud_"+key)
 
-hero();play();coin()
+def gear_backplate():
+    reset()
+    oak=wood()
+    dark=mat("Recessed walnut",(.25,.085,.023),0,.36,.16)
+    brass=mat("Polished brass",(.92,.49,.09),.73,.24,.25)
+    steel=mat("Steel",(.75,.82,.90),.82,.23,.28)
+    slot=mat("Dark slots",(.075,.075,.07),.25,.32)
+    pts=[]
+    for i in range(144):
+        a=2*math.pi*i/144
+        phase=i%12
+        r=2.11 if phase in (3,4,5,6,7,8) else 1.89
+        pts.append((r*math.cos(a),r*math.sin(a)))
+    extruded("Rounded oak gear",pts,-.19,.38,oak,.055)
+    cyl("Inset walnut well",(0,0,.213),1.65,.08,dark,.035)
+    torus("Beveled polished inner lip",(0,0,.255),1.68,.065,brass)
+    for i in range(6):
+        a=math.pi/6+i*math.pi/3
+        x,y=1.83*math.cos(a),1.83*math.sin(a)
+        cyl("Steel fastening cap",(x,y,.26),.105,.12,steel,.025)
+        slab("Cross slot A",(x,y,.323),(.13,.023,.012),slot,.007)
+        slab("Cross slot B",(x,y,.325),(.023,.13,.012),slot,.007)
+    studio((800,800),(0,-.45,9),(0,0,0),4.55)
+    render("game_gear")
+
+hero();play();coin();gear_backplate()
 for key in ICON_KEYS:icon(key)
-(OUT/"manifest.json").write_text(json.dumps({"assets":["home_hero.blend","home_hero.glb","home_hero.png","home_play_blank.png","home_coin.png"]+["hud_"+key+".png" for key in ICON_KEYS],"source":"build_home.py","scope":"home only","approval":"pending visual review"},indent=2))
+(OUT/"manifest.json").write_text(json.dumps({"assets":["home_hero.blend","home_hero.glb","home_hero.png","home_play_blank.png","home_coin.png","game_gear.png"]+["hud_"+key+".png" for key in ICON_KEYS],"source":"build_home.py","scope":"home only","approval":"pending visual review"},indent=2))

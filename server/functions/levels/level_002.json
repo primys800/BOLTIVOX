@@ -214,80 +214,80 @@
   "plates": [
     {
       "id": 0,
-      "shape": "robot_head",
+      "shape": "gear_bar_3",
       "pose": [
-        270,
-        397,
-        1.75,
-        0
+        245,
+        535,
+        1.98,
+        -35
       ],
-      "color": "#26A7EB"
+      "color": "#A52BE8"
     },
     {
       "id": 1,
-      "shape": "robot_arms",
+      "shape": "gear_bar_4",
       "pose": [
-        270,
-        506,
-        1.75,
-        0
+        310,
+        490,
+        1.74,
+        27
       ],
-      "color": "#E7A32A"
+      "color": "#9BDF16"
     },
     {
       "id": 2,
-      "shape": "robot_legs",
+      "shape": "gear_bar_4",
       "pose": [
-        270,
-        635,
-        1.75,
-        0
+        195,
+        590,
+        1.5,
+        -82
       ],
-      "color": "#78BD49"
+      "color": "#FFAA05"
     },
     {
       "id": 3,
-      "shape": "robot_antenna",
+      "shape": "gear_bar_2",
       "pose": [
-        270,
-        407,
-        1.29,
-        0
+        250,
+        540,
+        1.26,
+        -28
       ],
-      "color": "#A466D8"
+      "color": "#EC279C"
     },
     {
       "id": 4,
-      "shape": "robot_chest",
+      "shape": "gear_bar_4",
       "pose": [
-        270,
-        506,
-        1.29,
-        0
+        310,
+        480,
+        1.02,
+        28
       ],
-      "color": "#F2759D"
+      "color": "#FFCC1B"
     },
     {
       "id": 5,
-      "shape": "robot_hip",
+      "shape": "gear_bar_2",
       "pose": [
-        270,
-        601,
-        1.29,
-        0
+        190,
+        535,
+        0.78,
+        -65
       ],
-      "color": "#28B9C4"
+      "color": "#2758EE"
     },
     {
       "id": 6,
-      "shape": "ring",
+      "shape": "gear_bar_1",
       "pose": [
-        270,
-        406,
-        0.83,
-        0
+        185,
+        510,
+        0.54,
+        65
       ],
-      "color": "#EC6743"
+      "color": "#00C3B7"
     }
   ],
   "solution": [
@@ -318,6 +318,6 @@
     "random_wins": 114,
     "solution_peak_reserve": 3
   },
-  "figure": "robot",
-  "layout_revision": 2
+  "figure": "gear",
+  "layout_revision": 3
 }

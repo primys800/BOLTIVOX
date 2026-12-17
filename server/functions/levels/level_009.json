@@ -1,0 +1,308 @@
+{
+  "id": 9,
+  "reward": 100,
+  "words": [
+    "BOOK",
+    "PAGE",
+    "PEN",
+    "INK",
+    "DESK",
+    "LAMP"
+  ],
+  "bolts": [
+    {
+      "id": "b1",
+      "letter": "S",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b2",
+      "letter": "N",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b3",
+      "letter": "K",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b4",
+      "letter": "D",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b5",
+      "letter": "K",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b6",
+      "letter": "M",
+      "blockedBy": [],
+      "plate": 1,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b7",
+      "letter": "P",
+      "blockedBy": [],
+      "plate": 1,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b8",
+      "letter": "A",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b9",
+      "letter": "N",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b10",
+      "letter": "O",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b11",
+      "letter": "P",
+      "blockedBy": [
+        "b1",
+        "b2",
+        "b3",
+        "b4",
+        "b5"
+      ],
+      "plate": 3,
+      "wave": 0,
+      "kind": 1
+    },
+    {
+      "id": "b12",
+      "letter": "B",
+      "blockedBy": [
+        "b1",
+        "b2",
+        "b3",
+        "b4",
+        "b5"
+      ],
+      "plate": 3,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b13",
+      "letter": "O",
+      "blockedBy": [
+        "b1",
+        "b2",
+        "b3",
+        "b4",
+        "b5"
+      ],
+      "plate": 3,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b14",
+      "letter": "K",
+      "blockedBy": [
+        "b1",
+        "b2",
+        "b3",
+        "b4",
+        "b5"
+      ],
+      "plate": 3,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b15",
+      "letter": "E",
+      "blockedBy": [
+        "b6",
+        "b7"
+      ],
+      "plate": 4,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b16",
+      "letter": "L",
+      "blockedBy": [
+        "b6",
+        "b7"
+      ],
+      "plate": 4,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b17",
+      "letter": "G",
+      "blockedBy": [
+        "b8",
+        "b9",
+        "b10"
+      ],
+      "plate": 5,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b18",
+      "letter": "E",
+      "blockedBy": [
+        "b8",
+        "b9",
+        "b10"
+      ],
+      "plate": 5,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b19",
+      "letter": "A",
+      "blockedBy": [
+        "b8",
+        "b9",
+        "b10"
+      ],
+      "plate": 5,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b20",
+      "letter": "P",
+      "blockedBy": [
+        "b8",
+        "b9",
+        "b10"
+      ],
+      "plate": 5,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b21",
+      "letter": "I",
+      "blockedBy": [
+        "b11",
+        "b12",
+        "b13",
+        "b14"
+      ],
+      "plate": 6,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b22",
+      "letter": "E",
+      "blockedBy": [
+        "b15",
+        "b16"
+      ],
+      "plate": 7,
+      "wave": 0,
+      "kind": 1
+    }
+  ],
+  "plates": [
+    {
+      "id": 0,
+      "shape": "zigzag"
+    },
+    {
+      "id": 1,
+      "shape": "capsule"
+    },
+    {
+      "id": 2,
+      "shape": "triangle"
+    },
+    {
+      "id": 3,
+      "shape": "square"
+    },
+    {
+      "id": 4,
+      "shape": "capsule"
+    },
+    {
+      "id": 5,
+      "shape": "diamond"
+    },
+    {
+      "id": 6,
+      "shape": "ring"
+    },
+    {
+      "id": 7,
+      "shape": "ring"
+    }
+  ],
+  "solution": [
+    "b7",
+    "b8",
+    "b5",
+    "b10",
+    "b6",
+    "b15",
+    "b9",
+    "b17",
+    "b20",
+    "b18",
+    "b3",
+    "b2",
+    "b4",
+    "b1",
+    "b12",
+    "b13",
+    "b14",
+    "b11",
+    "b21",
+    "b16",
+    "b22",
+    "b19"
+  ],
+  "revision": 3,
+  "difficulty_sample": {
+    "random_trials": 1000,
+    "random_wins": 1,
+    "solution_peak_reserve": 3
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "id": 1,
+  "reward": 50,
+  "words": [
+    "CAT",
+    "DOG",
+    "SUN",
+    "FISH"
+  ],
+  "bolts": [
+    {
+      "id": "b1",
+      "letter": "D",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b2",
+      "letter": "N",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b3",
+      "letter": "T",
+      "blockedBy": [],
+      "plate": 0,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b4",
+      "letter": "C",
+      "blockedBy": [],
+      "plate": 1,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b5",
+      "letter": "S",
+      "blockedBy": [],
+      "plate": 1,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b6",
+      "letter": "U",
+      "blockedBy": [],
+      "plate": 1,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b7",
+      "letter": "S",
+      "blockedBy": [],
+      "plate": 1,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b8",
+      "letter": "H",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b9",
+      "letter": "I",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b10",
+      "letter": "O",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b11",
+      "letter": "G",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b12",
+      "letter": "F",
+      "blockedBy": [],
+      "plate": 2,
+      "wave": 0,
+      "kind": 0
+    },
+    {
+      "id": "b13",
+      "letter": "A",
+      "blockedBy": [
+        "b1",
+        "b2",
+        "b3"
+      ],
+      "plate": 3,
+      "wave": 0,
+      "kind": 0
+    }
+  ],
+  "plates": [
+    {
+      "id": 0,
+      "shape": "elbow"
+    },
+    {
+      "id": 1,
+      "shape": "diamond"
+    },
+    {
+      "id": 2,
+      "shape": "zigzag"
+    },
+    {
+      "id": 3,
+      "shape": "ring"
+    }
+  ],
+  "solution": [
+    "b11",
+    "b10",
+    "b1",
+    "b6",
+    "b5",
+    "b2",
+    "b3",
+    "b4",
+    "b13",
+    "b8",
+    "b12",
+    "b9",
+    "b7"
+  ],
+  "revision": 3,
+  "difficulty_sample": {
+    "random_trials": 1000,
+    "random_wins": 315,
+    "solution_peak_reserve": 0
+  }
+}

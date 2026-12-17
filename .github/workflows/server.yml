@@ -1,0 +1,16 @@
+name: Account replay tests
+on: [push, workflow_dispatch]
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          node --check server/functions/index.cjs
+          node --check server/functions/replay.cjs
+          node --test server/functions/replay.test.cjs
+      - run: |
+          for path in godot/levels/level_*.json; do cmp "$path" "server/functions/levels/$(basename "$path")"; done

@@ -1,0 +1,41 @@
+{
+  "functions": {
+    "source": "server/functions"
+  },
+  "firestore": {
+    "rules": "server/firestore.rules",
+    "indexes": "server/firestore.indexes.json"
+  },
+  "hosting": {
+    "public": "server/public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "/api/**",
+        "function": {
+          "functionId": "api",
+          "region": "us-central1"
+        }
+      }
+    ],
+    "headers": [
+      {
+        "source": "/pair.html",
+        "headers": [
+          {
+            "key": "Referrer-Policy",
+            "value": "no-referrer"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "no-store"
+          }
+        ]
+      }
+    ]
+  }
+}

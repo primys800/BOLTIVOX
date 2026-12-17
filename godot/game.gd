@@ -22,6 +22,19 @@ var shown_wave := -1
 var busy := false
 var notice := ""
 var timer_label: MeshInstance3D
+var hybrid_ui: Control
+var hybrid_timer: Label
+var hybrid_atlas: Texture2D
+const HYBRID_ATLAS_PATH="res://art/hybrid/home_atlas.webp"
+const HYBRID_REGIONS={
+	"hero":Rect2(0,0,940,770),"play":Rect2(0,776,500,160),
+	"levels":Rect2(506,776,198,186),"shop":Rect2(710,776,200,186),
+	"daily":Rect2(0,968,202,186),"settings":Rect2(208,968,200,186),
+	"magnet":Rect2(414,968,140,106),"hammer":Rect2(560,968,142,106),
+	"shuffle":Rect2(708,968,146,106),"chest":Rect2(414,1080,166,144),
+	"coin":Rect2(586,1080,84,82),"progress_art":Rect2(676,1080,198,182),
+	"backdrop":Rect2(0,1268,540,520)
+}
 var clock_acc := 0.0
 var hint_target := ""
 var leave_confirm := false
@@ -72,6 +85,16 @@ func _ready():
 	world3d=BoltWorld3D.new()
 	viewport3d.add_child(world3d)
 	world3d.setup()
+	# Render the art layer in the SAME SubViewport as the 3D world, so CI
+	# previews capture the real composite that Android displays.
+	hybrid_ui=Control.new()
+	hybrid_ui.name="HybridHomeArt"
+	viewport3d.add_child(hybrid_ui)
+	hybrid_ui.size=Vector2(540,960)
+	hybrid_ui.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	hybrid_ui.hide()
+	if ResourceLoader.exists(HYBRID_ATLAS_PATH):
+		hybrid_atlas=load(HYBRID_ATLAS_PATH) as Texture2D
 	apply_settings()
 	var display:=TextureRect.new()
 	display.texture=viewport3d.get_texture()
@@ -103,6 +126,9 @@ func _process(delta):
 	if clock_acc >= 1.0:
 		clock_acc = 0
 		player.refresh(player.now())
+		if is_instance_valid(hybrid_timer) and hybrid_timer.text!=life_text():
+			hybrid_timer.text=life_text()
+			request_viewport_frame()
 		if is_instance_valid(timer_label):
 			var value:=life_text()
 			if timer_label.mesh is TextMesh and timer_label.mesh.text!=value:
@@ -632,7 +658,133 @@ func compact_nav(r: Rect2,title: String,key: String,tint: Color,callback: Callab
 	world3d.ui_icon(key,Rect2(r.position+Vector2(6,6),Vector2(33,33)),0.43)
 	world3d.ui_text(Rect2(r.position+Vector2(42,0),Vector2(r.size.x-47,r.size.y)),loc(title),17,CREAM,0.42)
 
+# New art-driven menu. The atlas consists of individual pre-rendered
+# assets, NOT a screenshot with baked values or interactive labels.
+func hybrid_sprite(key: String,r: Rect2) -> TextureRect:
+	var sprite:=TextureRect.new()
+	hybrid_ui.add_child(sprite)
+	var texture:=AtlasTexture.new()
+	texture.atlas=hybrid_atlas
+	texture.region=HYBRID_REGIONS[key]
+	texture.filter_clip=true
+	sprite.texture=texture
+	sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	sprite.stretch_mode=TextureRect.STRETCH_SCALE
+	sprite.position=r.position
+	sprite.size=r.size
+	sprite.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return sprite
+
+func hybrid_plate(r: Rect2,fill: Color,edge: Color,radius: int=15) -> Panel:
+	var p:=Panel.new()
+	hybrid_ui.add_child(p)
+	p.position=r.position
+	p.size=r.size
+	p.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var style:=StyleBoxFlat.new()
+	style.bg_color=fill
+	style.border_color=edge
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(radius)
+	style.shadow_color=Color(0.07,0.025,0.01,0.65)
+	style.shadow_size=5
+	style.shadow_offset=Vector2(0,3)
+	p.add_theme_stylebox_override("panel",style)
+	return p
+
+func hybrid_text(r: Rect2,value: String,fs: int,color: Color=CREAM,outlined: bool=true) -> Label:
+	var t:=Label.new()
+	hybrid_ui.add_child(t)
+	t.position=r.position
+	t.size=r.size
+	t.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	t.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	t.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	t.text=value
+	var style:=LabelSettings.new()
+	var bold_font:=FontVariation.new()
+	bold_font.base_font=ThemeDB.fallback_font
+	bold_font.variation_embolden=0.65
+	style.font=bold_font
+	style.font_size=fs
+	style.font_color=color
+	style.outline_size=3 if outlined else 0
+	style.outline_color=Color("#432a1c")
+	t.label_settings=style
+	return t
+
+func hybrid_click(r: Rect2,callback: Callable,art: Control=null):
+	var b:=touch_target(r,callback)
+	b.button_down.connect(func():
+		audio.effect("tap")
+		if is_instance_valid(art):art.modulate=Color(0.81,0.81,0.81)
+		request_viewport_frame())
+	b.button_up.connect(func():
+		if is_instance_valid(art):art.modulate=Color.WHITE
+		request_viewport_frame())
+
+func hybrid_home():
+	hybrid_sprite("backdrop",Rect2(0,0,540,960))
+	hybrid_sprite("hero",Rect2(0,0,540,442))
+	# These live counters replace the mockup values entirely.
+	hybrid_plate(Rect2(12,10,168,44),Color("#673b2a"),GOLD,19)
+	hybrid_timer=hybrid_text(Rect2(17,10,128,44),life_text(),17)
+	var plus_life:=hybrid_plate(Rect2(141,13,35,37),Color("#62b927"),GOLD,15)
+	hybrid_text(Rect2(141,13,35,37),"+",25)
+	hybrid_click(Rect2(137,8,44,48),func():nav("shop"),plus_life)
+	hybrid_plate(Rect2(362,10,166,44),Color("#673b2a"),GOLD,19)
+	hybrid_sprite("coin",Rect2(360,9,46,46))
+	hybrid_text(Rect2(405,10,84,44),str(int(player.state.coins)),23)
+	var plus_coin:=hybrid_plate(Rect2(490,13,35,37),Color("#62b927"),GOLD,15)
+	hybrid_text(Rect2(490,13,35,37),"+",25)
+	hybrid_click(Rect2(486,8,44,48),func():nav("shop"),plus_coin)
+	var play_rect:=Rect2(119,441,302,92)
+	var play_art:=hybrid_sprite("play",play_rect)
+	hybrid_text(Rect2(213,453,186,66),loc("PLAY")+" "+str(int(player.state.level)) if player.state.level<=10 else loc("REPLAY LEVELS"),31)
+	hybrid_click(play_rect,func():start(int(player.state.level)) if player.state.level<=10 else nav("levels"),play_art)
+	var names: Array=["LEVELS","SHOP","DAILY","SETTINGS"]
+	var pages: Array=["levels","shop","daily","settings"]
+	for i in range(4):
+		var page: String=pages[i]
+		var r:=Rect2(17+i*129,537,119,105)
+		var tile:=hybrid_sprite(page,r)
+		hybrid_text(Rect2(r.position.x+4,r.position.y+63,r.size.x-8,34),loc(names[i]),15,DARK,false)
+		hybrid_click(r,func():nav(page),tile)
+	hybrid_plate(Rect2(20,650,500,90),Color("#e3b779"),Color("#f7db9b"),17)
+	hybrid_sprite("progress_art",Rect2(24,646,104,95))
+	hybrid_sprite("chest",Rect2(428,650,87,84))
+	var done:=clampi(int(player.state.level)-1,0,10)
+	hybrid_text(Rect2(130,654,286,40),str(done)+" / 10",26,DARK,false)
+	hybrid_plate(Rect2(139,701,276,20),Color("#634025"),Color("#936c3c"),9)
+	if done>0:hybrid_plate(Rect2(141,703,272*float(done)/10.0,16),Color("#7cd323"),Color("#afef58"),7)
+	for i in range(3):
+		var key: String=["ranking","stats","profile"][i]
+		var r:=Rect2(20+i*170,750,160,43)
+		var p:=hybrid_plate(r,Color("#75462e"),GOLD,15)
+		hybrid_text(r,loc(["RANKING","ACHIEVEMENTS","PROFILE"][i]),15)
+		hybrid_click(r,func():nav(key),p)
+	var nickname: String="Google" if account.signed_in() and player.state.profile.nickname=="Guest" else str(player.state.profile.nickname)
+	hybrid_text(Rect2(20,794,500,22),nickname,15)
+	hybrid_plate(Rect2(48,819,444,112),Color("#543c59"),Color("#b89bbf"),21)
+	hybrid_text(Rect2(48,816,444,25),loc("BOOSTERS"),19)
+	for i in range(3):
+		var key: String=["magnet","hammer","shuffle"][i]
+		var r:=Rect2(59+i*143,843,136,80)
+		var p:=hybrid_plate(r,Color("#edc68d"),Color("#ffe7b0"),15)
+		hybrid_sprite(key,Rect2(r.position.x+36,r.position.y,64,49))
+		hybrid_text(Rect2(r.position.x+3,r.position.y+48,r.size.x-6,22),loc(key.to_upper()),14,DARK,false)
+		hybrid_plate(Rect2(r.end.x-29,r.position.y+2,27,25),Color("#62b927"),Color("#c5ed8a"),10)
+		hybrid_text(Rect2(r.end.x-29,r.position.y+2,27,25),str(int(player.state[key])),15)
+		hybrid_click(r,func():
+			shop_page=0
+			nav("shop"),p)
+	hybrid_text(Rect2(20,936,500,20),"Version "+str(ProjectSettings.get_setting("application/config/version")),15)
+
 func home():
+	if hybrid_atlas!=null:
+		hybrid_ui.show()
+		hybrid_home()
+		return
 	# Open workshop scene instead of a redundant heading over the logo.
 	world3d.ui_surface(Rect2(18,18,219,58),Color("#6b3526"),25)
 	world3d.ui_icon("lives",Rect2(23,23,45,45),0.45)
@@ -1407,6 +1559,11 @@ func render():
 		ui.remove_child(child)
 		child.queue_free()
 	timer_label = null
+	hybrid_timer=null
+	hybrid_ui.hide()
+	for child in hybrid_ui.get_children():
+		hybrid_ui.remove_child(child)
+		child.queue_free()
 	queue_redraw()
 	if screen!="game" and screen!="home":
 		world3d.ui_surface(Rect2(12,100,516,842),Color("#744723"),28,-0.35)

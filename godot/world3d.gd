@@ -9,6 +9,8 @@ var decor: Node3D
 var pin_body: StaticBody3D
 var plate_by_id: Dictionary = {}
 var plate_by_index: Dictionary = {}
+var plate_modes: Dictionary = {}
+var screw_meta: Dictionary = {}
 var screw_by_id: Dictionary = {}
 var pin_by_id: Dictionary = {}
 var remaining: Dictionary = {}
@@ -114,6 +116,8 @@ func clear_board():
 		board.queue_free()
 	plate_by_id.clear()
 	plate_by_index.clear()
+	plate_modes.clear()
+	screw_meta.clear()
 	screw_by_id.clear()
 	pin_by_id.clear()
 	remaining.clear()
@@ -147,18 +151,34 @@ func solid(outline: Array, depth: float=0.18) -> ArrayMesh:
 	st.generate_normals()
 	return st.commit()
 
-func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool) -> Node3D:
+func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool, kind: int=0) -> Node3D:
 	var n := Node3D.new()
 	parent.add_child(n)
 	n.position=offset
 	cylinder(n,0.245,0.075,Vector3(0,0,0),Color("#e6ad39"),0.62)
 	cylinder(n,0.202,0.10,Vector3(0,0,0.075),Color("#bcd6ed") if icy else Color("#dde5e8"),0.48)
-	cylinder(n,0.169,0.014,Vector3(0,0,0.133),Color("#e0f1ff") if icy else Color("#f4efde"),0.05)
+	cylinder(n,0.169,0.014,Vector3(0,0,0.133),Color("#ffe18b") if kind==BoltRound.JOKER else (Color("#e0f1ff") if icy else Color("#f4efde")),0.05)
 	for i in range(6):
 		var angle := float(i)*TAU/6
 		var notch := box(n,Vector3(0.027,0.043,0.015),Vector3(cos(angle)*0.206,sin(angle)*0.206,0.117),Color("#75644e"),0.3)
 		notch.rotation.z=angle-PI/2
-	text_mesh(n,letter,0.245,Vector3(0,-0.077,0.15),Color("#38291e"))
+	var glyph: String="★" if kind==BoltRound.JOKER else letter
+	var size:=0.18 if glyph.length()>1 else 0.245
+	var face:=text_mesh(n,glyph,size,Vector3(0,-size*0.31,0.15),Color("#38291e"))
+	face.name="Letter"
+	if kind in [BoltRound.LOCK,BoltRound.COLOR_LOCK]:
+		var badge:=box(n,Vector3(0.15,0.11,0.05),Vector3(0,-0.20,0.17),Color("#cc7832") if kind==BoltRound.LOCK else Color("#6d69d2"),0.4)
+		badge.name="LockBadge"
+		var torus:=TorusMesh.new()
+		torus.inner_radius=0.035
+		torus.outer_radius=0.063
+		var arch:=mesh(badge,torus,Color("#f8d77b"),Vector3(0,0.08,0.04),0.5)
+		arch.rotation.x=PI/2
+	if kind==BoltRound.SPRING or kind==BoltRound.CHAIN:
+		var badge:=text_mesh(n,"S" if kind==BoltRound.SPRING else "C",0.11,Vector3(0,-0.28,0.17),Color("#ffed9c"))
+		badge.name="MechanismBadge"
+	if kind==BoltRound.DOUBLE:
+		box(n,Vector3(0.011,0.12,0.015),Vector3(0,-0.12,0.164),Color("#b78039"))
 	return n
 
 func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary, poses: Dictionary={}):
@@ -179,7 +199,9 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 	for key in keys:
 		var bolts: Array=groups[key]
 		if bolts.all(func(b):return round.removed.has(b.id)): continue
-		var geometry := BoltShapes.geometry(round.data.plates[int(key)].shape)
+		var descriptor: Dictionary=round.data.plates[int(key)]
+		var geometry := BoltShapes.geometry(descriptor.shape)
+		var mode: String=descriptor.get("mechanism","normal")
 		var row: int=int(key)%3
 		var layer: int=int(key)/3
 		var p := RigidBody3D.new()
@@ -203,8 +225,21 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 				p.position=Vector3(float(pose[0]),float(pose[1]),float(pose[2]))
 				p.rotation.z=float(pose[3])
 		plate_by_index[str(key)]=p
+		plate_modes[p]=mode
 		var color: Color=colors[(int(key)+level)%colors.size()]
-		mesh(p,solid(geometry.outline),color,Vector3.ZERO,0.32,0.24)
+		var surface:=mesh(p,solid(geometry.outline),color,Vector3.ZERO,0.32,0.24)
+		if mode=="glass":
+			var glass: StandardMaterial3D=surface.material_override
+			glass.albedo_color=Color(color.r,color.g,color.b,0.36)
+			glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+			glass.metallic=0.05
+			glass.roughness=0.12
+			surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if mode=="rail":
+			for y in [-0.45,0.45]:
+				box(board,Vector3(3.9,0.065,0.12),p.position+Vector3(0,y,-0.15),Color("#b5c2c9"),0.65)
+		if mode=="hinge":
+			cylinder(p,0.31,0.06,Vector3.ZERO,Color("#b98b4c"),0.55)
 		var collision := CollisionShape3D.new()
 		var convex := ConvexPolygonShape3D.new()
 		var pts := PackedVector3Array()
@@ -221,7 +256,10 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 			var offset := Vector3(v.x*SCALE_PX,-v.y*SCALE_PX,0.105)
 			cylinder(p,0.19,0.012,offset,Color("#38241d"),0.05)
 			if round.removed.has(b.id):continue
-			var n := screw(p,offset,b.letter,int(b.kind)==1 and not thawed.has(b.id))
+			var kind:=int(b.get("kind",0))
+			var n := screw(p,offset,b.letter,kind==BoltRound.ICE and not thawed.has(b.id),kind)
+			screw_meta[b.id]=b.duplicate(true)
+			if kind==BoltRound.HIDDEN:n.visible=round.exposed(b.id)
 			var pin := PinJoint3D.new()
 			board.add_child(pin)
 			pin.global_position=p.to_global(Vector3(offset.x,offset.y,0))
@@ -241,6 +279,15 @@ func release(id: String):
 	if not screw_by_id.has(id):return
 	var n: Node3D=screw_by_id[id]
 	var p: RigidBody3D=plate_by_id[id]
+	var meta: Dictionary=screw_meta.get(id,{})
+	var kind:=int(meta.get("kind",0))
+	if kind in [BoltRound.SPRING,BoltRound.CHAIN]:
+		for target in meta.get("linked_plates",[]):
+			var other=plate_by_index.get(str(target))
+			if is_instance_valid(other) and other!=p:
+				other.apply_central_impulse(Vector3(0.15,-0.12,0))
+				other.apply_torque_impulse(Vector3(0,0,0.07))
+	screw_meta.erase(id)
 	var joint: PinJoint3D=pin_by_id[id]
 	joint.node_a=NodePath("")
 	joint.node_b=NodePath("")
@@ -251,8 +298,19 @@ func release(id: String):
 	n.queue_free()
 	remaining[p]-=1
 	if remaining[p]==0:
-		p.apply_central_impulse(Vector3(0.12,-0.5,0))
-		p.apply_torque_impulse(Vector3(0,0,0.08))
+		if plate_modes.get(p,"normal")=="rail":
+			p.axis_lock_linear_y=true
+			p.axis_lock_angular_z=true
+			p.gravity_scale=0.0
+			p.linear_velocity=Vector3(2.2,0,0)
+			get_tree().create_timer(0.40).timeout.connect(func():
+				if is_instance_valid(p):
+					p.axis_lock_linear_y=false
+					p.axis_lock_angular_z=false
+					p.gravity_scale=1.0)
+		else:
+			p.apply_central_impulse(Vector3(0.12,-0.5,0))
+			p.apply_torque_impulse(Vector3(0,0,0.08))
 		var timer:=get_tree().create_timer(2.0)
 		timer.timeout.connect(func():
 			if is_instance_valid(p):p.queue_free())
@@ -445,3 +503,16 @@ func capture_poses() -> Dictionary:
 		if is_instance_valid(p) and int(remaining.get(p,0))>0:
 			poses[key]=[p.position.x,p.position.y,p.position.z,p.rotation.z]
 	return poses
+
+func refresh_specials(round: BoltRound):
+	for id in screw_by_id:
+		var n: Node3D=screw_by_id[id]
+		var b: Dictionary=round.by_id[id]
+		var kind:=int(b.get("kind",0))
+		if kind==BoltRound.HIDDEN:n.visible=round.exposed(id)
+		var face:=n.get_node_or_null("Letter") as MeshInstance3D
+		if is_instance_valid(face) and face.mesh is TextMesh and kind!=BoltRound.JOKER:
+			var t: TextMesh=face.mesh
+			if t.text!=b.letter:t.text=b.letter
+		var lock_badge:=n.get_node_or_null("LockBadge") as Node3D
+		if is_instance_valid(lock_badge):lock_badge.visible=not round.lock_met(b)

@@ -86,6 +86,23 @@ func run():
 		check(scene.world3d.panel_nodes.get_child_count()>0,"3D HUD "+page)
 		for control in scene.ui.get_children():
 			check(control is Button,"invisible input-only control")
+	# Engine-only fixture; not an additional campaign level.
+	var fixture: Dictionary={"words":["AB","CD"],"plates":[{"id":0,"shape":"ring","mechanism":"glass"},{"id":1,"shape":"ring","mechanism":"rail"},{"id":2,"shape":"ring","mechanism":"hinge"},{"id":3,"shape":"ring"}],"bolts":[{"id":"a","letter":"A","kind":7,"linked_plates":[1],"plate":0,"wave":0,"blockedBy":[]},{"id":"b","letter":"B","kind":8,"linked_plates":[2],"plate":1,"wave":0,"blockedBy":[]},{"id":"c","letter":"C","kind":4,"unlock_after":["a"],"plate":2,"wave":0,"blockedBy":[]},{"id":"d","letter":"D","kind":6,"plate":3,"wave":0,"blockedBy":["a"]}]}
+	var special:=BoltRound.new(fixture)
+	scene.world3d.make_board(special,1,scene.COLS,{})
+	scene.world3d.refresh_specials(special)
+	check(not scene.world3d.screw_by_id["d"].visible,"hidden 3D screw not rendered")
+	check(scene.world3d.plate_modes[scene.world3d.plate_by_id["a"]]=="glass","3D glass plate")
+	var rail=scene.world3d.plate_by_id["b"]
+	check(special.tap("a"),"spring fixture")
+	scene.world3d.release("a")
+	scene.world3d.refresh_specials(special)
+	check(scene.world3d.screw_by_id["d"].visible,"hidden 3D screw revealed")
+	check(not scene.world3d.screw_by_id["c"].get_node("LockBadge").visible,"3D lock marker opens")
+	check(special.tap("b"),"chain fixture")
+	scene.world3d.release("b")
+	check(rail.axis_lock_linear_y,"rail constrains freed plate")
+	scene.world3d.clear_board()
 	scene.queue_free()
 	await process_frame
 	quit(1 if failures>0 else 0)

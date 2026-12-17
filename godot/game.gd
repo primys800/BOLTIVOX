@@ -195,6 +195,7 @@ func spawn_board(poses: Dictionary={}):
 	discard_board()
 	shown_wave=round.wave()
 	world3d.make_board(round,level_id if daily_date<0 else 1+posmod(daily_date+level_id*2,5),COLS,thawed,poses)
+	world3d.refresh_specials(round)
 	for id in world3d.screw_by_id:
 		anchors[id]=world3d.pixel(id)
 
@@ -232,6 +233,7 @@ func tap(id: String, magnet := false):
 	after_action()
 
 func after_action():
+	world3d.refresh_specials(round)
 	if round.status == "won" and not result_recorded:
 		credited=player.daily_win(daily_date) if daily_date>=0 else player.win(level_id,int(round.data.reward))
 		if credited and daily_date<0 and not round.ever_reserved:player.grant_coins(25)
@@ -324,7 +326,7 @@ func use_booster(kind: String):
 		"magnet":
 			if player.state.magnet <= 0: return
 			for b in round.data.bolts:
-				if not round.removed.has(b.id) and int(b.wave)==round.wave() and round.needed(b.letter):
+				if not round.removed.has(b.id) and int(b.wave)==round.wave() and round.helps(b.id) and round.safe_magnet(b.id):
 					tap(b.id,true)
 					return
 	after_action()

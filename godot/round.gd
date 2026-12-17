@@ -1,5 +1,14 @@
 extends RefCounted
 class_name BoltRound
+const NORMAL=0
+const ICE=1
+const DOUBLE=2
+const JOKER=3
+const LOCK=4
+const COLOR_LOCK=5
+const HIDDEN=6
+const SPRING=7
+const CHAIN=8
 var data: Dictionary
 var active: Array = []
 var reserve: Array = []
@@ -69,16 +78,23 @@ func wave() -> int:
 			result = mini(result,int(b.wave))
 	return -1 if result == 9999 else result
 
-func available(id: String) -> bool:
-	if status != "playing" or not by_id.has(id) or removed.has(id):
-		return false
-	var b: Dictionary = by_id[id]
-	if int(b.wave) != wave():
-		return false
-	for dep in b.blockedBy:
-		if not removed.has(dep):
-			return false
+func lock_met(b: Dictionary) -> bool:
+	for dep in b.get("unlock_after",[]):
+		if not removed.has(dep):return false
+	var key: String=b.get("color_key","")
+	if key!="" and not removed.has(key):return false
+	return completed>=int(b.get("unlock_words",0))
+
+func exposed(id: String) -> bool:
+	if not by_id.has(id) or removed.has(id):return false
+	var b: Dictionary=by_id[id]
+	if int(b.wave)!=wave() or not lock_met(b):return false
+	for dep in b.get("blockedBy",[]):
+		if not removed.has(dep):return false
 	return true
+
+func available(id: String) -> bool:
+	return status=="playing" and exposed(id)
 
 func needed(letter: String) -> bool:
 	for frame in active:
@@ -87,26 +103,69 @@ func needed(letter: String) -> bool:
 				return true
 	return false
 
-func collect(id: String) -> bool:
-	removed[id] = true
-	for c in String(by_id[id].letter):
+# A wildcard owns one backing letter. If a different letter is chosen, swap the
+# backing letter with a remaining donor, preserving the full campaign multiset.
+func joker_offer(id: String) -> Dictionary:
+	var b: Dictionary=by_id[id]
+	var own: String=b.letter
+	if needed(own):return {"letter":own,"donor":"","index":-1}
+	for frame in active:
+		for i in range(frame.word.length()):
+			if frame.filled[i]:continue
+			var c: String=frame.word.substr(i,1)
+			for donor in data.bolts:
+				if donor.id==id or removed.has(donor.id):continue
+				var at: int=String(donor.letter).find(c)
+				if at>=0:return {"letter":c,"donor":donor.id,"index":at}
+	return {"letter":own,"donor":"","index":-1}
+
+func resolve_letters(id: String) -> String:
+	var b: Dictionary=by_id[id]
+	if int(b.get("kind",NORMAL))!=JOKER:return b.letter
+	var offer:=joker_offer(id)
+	if offer.donor!="":
+		var donor: Dictionary=by_id[offer.donor]
+		var old: String=donor.letter
+		var at: int=offer.index
+		donor.letter=old.substr(0,at)+String(b.letter)+old.substr(at+1)
+		b.letter=offer.letter
+	return b.letter
+
+func helps(id: String) -> bool:
+	if not by_id.has(id) or removed.has(id):return false
+	var b: Dictionary=by_id[id]
+	var letters: String=joker_offer(id).letter if int(b.get("kind",NORMAL))==JOKER else b.letter
+	for c in letters:
+		if needed(c):return true
+	return false
+
+func collect(id: String, protected: bool=false) -> bool:
+	var letters:=resolve_letters(id)
+	removed[id]=true
+	# Both letters on a double screw form one transaction; check loss only at end.
+	for c in letters:
 		if not put(c):
-			reserve.append(c)
-			ever_reserved=true
+			if protected:protected_letters.append(c)
+			else:
+				reserve.append(c)
+				ever_reserved=true
 		settle()
-	check()
+	if not protected:check()
 	return true
 
 func tap(id: String) -> bool:
 	return collect(id) if available(id) else false
 
 func magnet(id: String) -> bool:
-	if status != "playing" or not by_id.has(id) or removed.has(id):
-		return false
-	var b: Dictionary = by_id[id]
-	if int(b.wave) != wave() or not needed(b.letter):
-		return false
+	if status!="playing" or not by_id.has(id) or removed.has(id):return false
+	var b: Dictionary=by_id[id]
+	if int(b.wave)!=wave() or not lock_met(b) or not helps(id):return false
 	return collect(id)
+
+func safe_magnet(id: String) -> bool:
+	var sim:=clone_round()
+	if not sim.magnet(id):return false
+	return sim.status=="won" or not sim.continuation(24).is_empty()
 
 func clear_reserve() -> bool:
 	if status != "playing" or reserve.is_empty():
@@ -182,10 +241,11 @@ func continuation(attempts: int=24) -> Array:
 			for b in sim.data.bolts:
 				if not sim.available(b.id):continue
 				var score: float=0.0
-				for c in String(b.letter):
+				var letters: String=sim.joker_offer(b.id).letter if int(b.get("kind",NORMAL))==JOKER else b.letter
+				for c in letters:
 					if sim.needed(c):score+=12.0
 				for frame in sim.active:
-					if frame.filled.count(false)==1 and frame.word.contains(b.letter):score+=8.0
+					if frame.filled.count(false)==1 and frame.word.contains(letters):score+=8.0
 				for child in sim.data.bolts:
 					if sim.removed.has(child.id) or not child.blockedBy.has(b.id):continue
 					var missing: int=0
@@ -216,6 +276,7 @@ func apply_shuffle(plan: Dictionary) -> bool:
 	var after: Array=[]
 	for id in plan:
 		if not by_id.has(id) or removed.has(id) or int(by_id[id].wave)!=wave():return false
+		if String(by_id[id].letter).length()!=String(plan[id]).length():return false
 		before.append(String(by_id[id].letter))
 		after.append(String(plan[id]))
 	before.sort()
@@ -226,19 +287,23 @@ func apply_shuffle(plan: Dictionary) -> bool:
 
 func shuffle_plan() -> Dictionary:
 	if status!="playing":return {}
-	var ids: Array=[]
-	var letters: Array=[]
+	var groups: Dictionary={}
 	for b in data.bolts:
 		if not removed.has(b.id) and int(b.wave)==wave():
-			ids.append(b.id)
-			letters.append(b.letter)
-	if ids.size()<2:return {}
+			var length:=String(b.letter).length()
+			if not groups.has(length):groups[length]=[]
+			groups[length].append(b.id)
 	for trial in range(16):
-		var shuffled:=letters.duplicate()
-		shuffled.shuffle()
-		if shuffled==letters:continue
 		var plan: Dictionary={}
-		for i in range(ids.size()):plan[ids[i]]=shuffled[i]
+		for length in groups:
+			var ids: Array=groups[length]
+			var letters: Array=[]
+			for id in ids:letters.append(by_id[id].letter)
+			var shuffled:=letters.duplicate()
+			shuffled.shuffle()
+			for i in range(ids.size()):
+				if shuffled[i]!=letters[i]:plan[ids[i]]=shuffled[i]
+		if plan.size()<2:continue
 		var sim:=clone_round()
 		if sim.apply_shuffle(plan) and not sim.continuation(12).is_empty():return plan
 	return {}
@@ -252,10 +317,7 @@ func hammer(plate: int) -> bool:
 			ids.append(b.id)
 	if ids.is_empty():return false
 	for id in ids:
-		removed[id]=true
-		for c in String(by_id[id].letter):
-			if not put(c):protected_letters.append(c)
-			settle()
+		collect(id,true)
 	check()
 	return true
 

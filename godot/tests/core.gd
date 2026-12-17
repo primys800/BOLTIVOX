@@ -81,4 +81,30 @@ func _initialize():
 	var balance: int=daily.state.coins
 	daily.check_achievements()
 	check(daily.state.coins==balance,"achievement grants only once")
+	# Special screw contracts: the first campaign does not require advanced types.
+	var d2: Dictionary={"words":["AB","CD"],"bolts":[{"id":"ab","letter":"AB","kind":2,"wave":0,"blockedBy":[]},{"id":"c","letter":"C","wave":0,"blockedBy":[]},{"id":"d","letter":"D","wave":0,"blockedBy":[]}]}
+	var special:=BoltRound.new(d2)
+	check(special.tap("ab") and special.completed==1 and special.removed.size()==1,"double screw atomic two-letter collection")
+	special.tap("c")
+	special.tap("d")
+	check(special.status=="won","double screw puzzle solved")
+	var jd: Dictionary={"words":["AB","CD","EF"],"bolts":[]}
+	for c in "EABCDF":
+		jd.bolts.append({"id":c,"letter":c,"kind":3 if c=="E" else 0,"wave":0,"blockedBy":[]})
+	special=BoltRound.new(jd)
+	check(special.tap("E") and special.by_id["E"].letter=="A" and special.by_id["A"].letter=="E","joker deterministic donor exchange")
+	for c in "BCDAF":special.tap(c)
+	check(special.status=="won","joker preserves every required letter")
+	var ld: Dictionary={"words":["AB","CD"],"bolts":[{"id":"a","letter":"A","wave":0,"blockedBy":[]},{"id":"b","letter":"B","kind":4,"unlock_after":["a"],"wave":0,"blockedBy":[]},{"id":"c","letter":"C","kind":5,"color_key":"b","wave":0,"blockedBy":[]},{"id":"d","letter":"D","kind":6,"wave":0,"blockedBy":["c"]}]}
+	special=BoltRound.new(ld)
+	check(not special.available("b") and not special.available("c") and not special.exposed("d"),"locked color locked and hidden screws unavailable")
+	check(not special.magnet("b"),"magnet respects lock prerequisite")
+	special.tap("a")
+	check(special.available("b"),"key opens lock")
+	special.tap("b")
+	check(special.available("c"),"color key opens matching lock")
+	special.tap("c")
+	check(special.exposed("d"),"hidden screw revealed after prerequisite")
+	special.tap("d")
+	check(special.status=="won","special prerequisite chain solvable")
 	quit(1 if failures>0 else 0)

@@ -3,7 +3,8 @@ from collections import Counter
 import json, random
 rng=random.Random(602)
 root=Path(__file__).resolve().parents[1]/'godot/levels'
-def run(d, slots=2, order=None):
+def run(d, slots=2, order=None, smart=False, source=None):
+    source=source or rng
     pending=list(d['words'])
     active=[]
     reserve=[]
@@ -21,7 +22,10 @@ def run(d, slots=2, order=None):
         wave=min(b['wave'] for b in left)
         options=[b for b in left if b['wave']==wave and set(b['blockedBy'])<=removed]
         if not options: return False
-        b=next((b for b in options if b['id']==order[t]),None) if order else rng.choice(options)
+        if smart and not order:
+            needed=[b for b in options if any(b['letter'] in a for a in active)]
+            if needed: options=needed
+        b=next((b for b in options if b['id']==order[t]),None) if order else source.choice(options)
         if not b: return False
         removed.add(b['id'])
         if not put(b['letter']): reserve.append(b['letter'])
@@ -43,3 +47,8 @@ for i,p in enumerate(sorted(root.glob('level_*.json'))):
     wins=sum(run(d) for _ in range(1000))
     print(f'{p.name}: solution 2/3/4 frames PASS; random wins {wins}/1000')
     assert wins/1000<=limits[i],f'{p.name}: excessive random wins'
+    smart_rng=random.Random(7600+i)
+    informed=sum(run(d,smart=True,source=smart_rng) for _ in range(2000))
+    print(f'{p.name}: needed-letter strategy {informed}/2000')
+    assert informed>=100,f'{p.name}: excessive dead ends for simple informed strategy'
+    if i==9: assert informed<=1000,f'{p.name}: final level too easy'

@@ -389,9 +389,11 @@ func release(id: String):
 func thaw(id: String):
 	if screw_by_id.has(id):
 		var n: Node3D=screw_by_id[id]
-		var cap: MeshInstance3D=n.get_child(1)
-		cap.material_override=mat(Color("#dde5e8"),0.48)
-		cap.set_meta("original_color",Color("#dde5e8"))
+		for i in [1,2]:
+			var part: MeshInstance3D=n.get_child(i)
+			var tint:=Color("#dde5e8") if i==1 else Color("#f4efde")
+			part.material_override=mat(tint,0.48 if i==1 else 0.05)
+			part.set_meta("original_color",tint)
 		access_cache.erase(id)
 
 func show_screen(page: String, colors: Array):

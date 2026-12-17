@@ -152,7 +152,11 @@ func run():
 			check(scene.world3d.pick_screw(center,scene.round)==id,"pointer resolves screw "+str(i)+":"+id)
 			check(scene.world3d.pick_screw(Vector2(270,100),scene.round)=="","HUD is not board input")
 			if int(scene.round.by_id[id].kind)==1:
+				var count_before: int=scene.round.removed.size()
+				var moves_before: int=scene.journal.size()
 				scene.tap(id)
+				check(scene.thawed.has(id) and scene.round.removed.size()==count_before and scene.journal.size()==moves_before,"ice first touch thaws without collecting")
+				check(scene.world3d.screw_by_id.has(id),"thawed screw retains physical pin")
 			var event:=InputEventMouseButton.new()
 			event.position=scene.world3d.pixel(id)
 			event.button_index=MOUSE_BUTTON_LEFT

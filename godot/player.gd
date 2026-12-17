@@ -1,7 +1,7 @@
 extends RefCounted
 class_name BoltPlayer
 const PATH = "user://player.json"
-var state: Dictionary = {"lives":5,"coins":300,"level":1,"slots":2,"hint":3,"undo":0,"shuffle":0,"hammer":0,"extra":1,"magnet":2,"clear":1,"rescue":0,"next_life":0,"infinite_until":0,"last_seen":0,"session":{},"campaign_revision":3,"legacy_level":1,"schema_version":5,"rank_proofs":{},"daily_day":-1,"daily_index":0,"daily_won_day":-1,"daily_streak":0,"daily_total":0,"wins":0,"losses":0,"words_total":0,"bolts_total":0,"earned":0,"boosters_used":0,"streak":0,"best_streak":0,"play_seconds":0,"achievements":{},"clean_wins":0,"hard_clean":0,"settings":{"music":60,"sfx":80,"vibration":true,"quality":"HIGH","reduced":false,"language":"en"},"profile":{"nickname":"Guest","avatar":0}}
+var state: Dictionary = {"lives":5,"coins":300,"level":1,"slots":2,"hint":3,"undo":0,"shuffle":0,"hammer":0,"extra":1,"magnet":2,"clear":1,"rescue":0,"next_life":0,"infinite_until":0,"last_seen":0,"session":{},"campaign_revision":3,"legacy_level":1,"schema_version":5,"balance_revision":2,"rank_proofs":{},"daily_day":-1,"daily_index":0,"daily_won_day":-1,"daily_streak":0,"daily_total":0,"wins":0,"losses":0,"words_total":0,"bolts_total":0,"earned":0,"boosters_used":0,"streak":0,"best_streak":0,"play_seconds":0,"achievements":{},"clean_wins":0,"hard_clean":0,"settings":{"music":60,"sfx":80,"vibration":true,"quality":"HIGH","reduced":false,"language":"en"},"profile":{"nickname":"Guest","avatar":0}}
 
 func now() -> int:
 	return maxi(int(Time.get_unix_time_from_system()),int(state.last_seen))
@@ -63,6 +63,13 @@ func load_save():
 				parsed["level"] = 1
 				parsed["session"] = {}
 				parsed["campaign_revision"] = 3
+			if int(parsed.get("balance_revision",1))<2:
+				# Preserve progress/currency. Old proofs on the two rebalanced layouts
+				# must be replayed before being submitted against the new layouts.
+				if parsed.get("rank_proofs") is Dictionary:
+					parsed.rank_proofs.erase("4")
+					parsed.rank_proofs.erase("10")
+				parsed["balance_revision"]=2
 			for k in state:
 				if parsed.has(k):
 					if k in ["settings","profile"] and parsed[k] is Dictionary:

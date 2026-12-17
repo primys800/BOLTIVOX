@@ -161,6 +161,8 @@ func magnet(id: String) -> bool:
 	if status!="playing" or not by_id.has(id) or removed.has(id):return false
 	var b: Dictionary=by_id[id]
 	if int(b.wave)!=wave() or not lock_met(b) or not helps(id):return false
+	# A hidden screw is not a magnet target until its reveal condition is met.
+	if int(b.get("kind",NORMAL))==HIDDEN and not exposed(id):return false
 	return collect(id)
 
 func safe_magnet(id: String) -> bool:

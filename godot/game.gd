@@ -150,7 +150,8 @@ func restore_session():
 	attempt_boosts=int(state.get("attempt_boosts",0))
 	result_recorded=false
 	var data := load_level(int(state.id))
-	if data.is_empty():
+	if data.is_empty() or int(state.get("layout_revision",1))!=int(data.get("layout_revision",1)):
+		player.state.session={}
 		return
 	var candidate := BoltRound.new(data,int(state.slots))
 	for action in state.moves:
@@ -179,7 +180,7 @@ func restore_session():
 
 func save_game():
 	if round != null and screen == "game" and round.status != "won":
-		player.state.session = {"revision":3,"id":level_id,"slots":start_slots,"moves":journal.duplicate(),"thawed":thawed.duplicate(),"protection":protected_start,"undo":undo_state.duplicate(true),"poses":world3d.capture_poses(),"daily_date":daily_date,"attempt_boosts":attempt_boosts}
+		player.state.session = {"revision":3,"layout_revision":int(round.data.get("layout_revision",1)),"id":level_id,"slots":start_slots,"moves":journal.duplicate(),"thawed":thawed.duplicate(),"protection":protected_start,"undo":undo_state.duplicate(true),"poses":world3d.capture_poses(),"daily_date":daily_date,"attempt_boosts":attempt_boosts}
 	else:
 		player.state.session = {}
 	player.save()
@@ -245,9 +246,10 @@ func tap(id: String, magnet := false):
 		return
 	if not magnet and not round.available(id):
 		return
-	if not magnet and int(round.by_id[id].kind)==1 and not thawed.has(id):
+	if not magnet and int(round.by_id[id].get("kind",BoltRound.NORMAL))==BoltRound.ICE and not thawed.has(id):
 		thawed[id] = true
 		world3d.thaw(id)
+		world3d.refresh_specials(round)
 		audio.effect("ice")
 		audio.haptic()
 		save_game()

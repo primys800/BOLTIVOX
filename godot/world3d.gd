@@ -2,6 +2,10 @@ extends Node3D
 class_name BoltWorld3D
 
 const SCALE_PX = 0.01
+const POLISHED=preload("res://art/polished.gdshader")
+const WOOD_SHADER=preload("res://art/wood.gdshader")
+var heavy_font: FontVariation
+var logo_font: FontVariation
 var camera: Camera3D
 var stage: Node3D
 var board: Node3D
@@ -73,12 +77,19 @@ func cylinder(parent: Node3D,r: float,depth: float,pos: Vector3,color: Color,met
 func text_mesh(parent: Node3D, value: String, size: float, pos: Vector3, color: Color) -> MeshInstance3D:
 	var m := TextMesh.new()
 	m.text=value
+	if heavy_font!=null:m.font=heavy_font
 	m.font_size=64
 	m.pixel_size=size/64.0
 	m.depth=0.035
 	return mesh(parent,m,color,pos,0.15)
 
 func setup():
+	heavy_font=FontVariation.new()
+	heavy_font.base_font=ThemeDB.fallback_font
+	heavy_font.variation_embolden=0.65
+	logo_font=FontVariation.new()
+	logo_font.base_font=ThemeDB.fallback_font
+	logo_font.variation_embolden=1.25
 	thread_mesh=BoltMetalwork.thread()
 	camera=Camera3D.new()
 	add_child(camera)
@@ -92,26 +103,27 @@ func setup():
 	env.background_color=Color("#38241d")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("#f1e8da")
-	env.ambient_light_energy=0.52
+	env.ambient_light_energy=0.37
 	world_env.environment=env
 	add_child(world_env)
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees=Vector3(-35,-27,0)
 	key.light_color=Color("#ffedda")
-	key.light_energy=0.92
+	key.light_energy=0.85
 	key.shadow_enabled=true
 	add_child(key)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees=Vector3(-22,33,0)
 	fill.light_color=Color("#b6dcff")
-	fill.light_energy=0.28
+	fill.light_energy=0.34
 	add_child(fill)
 	stage=Node3D.new()
 	add_child(stage)
 	box(stage,Vector3(5.45,9.65,0.32),Vector3(0,0,-1.1),Color("#754829"))
 	for i in range(13):
 		var shade:=Color("#875432").lightened(float(i%3)*0.035)
-		box(stage,Vector3(5.38,0.72,0.12),point(Vector2(270,30+i*75),-0.90),shade)
+		var plank:=box(stage,Vector3(5.38,0.72,0.12),point(Vector2(270,30+i*75),-0.90),shade)
+		wood_finish(plank,shade.darkened(0.24))
 		for j in range(3):
 			box(stage,Vector3(2.6+float(j%2),0.009,0.008),point(Vector2(235+float((i+j)%3)*20,12+i*75+j*17),-0.832),shade.darkened(0.24))
 		for x in [18,522]:
@@ -263,6 +275,7 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 		var color: Color=colors[(int(key)+level)%colors.size()]
 		var surface:=mesh(p,plate_geometry(descriptor.shape),color,Vector3.ZERO,0.30,0.23)
 		surface.name="MachinedPlate"
+		if mode!="glass":polish(surface,color,0.36,0.0)
 		if mode=="glass":
 			var glass: StandardMaterial3D=surface.material_override
 			glass.albedo_color=Color(color.r,color.g,color.b,0.36)
@@ -371,58 +384,54 @@ func show_screen(page: String, colors: Array):
 	decor_page=page
 	clear_node(decor)
 	if page=="game":
-		box(decor,Vector3(5.12,4.37,0.22),point(Vector2(270,514),-0.55),Color("#9a6038"))
-		for x in [25,515]:
-			box(decor,Vector3(0.055,4.20,0.08),point(Vector2(x,514),-0.40),Color("#d1a36a"),0.25)
+		var tray:=box(decor,Vector3(5.14,4.39,0.32),point(Vector2(270,514),-0.55),Color("#59301b"))
+		wood_finish(tray,Color("#754527"))
+		var felt:=box(decor,Vector3(4.85,4.13,0.10),point(Vector2(270,514),-0.35),Color("#263b45"))
+		polish(felt,Color("#263b45"),0.0,0.0)
+		for x in [22,518]:
+			var rail:=box(decor,Vector3(0.15,4.22,0.20),point(Vector2(x,514),-0.30),Color("#b97935"),0.22)
+			polish(rail,Color("#b97935"),0.1,0.72)
+		for y in [299,728]:
+			var rail:=box(decor,Vector3(5.0,0.14,0.20),point(Vector2(270,y),-0.30),Color("#b97935"),0.22)
+			polish(rail,Color("#b97935"),0.1,0.72)
+		for x in [34,506]:
+			for y in [311,716]:
+				var bolt:=cylinder(decor,0.075,0.035,point(Vector2(x,y),-0.16),Color("#d6a757"),0.45)
+				polish(bolt,Color("#d6a757"),0.2,0.75)
 		for x in range(55,500,40):
 			for y in range(320,720,40):
-				cylinder(decor,0.027,0.012,point(Vector2(x,y),-0.43),Color("#754629"))
+				cylinder(decor,0.022,0.012,point(Vector2(x,y),-0.29),Color("#182830"))
 		return
 	if page=="home":
-		# A wooden sign with a separate brass surround and raised letter meshes.
 		workshop_props()
-		var sign:=Node3D.new()
-		decor.add_child(sign)
-		sign.name="BoltivoxLogo"
-		sign.position=point(Vector2(270,191),0.5)
-		var outline:=rounded_outline(478,145,22)
-		mesh(sign,solid(outline,0.25),Color("#44271b"),Vector3.ZERO,0.1)
-		mesh(sign,solid(rounded_outline(466,133,20),0.10),Color("#dfaa4b"),Vector3(0,0,0.16),0.58)
-		mesh(sign,solid(rounded_outline(450,117,16),0.10),Color("#84512e"),Vector3(0,0,0.23),0.08)
-		for x in [-2.06,2.06]:
-			for y in [-0.46,0.46]:
-				cylinder(sign,0.073,0.055,Vector3(x,y,0.32),Color("#eac167"),0.68)
-		var chars: String="BOLTIVOX"
-		for i in range(chars.length()):
-			var x: float=(float(i)-3.5)*0.51
-			var c: String=chars.substr(i,1)
-			if c=="O":
-				cylinder(sign,0.225,0.13,Vector3(x,0.13,0.35),Color("#b8802b"),0.55)
-				cylinder(sign,0.176,0.09,Vector3(x,0.13,0.44),Color("#f8d774"),0.65)
-				box(sign,Vector3(0.23,0.046,0.018),Vector3(x,0.13,0.495),Color("#7b4b20"),0.32)
-			else:
-				var raised:=text_mesh(sign,c,0.55,Vector3(x,0.0,0.37),Color("#ffdf87"))
-				var letters: TextMesh=raised.mesh
-				letters.depth=0.085
-				var gold: StandardMaterial3D=raised.material_override
-				gold.metallic=0.55
-				gold.roughness=0.43
-				gold.emission_enabled=true
-				gold.emission=Color("#a77525")
-				gold.emission_energy_multiplier=0.09
-		mesh(sign,solid(rounded_outline(372,43,10),0.13),Color("#d4a14c"),Vector3(0,-0.56,0.30),0.6)
-		mesh(sign,solid(rounded_outline(360,35,8),0.12),Color("#255473"),Vector3(0,-0.56,0.39),0.25)
-		text_mesh(sign,"SCREW WORD PUZZLE",0.21,Vector3(0,-0.62,0.49),Color("#f8e6b2"))
+		# A raised demonstration jig in the center of the workshop.
+		var jig:=Node3D.new()
+		decor.add_child(jig)
+		jig.position=point(Vector2(270,367),0.10)
+		jig.rotation=Vector3(-0.12,0.11,-0.08)
+		var foundation:=mesh(jig,rounded_mesh(390,222,24,0.27),Color("#4d2917"),Vector3.ZERO)
+		wood_finish(foundation,Color("#80502a"))
+		var edge:=mesh(jig,rounded_mesh(376,208,20,0.12),Color("#cf9c4c"),Vector3(0,0,0.17))
+		polish(edge,Color("#cf9c4c"),0.2,0.9)
+		var table:=mesh(jig,rounded_mesh(357,189,16,0.14),Color("#926533"),Vector3(0,0,0.25))
+		wood_finish(table,Color("#a57442"))
+		for x in [-1.6,1.6]:
+			for y in [-0.77,0.77]:
+				var cap:=cylinder(jig,0.085,0.08,Vector3(x,y,0.36),Color("#d9ae5d"),0.55)
+				polish(cap,Color("#d9ae5d"),0.2,0.85)
 		for i in range(3):
 			var n:=Node3D.new()
-			decor.add_child(n)
-			n.position=point(Vector2(270,326+i*49),0.5+i*0.20)
-			n.rotation=Vector3(deg_to_rad(-6.0),deg_to_rad(float([-12,9,-7][i])),deg_to_rad(float([-16,13,-5][i])))
-			var geo:=BoltShapes.geometry(["cross","diamond","zigzag"][i])
-			mesh(n,plate_geometry(["cross","diamond","zigzag"][i]),colors[i],Vector3.ZERO,0.32)
-			for j in range(geo.holes.size()):
-				var v: Vector2=geo.holes[j]
-				screw(n,Vector3(v.x*SCALE_PX,-v.y*SCALE_PX,0.13),"BOLTIV".substr(j,1),false)
+			jig.add_child(n)
+			n.position=Vector3(0,0.51-float(i)*0.53,0.46+float(i)*0.23)
+			n.rotation.z=deg_to_rad(float([-18,15,-8][i]))
+			var shape: String=["cross","diamond","zigzag"][i]
+			var geo:=BoltShapes.geometry(shape)
+			var piece:=mesh(n,plate_geometry(shape),colors[i],Vector3.ZERO,0.32)
+			polish(piece,colors[i],0.48,0.0)
+			for k in range(geo.holes.size()):
+				var v: Vector2=geo.holes[k]
+				screw(n,Vector3(v.x*SCALE_PX,-v.y*SCALE_PX,0.13),"BOLTIV".substr(k,1),false)
+		build_logo(decor,point(Vector2(270,187),1.8),1.0)
 
 # Rounded rectangles are actual polygonal solids with separate brass rims and caps.
 func rounded_outline(width: float, height: float, radius: float) -> Array:
@@ -447,20 +456,19 @@ func ui_surface(rect: Rect2, color: Color, radius: float=15.0, depth_offset: flo
 	n.position=point(rect.get_center(),hud_depth+depth_offset)
 	var width:=rect.size.x
 	var height:=rect.size.y
-	mesh(n,rounded_mesh(width,height,radius,0.14),color.darkened(0.50),Vector3(0,-0.035,-0.03),0.15)
-	mesh(n,rounded_mesh(width,height,radius,0.10),Color("#d9a34d"),Vector3(0,0,0.06),0.55)
-	mesh(n,rounded_mesh(maxf(2,width-5),maxf(2,height-5),maxf(1,radius-2),0.12),color,Vector3(0,0,0.13),0.16,0.27)
-	if width>85 and height>45:
-		var highlight:=box(n,Vector3((width-24)*SCALE_PX,0.018,0.012),Vector3(0,(height/2-8)*SCALE_PX,0.198),color.lightened(0.32),0.1)
-		highlight.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var backing:=mesh(n,rounded_mesh(width,height,radius,0.17),color.darkened(0.64),Vector3(0,-0.045,-0.035))
+	polish(backing,color.darkened(0.64),0.0,0.0)
+	var rim:=mesh(n,rounded_mesh(width,height,radius,0.105),Color("#d9a34d"),Vector3(0,0,0.055),0.55)
+	polish(rim,Color("#d9a34d"),0.2,0.83)
+	var cap:=mesh(n,rounded_mesh(maxf(2,width-8),maxf(2,height-8),maxf(1,radius-4),0.12),color,Vector3(0,0,0.125))
+	polish(cap,color,0.32 if color.v>0.25 else 0.08,0.0)
 	return n
 
 func ui_text(rect: Rect2, value: String, fs: int, color: Color, offset: float=0.29) -> MeshInstance3D:
 	var n:=text_mesh(panel_nodes,value,float(fs)*SCALE_PX,point(rect.get_center()+Vector2(0,float(fs)*0.20),hud_depth+offset),color)
 	var m: StandardMaterial3D=n.material_override
-	m.emission_enabled=true
-	m.emission=color
-	m.emission_energy_multiplier=0.48
+	m.emission_enabled=false
+	m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.metallic=0.0
 	m.metallic_specular=0.0
 	m.roughness=1.0
@@ -726,3 +734,91 @@ func celebration(center: Vector2, reduced: bool):
 		tween.tween_property(n,"position",target,0.65).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 		tween.tween_property(n,"scale",Vector3.ZERO,0.65)
 		tween.chain().tween_callback(n.queue_free)
+
+func polish(node: MeshInstance3D,color: Color,gleam: float=0.25,gold: float=0.0):
+	var material:=ShaderMaterial.new()
+	material.shader=POLISHED
+	var size:=node.mesh.get_aabb().size
+	material.set_shader_parameter("half_size",Vector2(maxf(0.01,size.x/2),maxf(0.01,size.y/2)))
+	material.set_shader_parameter("base_color",color)
+	material.set_shader_parameter("gleam",gleam)
+	material.set_shader_parameter("gold",gold)
+	node.material_override=material
+
+func wood_finish(node: MeshInstance3D,color: Color):
+	var material:=ShaderMaterial.new()
+	material.shader=WOOD_SHADER
+	material.set_shader_parameter("wood_color",color)
+	node.material_override=material
+
+func build_logo(parent: Node3D,pos: Vector3,factor: float=1.0) -> Node3D:
+	var sign:=Node3D.new()
+	parent.add_child(sign)
+	sign.name="BoltivoxLogo"
+	sign.position=pos
+	sign.scale=Vector3.ONE*factor
+	var back:=mesh(sign,rounded_mesh(486,144,27,0.28),Color("#44271b"),Vector3.ZERO)
+	polish(back,Color("#44271b"),0.15,0.0)
+	var rim:=mesh(sign,rounded_mesh(478,139,24,0.16),Color("#dba848"),Vector3(0,0,0.13))
+	polish(rim,Color("#dba848"),0.4,0.95)
+	var face:=mesh(sign,rounded_mesh(458,119,18,0.16),Color("#8a4b24"),Vector3(0,0,0.22))
+	wood_finish(face,Color("#965326"))
+	for x in [-2.09,2.09]:
+		for y in [-0.45,0.45]:
+			var cap:=cylinder(sign,0.076,0.07,Vector3(x,y,0.35),Color("#eac167"),0.5)
+			polish(cap,Color("#eac167"),0.15,0.87)
+			box(sign,Vector3(0.087,0.018,0.016),Vector3(x,y,0.397),Color("#79501c"))
+	var chars: String="BOLTIVOX"
+	for i in range(chars.length()):
+		var x: float=(float(i)-3.5)*0.52
+		var c: String=chars.substr(i,1)
+		if c=="O":
+			var washer:=cylinder(sign,0.258,0.18,Vector3(x,0.08,0.40),Color("#a66016"),0.45)
+			polish(washer,Color("#c08025"),0.4,0.92)
+			var head:=cylinder(sign,0.213,0.10,Vector3(x,0.08,0.53),Color("#efcb66"),0.55)
+			polish(head,Color("#efcb66"),0.35,0.66)
+			for angle in [0.0,PI/2]:
+				var slot:=box(sign,Vector3(0.27,0.051,0.024),Vector3(x,0.08,0.594),Color("#5f3918"))
+				slot.rotation.z=angle
+		else:
+			var m:=TextMesh.new()
+			m.text=c
+			m.font=logo_font
+			m.font_size=64
+			m.pixel_size=0.73/64.0
+			m.depth=0.12
+			var letter:=mesh(sign,m,Color("#ffd16b"),Vector3(x,0.08,0.43))
+			var bounds:=m.get_aabb()
+			if bounds.size.x>0.49:letter.scale.x=0.49/bounds.size.x
+			letter.position.y-=bounds.get_center().y
+			polish(letter,Color("#ffd16b"),0.5,0.83)
+	var blue_rim:=mesh(sign,rounded_mesh(396,42,11,0.12),Color("#dba848"),Vector3(0,-0.59,0.34))
+	polish(blue_rim,Color("#dba848"),0.22,0.85)
+	var blue:=mesh(sign,rounded_mesh(381,32,9,0.10),Color("#124d8b"),Vector3(0,-0.59,0.43))
+	polish(blue,Color("#124d8b"),0.32,0.0)
+	var caption:=text_mesh(sign,"SCREW WORD PUZZLE",0.24,Vector3(0,-0.62,0.51),Color("#fff3c8"))
+	var cm: StandardMaterial3D=caption.material_override
+	cm.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	return sign
+
+func make_icon(colors: Array):
+	clear_node(decor)
+	clear_node(panel_nodes)
+	stage.visible=false
+	camera.size=5.12
+	var backing:=mesh(decor,rounded_mesh(502,502,52,0.22),Color("#9a5b26"),Vector3(0,0,0))
+	polish(backing,Color("#9a5b26"),0.35,0.95)
+	var inset:=mesh(decor,rounded_mesh(478,478,44,0.18),Color("#243f50"),Vector3(0,0,0.16))
+	polish(inset,Color("#243f50"),0.20,0.0)
+	for i in range(4):
+		var piece:=Node3D.new()
+		decor.add_child(piece)
+		piece.position=Vector3(0,1.30 if i<2 else -1.31,0.33+float(i)*0.16)
+		piece.rotation.z=deg_to_rad(float([-24,24,23,-23][i]))
+		var shape: String="capsule"
+		var surface:=mesh(piece,plate_geometry(shape),colors[i],Vector3.ZERO)
+		surface.scale=Vector3(1.62,1.42,1.0)
+		polish(surface,colors[i],0.50,0.0)
+		for k in range(2):
+			screw(piece,Vector3(float(2*k-1)*0.78,0,0.14),"WORD".substr((i+k)%4,1),false)
+	build_logo(decor,Vector3(0,0.0,2.0),0.94)

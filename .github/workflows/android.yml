@@ -63,17 +63,29 @@ jobs:
           if grep -E 'SCRIPT ERROR|Parse Error|FAIL ' /tmp/godot-scene.log; then exit 1; fi
           godot --headless --path godot --quit-after 10 2>&1 | tee /tmp/godot-smoke.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-smoke.log; then exit 1; fi
+      - name: Render 3D launcher icon
+        run: |
+          set -o pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb libgl1-mesa-dri xauth
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export BOLTIVOX_ICON_PATH="$PWD/godot/icon-rendered.png"
+          timeout 90s xvfb-run -a -s "-screen 0 720x1080x24" godot --path godot --rendering-method gl_compatibility --audio-driver Dummy --script res://tests/icon_render.gd 2>&1 | tee /tmp/icon.log
+          if grep -E 'SCRIPT ERROR|Parse Error|SHADER ERROR|FAIL ' /tmp/icon.log; then exit 1; fi
+          test -s "$BOLTIVOX_ICON_PATH"
+          sed -i 's|launcher_icons/main_192x192="res://icon.svg"|launcher_icons/main_192x192="res://icon-rendered.png"|' godot/export_presets.cfg
+          godot --headless --path godot --editor --import
       - name: Export debug APK
         run: |
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore"
           export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
           export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
           mkdir -p Builds
-          godot --headless --path godot --export-debug Android "$PWD/Builds/BOLTIVOX-0.17.0.apk"
-          test -s Builds/BOLTIVOX-0.17.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify Builds/BOLTIVOX-0.17.0.apk
+          godot --headless --path godot --export-debug Android "$PWD/Builds/BOLTIVOX-0.18.0.apk"
+          test -s Builds/BOLTIVOX-0.18.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify Builds/BOLTIVOX-0.18.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: BOLTIVOX-0.17.0-APK
+          name: BOLTIVOX-0.18.0-APK
           path: Builds/*.apk
           if-no-files-found: error

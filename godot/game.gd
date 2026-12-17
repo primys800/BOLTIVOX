@@ -1,9 +1,9 @@
 extends Node2D
-const COLS = [Color("#32a5cf"),Color("#9864ce"),Color("#5eaf70"),Color("#e58f36"),Color("#db6384"),Color("#92b847")]
+const COLS = [Color("#1878bd"),Color("#8543b9"),Color("#379b38"),Color("#d17a20"),Color("#c13878"),Color("#73a62d")]
 const GOLD = Color("#ffcc65")
 const CREAM = Color("#fff0cf")
-const WOOD = Color("#75401f")
-const DARK = Color("#36221a")
+const WOOD = Color("#70401f")
+const DARK = Color("#30231e")
 var player := BoltPlayer.new()
 var round: BoltRound
 var screen := "home"
@@ -485,8 +485,11 @@ func animate_letter(id: String):
 func header(title: String):
 	panel(Rect2(14,12,512,82),WOOD)
 	label(Rect2(20,14,500,42),title,32,GOLD)
-	timer_label = label(Rect2(25,56,238,32),life_text(),20)
-	label(Rect2(273,56,240,32),"COINS %d" % int(player.state.coins),21,GOLD)
+	world3d.ui_surface(Rect2(25,55,225,32),Color("#552a28"),11,0.17)
+	world3d.ui_surface(Rect2(285,55,230,32),Color("#302c22"),11,0.17)
+	timer_label=world3d.ui_text(Rect2(28,55,220,32),life_text(),20,CREAM,0.45)
+	world3d.ui_icon("coin",Rect2(290,57,28,28),0.48)
+	world3d.ui_text(Rect2(320,55,190,32),str(int(player.state.coins)),22,GOLD,0.45)
 
 func home():
 	header("WORKSHOP")
@@ -552,13 +555,13 @@ func shop():
 		var key: String=item[1]
 		var x:=25+(i%2)*250
 		var y:=164+(i/2)*164
-		panel(Rect2(x,y,240,155),WOOD,20)
+		panel(Rect2(x,y,240,155),Color("#d6b27c"),20)
 		world3d.ui_icon(key,Rect2(x+85,y+6,70,70),0.36)
 		var title: String=item[0]
 		if shop_page==0:title+="  ×"+str(int(player.state[key]))
-		label(Rect2(x+5,y+76,230,28),title,19)
+		label(Rect2(x+5,y+76,230,28),title,20,Color("#3b281c"))
 		var enabled: bool=player.state.coins>=item[2] and (key!="word" or player.state.slots<4) and (key!="lives" or player.state.lives<5)
-		button(Rect2(x+17,y+106,206,41),"OWNED" if key=="word" and player.state.slots>=4 else ("FULL" if key=="lives" and player.state.lives>=5 else str(item[2])),COLS[i%6],func():buy(item[1],item[2],item[3]),enabled,20)
+		button(Rect2(x+17,y+106,206,41),"OWNED" if key=="word" and player.state.slots>=4 else ("FULL" if key=="lives" and player.state.lives>=5 else str(item[2])),COLS[2],func():buy(item[1],item[2],item[3]),enabled,20)
 		world3d.ui_icon("coin",Rect2(x+24,y+112,29,29),0.46)
 	button(Rect2(30,850,480,75),"HOME",WOOD,func():nav("home"))
 
@@ -574,8 +577,8 @@ func frame(i: int,r: Rect2):
 		var x := r.get_center().x-cell*n/2.0
 		for j in range(n):
 			var q := Rect2(x+j*cell+2,r.position.y+33,cell-4,35)
-			world3d.ui_surface(q,CREAM if a.filled[j] else Color("#c5a67a"),5,0.20)
-			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "_",22,DARK,0.49)
+			world3d.ui_surface(q,Color("#f7e6b6") if a.filled[j] else Color("#7b5635"),5,0.20)
+			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "·",22,DARK if a.filled[j] else CREAM,0.49)
 	elif i>=round.slots:
 		var price := 2500 if round.slots==2 else 5000
 		button(r,"+ WORD  "+str(price),WOOD,func():buy_word(true),i==round.slots and player.state.coins>=price and round.status=="playing" and not busy and not leave_confirm and not more_boosters,20)

@@ -265,6 +265,39 @@ func run():
 	var baseline_nodes:=get_node_count()
 	var baseline_orphans:=int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var peak_resources:=0
+	# Ranked replay with a permanent four-frame upgrade must remain two-frame,
+	# reject every booster and restore consistently after reopening the game.
+	scene.player.state.slots=4
+	scene.player.state.level=10
+	scene.player.state.lives=5
+	scene.player.state.coins=10000
+	scene.start(1,-1,true)
+	check(scene.ranked_attempt and scene.round.slots==2 and scene.player.state.slots==4,"ranked mode independent of permanent upgrades")
+	var rank_moves: int=scene.journal.size()
+	var rank_money: int=scene.player.state.coins
+	var rank_hint: int=scene.player.state.hint
+	scene.use_booster("hint")
+	scene.use_booster("extra")
+	scene.use_booster("magnet")
+	scene.buy_word(true)
+	scene.tap(String(scene.round.data.solution[0]),true)
+	check(scene.journal.size()==rank_moves and scene.player.state.coins==rank_money and scene.player.state.hint==rank_hint and scene.round.slots==2 and scene.round.capacity==5,"ranked mode blocks assisted moves and purchases")
+	scene.save_game()
+	var rank_saved: Dictionary=scene.player.state.session.duplicate(true)
+	scene.discard_board()
+	scene.round=null
+	scene.screen="home"
+	scene.player.state.session=rank_saved
+	scene.restore_session()
+	check(scene.ranked_attempt and scene.round!=null and scene.round.slots==2,"ranked save restored with four permanent frames")
+	scene.end_attempt(false)
+	check(not scene.ranked_attempt and scene.player.state.slots==4,"ranked exit preserves paid upgrades")
+	scene.screen="home"
+	scene.render()
+	await process_frame
+	await process_frame
+	baseline_nodes=get_node_count()
+	baseline_orphans=int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var stress_data: Dictionary=scene.load_level(10)
 	for i in range(12):
 		scene.screen="shop"

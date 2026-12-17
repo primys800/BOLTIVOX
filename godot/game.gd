@@ -46,6 +46,7 @@ var name_error := ""
 var keyboard_uk := false
 var audio: BoltAudio
 var daily_date := -1
+var ranked_attempt := false
 var attempt_boosts := 0
 var result_recorded := false
 var stats_page := 0
@@ -151,7 +152,12 @@ func restore_session():
 		player.state.session={}
 		return
 	daily_date=int(state.get("daily_date",-1))
+	ranked_attempt=bool(state.get("ranked_attempt",false))
 	attempt_boosts=int(state.get("attempt_boosts",0))
+	if ranked_attempt and (daily_date>=0 or int(state.slots)!=2 or attempt_boosts!=0):
+		player.state.session={}
+		ranked_attempt=false
+		return
 	result_recorded=false
 	var data := load_level(int(state.id))
 	if data.is_empty() or int(state.get("layout_revision",1))!=int(data.get("layout_revision",1)):
@@ -159,10 +165,10 @@ func restore_session():
 		return
 	var candidate := BoltRound.new(data,int(state.slots))
 	for action in state.moves:
-		if not action is String or not candidate.apply(action):
+		if not action is String or (ranked_attempt and String(action).begins_with("@")) or not candidate.apply(action):
 			player.state.session = {}
 			return
-	if not candidate.letter_balance_ok() or candidate.status == "won" or candidate.slots!=int(player.state.slots):
+	if not candidate.letter_balance_ok() or candidate.status == "won" or candidate.slots!=(2 if ranked_attempt else int(player.state.slots)):
 		player.state.session = {}
 		return
 	attempt_generation+=1
@@ -184,15 +190,15 @@ func restore_session():
 
 func save_game():
 	if round != null and screen == "game" and round.status != "won":
-		player.state.session = {"revision":3,"layout_revision":int(round.data.get("layout_revision",1)),"id":level_id,"slots":start_slots,"moves":journal.duplicate(),"thawed":thawed.duplicate(),"protection":protected_start,"undo":undo_state.duplicate(true),"poses":world3d.capture_poses(),"daily_date":daily_date,"attempt_boosts":attempt_boosts}
+		player.state.session = {"revision":3,"layout_revision":int(round.data.get("layout_revision",1)),"id":level_id,"slots":start_slots,"moves":journal.duplicate(),"thawed":thawed.duplicate(),"protection":protected_start,"undo":undo_state.duplicate(true),"poses":world3d.capture_poses(),"daily_date":daily_date,"ranked_attempt":ranked_attempt,"attempt_boosts":attempt_boosts}
 	else:
 		player.state.session = {}
 	player.save()
 
-func start(id: int, challenge_day: int=-1):
+func start(id: int, challenge_day: int=-1, ranked: bool=false):
 	# No silent restart or replacement of an unfinished attempt.
 	if screen=="game" and round!=null and (busy or round.status!="won" or not result_recorded):return
-	if id<1 or id>10:return
+	if id<1 or id>10 or (ranked and challenge_day>=0):return
 	if challenge_day<0 and id>int(player.state.level):return
 	if challenge_day>=0 and (challenge_day<=int(player.state.daily_won_day) or challenge_day>player.day(player.now()) or id!=player.daily_level(challenge_day)):return
 	player.refresh(player.now())
@@ -206,10 +212,11 @@ func start(id: int, challenge_day: int=-1):
 		return
 	attempt_generation+=1
 	daily_date=challenge_day
+	ranked_attempt=ranked
 	attempt_boosts=0
 	result_recorded=false
 	level_id = id
-	start_slots = int(player.state.slots)
+	start_slots = 2 if ranked_attempt else int(player.state.slots)
 	round = BoltRound.new(data,start_slots)
 	journal.clear()
 	thawed.clear()
@@ -242,7 +249,7 @@ func spawn_board(poses: Dictionary={}):
 
 func tap(id: String, magnet := false):
 	if round==null or screen!="game" or busy or leave_confirm or more_boosters:return
-	if magnet and player.state.magnet<=0:return
+	if magnet and (ranked_attempt or player.state.magnet<=0):return
 	if hammer_mode and not magnet:
 		use_hammer(id)
 		return
@@ -317,11 +324,13 @@ func end_attempt(retry: bool):
 	round = null
 	screen = "home"
 	if retry:
-		start(level_id,daily_date)
+		start(level_id,daily_date,ranked_attempt)
 	else:
+		ranked_attempt=false
 		render()
 
 func use_booster(kind: String):
+	if ranked_attempt:return
 	if kind=="undo":
 		use_undo()
 		return
@@ -394,6 +403,7 @@ func snapshot_undo() -> Dictionary:
 	return {"length":journal.size(),"thawed":thawed.duplicate(),"poses":world3d.capture_poses()}
 
 func use_undo():
+	if ranked_attempt:return
 	if screen!="game" or busy or round==null or round.status=="won" or player.state.undo<=0 or undo_state.is_empty():return
 	var length:=int(undo_state.get("length",-1))
 	if length<0 or length!=journal.size()-1:return
@@ -417,6 +427,7 @@ func use_undo():
 	render()
 
 func use_hammer(id: String):
+	if ranked_attempt:return
 	if screen!="game" or round==null or leave_confirm or more_boosters or not hammer_mode or busy or not round.available(id) or player.state.hammer<=0:return
 	var plate:=int(round.by_id[id].plate)
 	if not round.safe_hammer(plate):
@@ -441,6 +452,7 @@ func use_hammer(id: String):
 	after_action()
 
 func buy_word(in_game: bool):
+	if in_game and ranked_attempt:return
 	var count:=int(player.state.slots)
 	var price:=player.word_price()
 	if count>=4 or count<2 or int(player.state.coins)<price:return
@@ -459,6 +471,7 @@ func buy_word(in_game: bool):
 		render()
 
 func rescue():
+	if ranked_attempt:return
 	if busy or round==null or screen!="game" or round.status!="lost":return
 	var use_item: bool=player.state.rescue>0
 	if not use_item and player.state.coins<250:return
@@ -698,6 +711,9 @@ func frame(i: int,r: Rect2):
 			var q:=word_cell_rect(r,n,j)
 			world3d.ui_surface(q,Color("#fff2c8") if a.filled[j] else Color("#d3b681"),5,0.20)
 			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "·",22,DARK,0.49)
+	elif i>=round.slots and ranked_attempt:
+		panel(r,DARK)
+		label(r,"RANKED LOCKED",18,GOLD)
 	elif i>=round.slots:
 		var price := 2500 if round.slots==2 else 5000
 		button(r,"+ WORD  "+str(price),WOOD,func():buy_word(true),i==round.slots and player.state.coins>=price and round.status=="playing" and not busy and not leave_confirm and not more_boosters,20)
@@ -706,6 +722,7 @@ func frame(i: int,r: Rect2):
 		label(r,"COMPLETE",18,GOLD)
 
 func show_more():
+	if ranked_attempt:return
 	if busy or round==null or round.status!="playing" or leave_confirm:return
 	more_boosters=true
 	render()
@@ -759,7 +776,7 @@ func _unhandled_input(event: InputEvent):
 		tap(id)
 
 func game_screen():
-	header("DAILY PUZZLE" if daily_date>=0 else "LEVEL "+str(level_id))
+	header("RANKED LEVEL "+str(level_id) if ranked_attempt else ("DAILY PUZZLE" if daily_date>=0 else "LEVEL "+str(level_id)))
 	label(Rect2(20,100,500,30),"WORDS %d / %d  •  RESERVE %d/%d" %[round.completed,round.data.words.size(),round.reserve.size(),round.capacity],19,GOLD)
 	for i in range(4):
 		frame(i,word_frame_rect(i))
@@ -777,7 +794,7 @@ func game_screen():
 	var play := round.status=="playing" and not busy and not leave_confirm and not more_boosters
 	for i in range(4):
 		var k: String=["hint","extra","magnet","clear"][i]
-		var usable: bool=play and player.state[k]>0
+		var usable: bool=play and not ranked_attempt and player.state[k]>0
 		if k=="extra":usable=usable and round.capacity<6
 		if k=="clear":usable=usable and not round.reserve.is_empty()
 		if k=="hint":usable=usable and (hint_target=="" or not round.available(hint_target))
@@ -785,7 +802,7 @@ func game_screen():
 		world3d.ui_icon(k,Rect2(24+i*125,836,48,48),0.43)
 		world3d.ui_text(Rect2(75+i*125,831,60,58),"×"+str(int(player.state[k])),22,CREAM,0.40)
 
-	button(Rect2(20,898,235,42),"MORE TOOLS",WOOD,show_more,play,17)
+	button(Rect2(20,898,235,42),"MORE TOOLS",WOOD,show_more,play and not ranked_attempt,17)
 	button(Rect2(265,898,255,42),"CANCEL HAMMER" if hammer_mode else "LEAVE LEVEL",WOOD,cancel_hammer if hammer_mode else show_leave,play,17)
 	if more_boosters and round.status=="playing":
 		world3d.hud_depth=4.4
@@ -807,7 +824,7 @@ func game_screen():
 		world3d.ui_trophy(Rect2(224,315,92,70))
 		label(Rect2(45,390,450,40),"LEVEL COMPLETE!",28,GOLD)
 		label(Rect2(45,433,450,39),("DAILY REWARD +" +str(100+posmod(daily_date,5)*50) if daily_date>=0 else "+"+str(int(round.data.reward)+(0 if round.ever_reserved else 25))+" COINS") if credited else "REPLAY COMPLETE",24)
-		button(Rect2(75,475,390,65),"NEXT LEVEL" if daily_date<0 and level_id<10 else "HOME",COLS[2],func():start(level_id+1) if daily_date<0 and level_id<10 and level_id+1<=player.state.level else end_attempt(false))
+		button(Rect2(75,475,390,65),"NEXT LEVEL" if daily_date<0 and level_id<10 else "HOME",COLS[2],func():start(level_id+1,-1,ranked_attempt) if daily_date<0 and level_id<10 and level_id+1<=player.state.level else end_attempt(false))
 		if daily_date<0 and level_id<10:
 			button(Rect2(75,550,390,60),"HOME",COLS[0],func():end_attempt(false))
 	elif round.status=="lost":
@@ -815,9 +832,9 @@ func game_screen():
 		panel(Rect2(45,290,450,400),WOOD)
 		world3d.ui_icon("rescue",Rect2(240,301,60,60),0.45)
 		label(Rect2(45,362,450,36),"RESERVE FULL!",29,GOLD)
-		button(Rect2(75,400,390,65),"SECOND CHANCE" if player.state.rescue>0 else "RESCUE 250 COINS",COLS[3],rescue,player.state.rescue>0 or player.state.coins>=250)
+		button(Rect2(75,400,390,65),"SECOND CHANCE" if player.state.rescue>0 else "RESCUE 250 COINS",COLS[3],rescue,not ranked_attempt and (player.state.rescue>0 or player.state.coins>=250))
 		button(Rect2(75,480,390,65),"TRY AGAIN",COLS[2],func():end_attempt(true))
-		button(Rect2(75,560,390,54),"UNDO" if player.state.undo>0 and not undo_state.is_empty() else "HOME",COLS[0],use_undo if player.state.undo>0 and not undo_state.is_empty() else func():end_attempt(false))
+		button(Rect2(75,560,390,54),"UNDO" if not ranked_attempt and player.state.undo>0 and not undo_state.is_empty() else "HOME",COLS[0],use_undo if not ranked_attempt and player.state.undo>0 and not undo_state.is_empty() else func():end_attempt(false))
 
 func claim_bonus():
 	if player.claim_daily(player.now()):
@@ -1023,6 +1040,8 @@ func refresh_account_data():
 	var result:=await account.api("/api/profile")
 	if result.ok:verified_level=int(result.data.get("verifiedLevel",0))
 	var backup:=await account.api("/api/backup")
+	cloud_revision=-1
+	cloud_snapshot={}
 	if backup.ok:
 		cloud_revision=int(backup.data.get("revision",0))
 		var remote=backup.data.get("state")
@@ -1087,6 +1106,18 @@ func do_cloud():
 	account_busy=false
 	if screen=="account":render()
 
+# Ranked replay gives upgraded players access to the same two-frame rules.
+# Existing local proof evidence can still be submitted in sequence.
+func next_ranked_level() -> int:
+	for id in range(verified_level+1,11):
+		if not player.state.rank_proofs.get(str(id)) is Array:return id if id<=int(player.state.level) else 0
+	return 0
+
+func start_ranked():
+	if screen!="account" or account_busy or not account.signed_in():return
+	var target:=next_ranked_level()
+	if target>0:start(target,-1,true)
+
 func submit_proofs():
 	if account_busy or not account.signed_in():return
 	account_busy=true
@@ -1097,7 +1128,12 @@ func submit_proofs():
 		var moves=player.state.rank_proofs.get(str(i))
 		if not moves is Array:break
 		var result:=await account.api("/api/clear",HTTPClient.METHOD_POST,{"level":i,"campaignRevision":3,"moves":moves})
-		if not result.ok:break
+		if not result.ok:
+			# A rejected obsolete replay can be earned again. Network failures retain it.
+			if result.code==400:
+				player.state.rank_proofs.erase(str(i))
+				player.save()
+			break
 		verified_level=int(result.data.get("verifiedLevel",verified_level))
 		if verified_level<i:break
 	online_message="RESULTS VERIFIED" if verified_level>previous else "NO NEW VERIFIED RESULTS"
@@ -1122,6 +1158,8 @@ func account_screen():
 			label(Rect2(25,478,490,34),"CLOUD LEVEL "+str(int(cloud_snapshot.get("level",1))-1),18)
 		button(Rect2(35,525,470,60),"UPLOAD LOCAL SAVE",COLS[3],func():confirm_cloud("upload"),cloud_revision>=0 and not account_busy and cloud_pending=="",19)
 		button(Rect2(35,601,470,60),"RESTORE CLOUD SAVE",COLS[0],func():confirm_cloud("download"),not cloud_snapshot.is_empty() and not account_busy and cloud_pending=="",19)
+		var rank_target:=next_ranked_level()
+		button(Rect2(35,665,470,48),"RANKED LEVEL "+str(rank_target) if rank_target>0 else "NO RANKED LEVEL",COLS[2],start_ranked,rank_target>0 and not account_busy,19)
 		button(Rect2(35,758,470,60),"SIGN OUT",WOOD,disconnect_account,not account_busy)
 		if cloud_pending!="":
 			world3d.hud_depth=4.7
@@ -1140,7 +1178,7 @@ func account_screen():
 		label(Rect2(30,245,480,55),"GUEST MODE AVAILABLE",24,GOLD)
 		button(Rect2(35,375,470,85),"SIGN IN WITH GOOGLE",COLS[0],open_pair,not account_busy)
 	if cloud_pending=="":
-		if account.configured():label(Rect2(25,685,490,55),"CONNECTING..." if account_busy else (online_message if online_message!="" else account.status),19,GOLD)
+		if account.configured():label(Rect2(25,717 if account.signed_in() else 685,490,36 if account.signed_in() else 55),"CONNECTING..." if account_busy else (online_message if online_message!="" else account.status),19,GOLD)
 		button(Rect2(30,850,480,75),"BACK",WOOD,func():nav("profile"),not account_busy)
 
 func load_ranking():

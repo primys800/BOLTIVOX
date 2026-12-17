@@ -632,6 +632,57 @@ func ui_icon(key: String, rect: Rect2, offset: float=0.31):
 				var tooth:=box(n,Vector3(0.075,0.075,0.065),Vector3(cos(angle)*0.15,sin(angle)*0.15,0.12),navy,0.3)
 				tooth.rotation.z=angle
 			cylinder(n,0.052,0.025,Vector3(0,0,0.18),brass,0.4)
+		"music":
+			var note_color:=Color("#316c9d")
+			for x in [-0.115,0.105]:
+				var head:=cylinder(n,0.079,0.06,Vector3(x-0.035,-0.125,0.15),note_color,0.35)
+				polish(head,note_color,0.46,0.0,0.75)
+				box(n,Vector3(0.035,0.25,0.06),Vector3(x,0.005,0.15),note_color,0.25)
+			var beam:=box(n,Vector3(0.255,0.052,0.065),Vector3(-0.005,0.13,0.15),note_color,0.25)
+			beam.rotation.z=0.13
+		"sfx":
+			box(n,Vector3(0.10,0.16,0.085),Vector3(-0.115,0,0.14),navy,0.4)
+			var cone:=mesh(n,BoltMetalwork.beveled([Vector2(-6,-7),Vector2(5,-15),Vector2(5,15),Vector2(-6,7)],[],0.075,1.0),navy,Vector3(0,0,0.16),0.35)
+			polish(cone,navy,0.25,0.0)
+			for i in range(2):
+				for j in range(5):
+					var angle:=deg_to_rad(-45.0+float(j)*22.5)
+					var r:=0.10+float(i)*0.062
+					var dot:=cylinder(n,0.018,0.025,Vector3(0.045+cos(angle)*r,sin(angle)*r,0.19),Color("#427cb0"),0.3)
+					polish(dot,Color("#427cb0"),0.25,0.0)
+		"vibration":
+			var device:=mesh(n,rounded_mesh(19,33,4,0.09),navy,Vector3(0,0,0.14))
+			polish(device,navy,0.5,0.0)
+			var display:=mesh(n,rounded_mesh(14,23,2,0.025),Color("#71bac9"),Vector3(0,0.025,0.20))
+			polish(display,Color("#71bac9"),0.3,0.0,0.6)
+			for x in [-0.17,0.17]:
+				for y in [-0.08,0.08]:
+					var tick:=box(n,Vector3(0.032,0.085,0.035),Vector3(x,y,0.16),navy,0.3)
+					tick.rotation.z=0.28 if x*y>0 else -0.28
+		"quality":
+			var monitor:=mesh(n,rounded_mesh(34,24,4,0.075),navy,Vector3(0,0.025,0.14))
+			polish(monitor,navy,0.28,0.0)
+			var screen_face:=mesh(n,rounded_mesh(28,18,2,0.035),Color("#65aac9"),Vector3(0,0.025,0.19))
+			polish(screen_face,Color("#65aac9"),0.45,0.0,0.75)
+			box(n,Vector3(0.055,0.075,0.06),Vector3(0,-0.13,0.13),navy,0.35)
+			box(n,Vector3(0.20,0.035,0.065),Vector3(0,-0.17,0.13),navy,0.35)
+			text_mesh(n,"★",0.14,Vector3(0,-0.02,0.22),Color("#fff4cf"))
+		"reduced":
+			for i in range(3):
+				var line:=mesh(n,rounded_mesh(27-float(i)*5.0,3.5,1.4,0.04),navy,Vector3(-0.025-float(i)*0.025,-0.105+float(i)*0.10,0.13))
+				polish(line,navy,0.15,0.0)
+			var stop:=cylinder(n,0.078,0.055,Vector3(0.10,0.095,0.18),Color("#b34438"),0.25)
+			polish(stop,Color("#b34438"),0.4,0.0,0.7)
+		"language":
+			var globe:=cylinder(n,0.17,0.07,Vector3(0,0,0.14),Color("#427dac"),0.25)
+			polish(globe,Color("#427dac"),0.3,0.0,0.65)
+			text_mesh(n,"A",0.21,Vector3(-0.055,-0.05,0.19),Color("#fff4cf"))
+			text_mesh(n,"Я",0.15,Vector3(0.075,-0.13,0.21),Color("#fff4cf"))
+		"profile":
+			var head:=cylinder(n,0.085,0.065,Vector3(0,0.09,0.15),navy,0.3)
+			polish(head,navy,0.35,0.0)
+			var torso:=mesh(n,rounded_mesh(27,15,6,0.07),navy,Vector3(0,-0.10,0.14))
+			polish(torso,navy,0.3,0.0)
 		"magnet":
 			var tool:=Node3D.new()
 			n.add_child(tool)

@@ -525,6 +525,7 @@ func levels():
 		var c: Vector2=route[i]
 		var unlocked: bool=id<=int(player.state.level)
 		button(Rect2(c-Vector2(65,29),Vector2(130,58)),str(id)+(" ✓" if id<int(player.state.level) else (" PLAY" if unlocked else " LOCK")),COLS[i%6],func():start(id),unlocked,22)
+	world3d.workshop_progress(Rect2(70,834,400,12),maxi(0,int(player.state.level)-1),10)
 	button(Rect2(30,855,480,70),"HOME",WOOD,func():nav("home"))
 
 func buy(k: String,price: int,hours: int=0):
@@ -682,15 +683,18 @@ func game_screen():
 		button(Rect2(75,510,390,65),"LEAVE",COLS[3],confirm_leave)
 	if round.status=="won":
 		world3d.hud_depth=4.4
-		panel(Rect2(45,325,450,310),WOOD)
-		label(Rect2(45,340,450,70),"LEVEL COMPLETE!",32,GOLD)
-		label(Rect2(45,415,450,48),("DAILY REWARD +" +str(100+posmod(daily_date,5)*50) if daily_date>=0 else "+"+str(int(round.data.reward)+(0 if round.ever_reserved else 25))+" COINS") if credited else "REPLAY COMPLETE",24)
+		panel(Rect2(45,306,450,329),WOOD)
+		world3d.ui_trophy(Rect2(224,315,92,70))
+		label(Rect2(45,390,450,40),"LEVEL COMPLETE!",28,GOLD)
+		label(Rect2(45,433,450,39),("DAILY REWARD +" +str(100+posmod(daily_date,5)*50) if daily_date>=0 else "+"+str(int(round.data.reward)+(0 if round.ever_reserved else 25))+" COINS") if credited else "REPLAY COMPLETE",24)
 		button(Rect2(75,475,390,65),"NEXT LEVEL" if daily_date<0 and level_id<10 else "HOME",COLS[2],func():start(level_id+1) if daily_date<0 and level_id<10 and level_id+1<=player.state.level else end_attempt(false))
-		button(Rect2(75,550,390,60),"HOME",COLS[0],func():end_attempt(false))
+		if daily_date<0 and level_id<10:
+			button(Rect2(75,550,390,60),"HOME",COLS[0],func():end_attempt(false))
 	elif round.status=="lost":
 		world3d.hud_depth=4.4
 		panel(Rect2(45,290,450,400),WOOD)
-		label(Rect2(45,310,450,65),"RESERVE FULL!",34,GOLD)
+		world3d.ui_icon("rescue",Rect2(240,301,60,60),0.45)
+		label(Rect2(45,362,450,36),"RESERVE FULL!",29,GOLD)
 		button(Rect2(75,400,390,65),"SECOND CHANCE" if player.state.rescue>0 else "RESCUE 250 COINS",COLS[3],rescue,player.state.rescue>0 or player.state.coins>=250)
 		button(Rect2(75,480,390,65),"TRY AGAIN",COLS[2],func():end_attempt(true))
 		button(Rect2(75,560,390,54),"UNDO" if player.state.undo>0 and not undo_state.is_empty() else "HOME",COLS[0],use_undo if player.state.undo>0 and not undo_state.is_empty() else func():end_attempt(false))
@@ -980,8 +984,10 @@ func submit_proofs():
 func account_screen():
 	header("ACCOUNT & CLOUD")
 	if not account.configured():
-		label(Rect2(30,220,480,66),"ONLINE SERVICE NOT CONNECTED",22,GOLD)
-		label(Rect2(30,305,480,55),"GUEST MODE AVAILABLE",20)
+		world3d.avatar(int(player.state.profile.avatar),Rect2(200,155,140,140),COLS,0.44)
+		panel(Rect2(38,325,464,178),WOOD,20)
+		label(Rect2(48,337,444,65),"ONLINE SERVICE NOT CONNECTED",22,GOLD)
+		label(Rect2(48,407,444,55),"GUEST MODE AVAILABLE",20)
 	elif account.signed_in():
 		label(Rect2(30,118,480,38),"CONNECTED",24,GOLD)
 		label(Rect2(30,162,480,36),"VERIFIED LEVEL "+str(verified_level),19)
@@ -1011,7 +1017,7 @@ func account_screen():
 		label(Rect2(30,245,480,55),"GUEST MODE AVAILABLE",24,GOLD)
 		button(Rect2(35,375,470,85),"SIGN IN WITH GOOGLE",COLS[0],open_pair,not account_busy)
 	if cloud_pending=="":
-		label(Rect2(25,685,490,55),"CONNECTING..." if account_busy else (online_message if online_message!="" else account.status),19,GOLD)
+		if account.configured():label(Rect2(25,685,490,55),"CONNECTING..." if account_busy else (online_message if online_message!="" else account.status),19,GOLD)
 		button(Rect2(30,850,480,75),"BACK",WOOD,func():nav("profile"),not account_busy)
 
 func load_ranking():
@@ -1051,7 +1057,9 @@ func ranking_screen():
 			world3d.avatar(clampi(int(row.get("avatar",0)),0,7),Rect2(x+39,350-height+32,67,67),COLS,0.40)
 			world3d.ui_text(Rect2(x,350-height+95,145,28),String(row.nickname),17,CREAM,0.49)
 			label(Rect2(x,352,145,30),"LEVEL "+str(int(row.level)),16)
-		else:label(Rect2(x,300,145,40),"—",30)
+		else:
+			label(Rect2(x,300,145,40),"—",30)
+			if index==0:world3d.ui_trophy(Rect2(x+40,350-height-83,65,65))
 	if ranking_rows.size()>3:
 		for j in range(5):
 			var index:=3+ranking_page*5+j
@@ -1064,8 +1072,10 @@ func ranking_screen():
 			world3d.ui_text(Rect2(134,y,260,52),String(row.nickname),20,CREAM,0.40)
 			label(Rect2(400,y,100,52),str(int(row.level)),23,GOLD)
 	else:
-		label(Rect2(25,420,490,50),"NO ONLINE DATA" if not ranking_loaded else "NO VERIFIED PLAYERS",22,GOLD)
-		label(Rect2(25,475,490,48),"ONLINE SERVICE NOT CONNECTED" if not account.configured() else "REFRESH RANKING",18)
+		panel(Rect2(30,410,480,180),WOOD,18)
+		world3d.ui_icon("ranking",Rect2(235,418,70,70),0.36)
+		label(Rect2(35,491,470,42),"NO ONLINE DATA" if not ranking_loaded else "NO VERIFIED PLAYERS",22,GOLD)
+		label(Rect2(35,538,470,38),"ONLINE SERVICE NOT CONNECTED" if not account.configured() else "REFRESH RANKING",18)
 	button(Rect2(30,688,100,47),"<",WOOD,func():turn_ranking(-1),ranking_page>0 and not account_busy)
 	button(Rect2(140,688,260,47),"REFRESH RANKING",COLS[0],load_ranking,account.configured() and not account_busy,17)
 	button(Rect2(410,688,100,47),">",WOOD,func():turn_ranking(1),3+(ranking_page+1)*5<ranking_rows.size() and not account_busy)

@@ -505,12 +505,11 @@ func ui_icon(key: String, rect: Rect2, offset: float=0.31):
 				var height:=0.11+float(i)*0.08
 				box(n,Vector3(0.087,height,0.06),Vector3(-0.13+float(i)*0.13,-0.15+height/2,0.12),navy,0.4)
 		"shop":
-			box(n,Vector3(0.30,0.20,0.08),Vector3(0,-0.035,0.13),navy,0.3)
-			var handle:=TorusMesh.new()
-			handle.inner_radius=0.083
-			handle.outer_radius=0.12
-			var ring:=mesh(n,handle,steel,Vector3(0,0.09,0.13),0.5)
-			ring.rotation.x=PI/2
+			box(n,Vector3(0.30,0.22,0.12),Vector3(0,-0.055,0.14),Color("#784a26"),0.25)
+			for i in range(5):
+				var stripe:=box(n,Vector3(0.064,0.13,0.15),Vector3(-0.128+float(i)*0.064,0.105,0.15),Color("#d64135") if i%2==0 else Color("#fff0c2"))
+				stripe.rotation.x=0.18
+			box(n,Vector3(0.12,0.14,0.025),Vector3(0.015,-0.07,0.212),Color("#63b0d4"),0.15)
 		"coin":
 			cylinder(n,0.16,0.065,Vector3(0,0,0.13),brass,0.65)
 			text_mesh(n,"B",0.24,Vector3(0,-0.08,0.18),navy)
@@ -520,9 +519,7 @@ func ui_icon(key: String, rect: Rect2, offset: float=0.31):
 			for x in [-0.10,0.10]:
 				box(n,Vector3(0.05,0.23,0.025),Vector3(x,-0.04,0.20),brass,0.55)
 		"ranking":
-			cylinder(n,0.12,0.13,Vector3(0,0.06,0.12),Color("#fff0ad"),0.52)
-			box(n,Vector3(0.06,0.18,0.06),Vector3(0,-0.06,0.12),navy)
-			box(n,Vector3(0.23,0.055,0.06),Vector3(0,-0.15,0.12),navy)
+			trophy(n,Vector3(0,0.015,0.16),0.43)
 		"settings":
 			cylinder(n,0.12,0.09,Vector3(0,0,0.12),navy,0.3)
 			for i in range(8):
@@ -798,7 +795,7 @@ func build_logo(parent: Node3D,pos: Vector3,factor: float=1.0) -> Node3D:
 	var rim:=mesh(sign,rounded_mesh(478,139,24,0.16),Color("#dba848"),Vector3(0,0,0.13))
 	polish(rim,Color("#dba848"),0.4,0.95)
 	var face:=mesh(sign,rounded_mesh(458,119,18,0.16),Color("#8a4b24"),Vector3(0,0,0.22))
-	wood_finish(face,Color("#965326"))
+	wood_finish(face,Color("#512912"))
 	for x in [-2.09,2.09]:
 		for y in [-0.45,0.45]:
 			var cap:=cylinder(sign,0.076,0.07,Vector3(x,y,0.35),Color("#eac167"),0.5)
@@ -812,14 +809,17 @@ func build_logo(parent: Node3D,pos: Vector3,factor: float=1.0) -> Node3D:
 			var washer:=cylinder(sign,0.258,0.18,Vector3(x,0.08,0.40),Color("#a66016"),0.45)
 			polish(washer,Color("#c08025"),0.4,0.92)
 			var head:=cylinder(sign,0.213,0.10,Vector3(x,0.08,0.53),Color("#efcb66"),0.55)
-			polish(head,Color("#dce5eb"),0.65,0.0)
+			polish(head,Color("#e6eef5"),0.58,0.0)
 			for angle in [0.0,PI/2]:
 				var slot:=box(sign,Vector3(0.27,0.051,0.024),Vector3(x,0.08,0.594),Color("#48515a"))
 				slot.rotation.z=angle
 		else:
 			if not logo_meshes.has(c):logo_meshes[c]=BoltMetalwork.logo_letter(c)
-			var letter:=mesh(sign,logo_meshes[c],Color("#ffd16b"),Vector3(x,0.08,0.43))
-			polish(letter,Color("#ffd16b"),0.75,0.95)
+			var outline_letter:=mesh(sign,logo_meshes[c],Color("#371c0d"),Vector3(x,0.06,0.39))
+			outline_letter.scale=Vector3(1.09,1.07,1.0)
+			polish(outline_letter,Color("#371c0d"),0.0,0.0)
+			var letter:=mesh(sign,logo_meshes[c],Color("#ffcf42"),Vector3(x,0.08,0.46))
+			polish(letter,Color("#ffcf42"),0.45,1.0)
 
 	var blue_rim:=mesh(sign,rounded_mesh(396,42,11,0.12),Color("#dba848"),Vector3(0,-0.59,0.34))
 	polish(blue_rim,Color("#dba848"),0.22,0.85)
@@ -851,3 +851,39 @@ func make_icon(colors: Array):
 		for k in range(2):
 			screw(piece,Vector3(float(2*k-1)*0.78,0,0.14),"WORD".substr((i+k)%4,1),false)
 	build_logo(decor,Vector3(0,0.0,2.0),0.94)
+
+# Sculpted cup and handles for the ranking and victory screens.
+func trophy(parent: Node3D, pos: Vector3, size: float=1.0) -> Node3D:
+	var n:=Node3D.new()
+	parent.add_child(n)
+	n.position=pos
+	n.scale=Vector3.ONE*size
+	var cup:=CylinderMesh.new()
+	cup.top_radius=0.32
+	cup.bottom_radius=0.16
+	cup.height=0.39
+	cup.radial_segments=32
+	var bowl:=mesh(n,cup,Color("#ffd76e"),Vector3(0,0.16,0),0.55)
+	polish(bowl,Color("#ffd76e"),0.25,0.92)
+	for side in [-1.0,1.0]:
+		var ring:=TorusMesh.new()
+		ring.inner_radius=0.105
+		ring.outer_radius=0.18
+		var handle:=mesh(n,ring,Color("#e2a33b"),Vector3(side*0.30,0.17,0),0.45)
+		handle.rotation.x=PI/2
+		polish(handle,Color("#e2a33b"),0.2,0.92)
+	box(n,Vector3(0.13,0.26,0.13),Vector3(0,-0.12,0),Color("#d79a2a"),0.6)
+	var base:=box(n,Vector3(0.55,0.13,0.38),Vector3(0,-0.28,0),Color("#70501e"),0.25)
+	polish(base,Color("#bd7933"),0.15,0.65)
+	return n
+
+func ui_trophy(rect: Rect2):
+	var center:=point(rect.get_center(),hud_depth+0.50)
+	return trophy(panel_nodes,center,minf(rect.size.x,rect.size.y)*0.012)
+
+func workshop_progress(rect: Rect2,done: int,total: int):
+	var c:=rect.get_center()
+	ui_surface(rect,Color("#30251d"),8,0.10)
+	var fraction:=clampf(float(done)/maxf(1.0,float(total)),0.0,1.0)
+	if fraction>0.0:
+		ui_surface(Rect2(rect.position+Vector2(4,4),Vector2(maxf(8,(rect.size.x-8)*fraction),rect.size.y-8)),Color("#4ba93e"),5,0.22)

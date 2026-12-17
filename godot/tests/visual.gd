@@ -84,6 +84,13 @@ func run():
 	scene.start(1)
 	check_board(scene)
 	await capture(scene,"07-level-01")
+	var screw_id: String=scene.round.data.solution[0]
+	scene.world3d.mark_hint(screw_id,true)
+	await capture(scene,"16-hint-ring")
+	scene.world3d.fly_letter(screw_id,String(scene.round.by_id[screw_id].letter),Vector2(270,180))
+	Engine.time_scale=0.12
+	await capture(scene,"17-unscrew-effect")
+	Engine.time_scale=1.0
 	scene.player.state.level=10
 	scene.start(10)
 	check_board(scene)

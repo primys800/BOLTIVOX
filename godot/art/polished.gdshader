@@ -23,8 +23,8 @@ void fragment() {
  float rim = smoothstep(0.79,1.0,edge)*face;
  col = mix(col,vec3(0.92,0.97,1.0),gleam*0.42*glint);
  col = mix(col,base_color.rgb*1.26,rim*0.22);
- vec3 brass = mix(vec3(0.38,0.13,0.018),vec3(1.0,0.74,0.24),upper);
+ vec3 brass = mix(vec3(0.72,0.31,0.025),vec3(1.0,0.87,0.42),upper);
  brass = mix(brass,vec3(1.0,0.95,0.63),glint*0.85);
- brass *= mix(0.55,1.0,face);
+ brass *= mix(0.45,1.0,face);
  ALBEDO = clamp(mix(col,brass,gold),vec3(0.0),vec3(0.95));
 }

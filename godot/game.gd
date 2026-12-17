@@ -623,7 +623,7 @@ func home():
 	home_tile(Rect2(192,769,155,98),"ACHIEVEMENTS","ranking",COLS[1],func():nav("stats"))
 	home_tile(Rect2(359,769,155,98),"SETTINGS","settings",COLS[0],func():nav("settings"))
 	button(Rect2(30,882,480,46),"PROFILE  •  "+("Google" if account.signed_in() and player.state.profile.nickname=="Guest" else str(player.state.profile.nickname)),WOOD,func():nav("profile"),true,19)
-	label(Rect2(20,934,500,20),"Version +str(ProjectSettings.get_setting("application/config/version")),16)
+	label(Rect2(20,934,500,20),"Version "+str(ProjectSettings.get_setting("application/config/version")),16)
 
 func levels():
 	header("WORKSHOP MAP")

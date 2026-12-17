@@ -77,12 +77,21 @@ def hero():
     slab("Oak foundation",(0,0,0),(4.8,3.35,.32),oak,.21)
     slab("Violet layer",(0,0,.26),(4.5,3.04,.29),purple,.21)
     slab("Upper oak board",(0,0,.52),(4.2,2.85,.32),oak,.19)
-    # Four separate machined lobes joined by a center piece, with real bevels.
-    slab("Silver cross horizontal",(0,0,.85),(3.22,1.49,.32),silver,.22)
-    slab("Silver cross vertical",(0,0,.85),(1.55,2.24,.32),silver,.22)
-    for x in [-1.08,1.08]:
-        for y in [-.67,.67]:
-            cyl("Rounded silver lobe",(x,y,.85),.52,.32,silver,.09)
+    # One watertight machined plate: no overlapping coplanar faces.
+    # Rounded outline wraps around four screw locations and a scalloped waist.
+    outline=[(-1.58,-.68),(-1.52,-1.02),(-1.24,-1.19),(-.87,-1.19),(-.57,-.96),(-.36,-.86),(.36,-.86),(.57,-.96),(.87,-1.19),(1.24,-1.19),(1.52,-1.02),(1.58,-.68),(1.43,-.27),(1.30,0),(1.43,.27),(1.58,.68),(1.52,1.02),(1.24,1.19),(.87,1.19),(.57,.96),(.36,.86),(-.36,.86),(-.57,.96),(-.87,1.19),(-1.24,1.19),(-1.52,1.02),(-1.58,.68),(-1.43,.27),(-1.30,0),(-1.43,-.27)]
+    rounded=[]
+    for i,p in enumerate(outline):
+        a=Vector(outline[i-1]);b=Vector(p);c=Vector(outline[(i+1)%len(outline)])
+        u=b.lerp(a,.30);v=b.lerp(c,.30)
+        for j in range(6):
+            t=j/5; q=(1-t)**2*u+2*t*(1-t)*b+t*t*v
+            rounded.append(tuple(q))
+    n=len(rounded);verts=[(x,y,z) for z in (.69,1.01) for x,y in rounded]
+    faces=[tuple(reversed(range(n))),tuple(range(n,2*n))]
+    faces.extend((i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n))
+    mesh=bpy.data.meshes.new("Single continuous plate");mesh.from_pydata(verts,[],faces);mesh.update()
+    plate=bpy.data.objects.new("Machined silver plate",mesh);bpy.context.collection.objects.link(plate);finish(plate,"Machined silver plate",silver,.055)
     for i,(x,y) in enumerate([(-1.08,.67),(1.08,.67),(-1.08,-.67),(1.08,-.67)]):screw(x,y,1.02,colors[i],"WORD"[i],silver,ink)
     for x in [-1.82,1.82]:
         for y in [-1.14,1.14]:

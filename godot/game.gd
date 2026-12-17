@@ -25,6 +25,9 @@ var timer_label: MeshInstance3D
 var hybrid_ui: Control
 var hybrid_timer: Label
 var hybrid_atlas: Texture2D
+var blender_controls: Texture2D
+const BLENDER_CONTROLS_PATH="res://art/hybrid/home_controls.webp"
+const BLENDER_CONTROL_REGIONS={"play":Rect2(0,0,324,100),"coin":Rect2(328,0,72,72)}
 const HYBRID_ATLAS_PATH="res://art/hybrid/home_atlas.webp"
 const HYBRID_REGIONS={
 	"hero":Rect2(0,0,940,770),"play":Rect2(0,776,500,160),
@@ -95,6 +98,8 @@ func _ready():
 	hybrid_ui.hide()
 	if ResourceLoader.exists(HYBRID_ATLAS_PATH):
 		hybrid_atlas=load(HYBRID_ATLAS_PATH) as Texture2D
+	if ResourceLoader.exists(BLENDER_CONTROLS_PATH):
+		blender_controls=load(BLENDER_CONTROLS_PATH) as Texture2D
 	apply_settings()
 	var display:=TextureRect.new()
 	display.texture=viewport3d.get_texture()
@@ -664,8 +669,13 @@ func hybrid_sprite(key: String,r: Rect2) -> TextureRect:
 	var sprite:=TextureRect.new()
 	hybrid_ui.add_child(sprite)
 	var texture:=AtlasTexture.new()
-	texture.atlas=hybrid_atlas
-	texture.region=HYBRID_REGIONS[key]
+	if blender_controls!=null and BLENDER_CONTROL_REGIONS.has(key):
+		texture.atlas=blender_controls
+		texture.region=BLENDER_CONTROL_REGIONS[key]
+		sprite.name="Blender_"+key
+	else:
+		texture.atlas=hybrid_atlas
+		texture.region=HYBRID_REGIONS[key]
 	texture.filter_clip=true
 	sprite.texture=texture
 	sprite.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -757,6 +767,8 @@ func hybrid_home():
 	hybrid_click(Rect2(486,8,44,48),func():nav("shop"),plus_coin)
 	var play_rect:=Rect2(119,441,302,92)
 	var play_art:=hybrid_sprite("play",play_rect)
+	if blender_controls!=null:
+		hybrid_text(Rect2(145,453,65,66),"▶",34)
 	hybrid_text(Rect2(213,453,186,66),loc("PLAY")+" "+str(int(player.state.level)) if player.state.level<=10 else loc("REPLAY LEVELS"),31)
 	hybrid_click(play_rect,func():start(int(player.state.level)) if player.state.level<=10 else nav("levels"),play_art)
 	var names: Array=["LEVELS","SHOP","DAILY BONUS","SETTINGS"]

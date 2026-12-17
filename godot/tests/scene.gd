@@ -238,6 +238,10 @@ func run():
 			check(scene.hybrid_ui.visible and scene.hybrid_ui.get_child_count()>20,"hybrid home renders independent atlas sprites and live labels")
 			check(is_instance_valid(scene.hybrid_timer) and scene.hybrid_timer.text==scene.life_text(),"hybrid home live life counter")
 			check(scene.hybrid_atlas.get_width()==944 and scene.hybrid_atlas.get_height()==1788,"hybrid atlas dimensions")
+			check(scene.blender_controls!=null,"Blender home controls asset imported")
+			for key in ["play","coin"]:
+				var sprite=scene.hybrid_ui.get_node_or_null("Blender_"+key)
+				check(sprite is TextureRect and sprite.texture is AtlasTexture and sprite.texture.atlas==scene.blender_controls,"Blender rendered "+key+" actually used")
 		else:
 			check(scene.world3d.panel_nodes.get_child_count()>0,"3D HUD "+page)
 			check(not scene.hybrid_ui.visible,"hybrid art hidden outside home or when atlas unavailable")

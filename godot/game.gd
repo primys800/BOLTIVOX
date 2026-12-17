@@ -515,6 +515,29 @@ func loc(value: String) -> String:
 func panel(r: Rect2,c: Color,radius: int = 15):
 	return world3d.ui_surface(r,c,float(radius))
 
+# Shallow, dark-rimmed wells are distinct from raised navigation buttons.
+func socket(r: Rect2, filled: bool, danger: bool=false):
+	var root:=Node3D.new()
+	world3d.panel_nodes.add_child(root)
+	root.position=BoltWorld3D.point(r.get_center(),world3d.hud_depth+0.20)
+	var width:=r.size.x
+	var height:=r.size.y
+	var radius:=minf(width,height)*0.26
+	var rim_color:=Color("#bd7c38") if danger else Color("#b99257")
+	var rim:=world3d.mesh(root,world3d.rounded_mesh(width,height,radius,0.09),rim_color,Vector3.ZERO)
+	world3d.polish(rim,rim_color,0.24,0.65)
+	var inner_color:=Color("#a9382c") if danger else (Color("#fff1cc") if filled else Color("#66472f"))
+	var well:=world3d.mesh(root,world3d.rounded_mesh(width-5,height-5,maxf(1.0,radius-2.5),0.065),inner_color,Vector3(0,0,0.055))
+	world3d.polish(well,inner_color,0.12 if filled else 0.0,0.0)
+	if filled:
+		var tile:=world3d.mesh(root,world3d.rounded_mesh(width-9,height-9,maxf(1.0,radius-4.0),0.06),inner_color,Vector3(0,0,0.103))
+		world3d.polish(tile,inner_color,0.22,0.0)
+
+# A common machined plaque for the in-game modal family.
+func dialog_shell(r: Rect2, accent: Color):
+	panel(r,Color("#68442e"),24)
+	world3d.ui_surface(Rect2(r.position+Vector2(12,12),Vector2(r.size.x-24,54)),accent,17,0.025)
+
 func label(r: Rect2,text: String,fs: int=24,c: Color=CREAM) -> MeshInstance3D:
 	return world3d.ui_text(r,loc(text),fs,c)
 
@@ -700,7 +723,8 @@ func shop():
 			x=150
 			y=475
 		panel(Rect2(x,y,240,155),Color("#e9cfa0"),20)
-		world3d.ui_icon(key,Rect2(x+82,y+3,76,76),0.36)
+		world3d.ui_surface(Rect2(x+12,y+7,216,70),Color("#65442e"),15,0.025)
+		world3d.ui_icon(key,Rect2(x+82,y+3,76,76),0.43)
 		var title: String=item[0]
 		if shop_page==0:title+="  ×"+str(int(player.state[key]))
 		label(Rect2(x+5,y+76,230,28),title,22,Color("#302018"))
@@ -739,15 +763,17 @@ func shop():
 func frame(i: int,r: Rect2):
 	if i < round.active.size():
 		var a: Dictionary = round.active[i]
-		panel(r,COLS[i],14)
-		for x in [r.position.x+13,r.end.x-13]:
-			world3d.cylinder(world3d.panel_nodes,0.062,0.045,BoltWorld3D.point(Vector2(x,r.position.y+13),world3d.hud_depth+0.24),GOLD,0.6)
-		world3d.ui_text(Rect2(r.position+Vector2(23,1),Vector2(r.size.x-46,30)),a.word,23,CREAM)
+		panel(r,Color("#b47c40"),14)
+		world3d.ui_surface(Rect2(r.position+Vector2(4,3),Vector2(r.size.x-8,27)),COLS[i],9,0.04)
+		for x in [r.position.x+15,r.end.x-15]:
+			var rivet:=world3d.cylinder(world3d.panel_nodes,0.052,0.045,BoltWorld3D.point(Vector2(x,r.position.y+15),world3d.hud_depth+0.27),GOLD,0.6)
+			world3d.polish(rivet,GOLD,0.45,0.8)
+		world3d.ui_text(Rect2(r.position+Vector2(23,1),Vector2(r.size.x-46,30)),a.word,23,CREAM,0.42)
 		var n: int = a.word.length()
 		for j in range(n):
 			var q:=word_cell_rect(r,n,j)
-			world3d.ui_surface(q,Color("#fff5d8") if a.filled[j] else Color("#d8bc87"),5,0.20)
-			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "·",22,DARK,0.49)
+			socket(q,a.filled[j])
+			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "·",22,DARK if a.filled[j] else Color("#e8c48c"),0.49)
 	elif i>=round.slots and ranked_attempt:
 		panel(r,DARK)
 		label(r,"RANKED LOCKED",18,GOLD)
@@ -825,12 +851,13 @@ func game_screen():
 		var r:=reserve_cell_rect(round.capacity,i)
 		var filled: bool=i<round.reserve.size()
 		var danger: bool=i==round.capacity-1
-		var tint:=Color("#a94031") if danger else (Color("#fff0c8") if filled else Color("#53351f"))
-		world3d.ui_surface(r,tint,17,0.20)
+		socket(r,filled,danger)
 		world3d.ui_text(r,round.reserve[i] if filled else ("!" if danger else "·"),23,DARK if filled and not danger else CREAM,0.49)
 	var play := round.status=="playing" and not busy and not leave_confirm and not more_boosters
-	panel(Rect2(22,742,496,65),WOOD,20)
-	label(Rect2(30,749,480,47),"WORKSHOP TOOLS",23,GOLD)
+	panel(Rect2(22,742,496,65),Color("#5d3b28"),20)
+	world3d.ui_icon("hammer",Rect2(39,750,44,44),0.42)
+	world3d.ui_icon("settings",Rect2(457,750,44,44),0.42)
+	label(Rect2(89,749,362,47),"WORKSHOP TOOLS",23,GOLD)
 	for i in range(4):
 		var k: String=["hint","extra","magnet","clear"][i]
 		var usable: bool=play and not ranked_attempt and player.state[k]>0
@@ -847,21 +874,22 @@ func game_screen():
 	button(Rect2(265,898,255,42),"CANCEL HAMMER" if hammer_mode else "LEAVE LEVEL",WOOD,cancel_hammer if hammer_mode else show_leave,play,17)
 	if more_boosters and round.status=="playing":
 		world3d.hud_depth=4.4
-		panel(Rect2(45,318,450,350),WOOD)
-		label(Rect2(45,325,450,52),"WORKSHOP TOOLS",27,GOLD)
+		dialog_shell(Rect2(45,318,450,350),Color("#385e79"))
+		label(Rect2(60,331,420,48),"WORKSHOP TOOLS",27,CREAM)
 		for i in range(3):
 			var key: String=["undo","shuffle","hammer"][i]
 			button(Rect2(72,385+i*64,396,56),key.to_upper()+"  ×"+str(int(player.state[key])),COLS[i],func():choose_tool(key),player.state[key]>0 and (key!="undo" or not undo_state.is_empty()),20)
 		button(Rect2(72,589,396,55),"BACK",WOOD,hide_more)
 	if leave_confirm and round.status=="playing":
 		world3d.hud_depth=4.4
-		panel(Rect2(45,325,450,300),WOOD)
-		label(Rect2(50,345,440,90),"Leave? One life may be lost.",22)
+		dialog_shell(Rect2(45,325,450,300),Color("#96543a"))
+		world3d.ui_icon("lives",Rect2(246,340,48,48),0.43)
+		label(Rect2(50,392,440,40),"Leave? One life may be lost.",22)
 		button(Rect2(75,435,390,65),"KEEP PLAYING",COLS[2],hide_leave)
 		button(Rect2(75,510,390,65),"LEAVE",COLS[3],confirm_leave)
 	if round.status=="won":
 		world3d.hud_depth=4.4
-		panel(Rect2(45,306,450,329),WOOD)
+		dialog_shell(Rect2(45,306,450,329),Color("#468044"))
 		world3d.ui_trophy(Rect2(224,315,92,70))
 		label(Rect2(45,390,450,40),"LEVEL COMPLETE!",28,GOLD)
 		label(Rect2(45,433,450,39),("DAILY REWARD +" +str(100+posmod(daily_date,5)*50) if daily_date>=0 else "+"+str(int(round.data.reward)+(0 if round.ever_reserved else 25))+" COINS") if credited else "REPLAY COMPLETE",24)
@@ -870,7 +898,7 @@ func game_screen():
 			button(Rect2(75,550,390,60),"HOME",COLS[0],func():end_attempt(false))
 	elif round.status=="lost":
 		world3d.hud_depth=4.4
-		panel(Rect2(45,290,450,400),WOOD)
+		dialog_shell(Rect2(45,290,450,400),Color("#9c4438"))
 		world3d.ui_icon("rescue",Rect2(240,301,60,60),0.45)
 		label(Rect2(45,362,450,36),"RESERVE FULL!",29,GOLD)
 		button(Rect2(75,400,390,65),"SECOND CHANCE" if player.state.rescue>0 else "RESCUE 250 COINS",COLS[3],rescue,not ranked_attempt and (player.state.rescue>0 or player.state.coins>=250))
@@ -959,8 +987,9 @@ func settings_screen():
 		var display: String=("ON" if value else "OFF") if value is bool else str(value)+("%" if value is int or value is float else "")
 		if key=="language":display="УКРАЇНСЬКА" if value=="uk" else "ENGLISH"
 		var y:=135+i*94
-		panel(Rect2(30,y,480,82),WOOD)
-		label(Rect2(35,y,285,82),item[0],22)
+		panel(Rect2(30,y,480,82),Color("#6e4b33"))
+		world3d.ui_icon("settings",Rect2(42,y+17,48,48),0.42)
+		label(Rect2(96,y,213,82),item[0],22)
 		button(Rect2(320,y+7,180,68),display,COLS[i],func():cycle_setting(key))
 	label(Rect2(30,711,480,45),"Version "+str(ProjectSettings.get_setting("application/config/version")),25,GOLD)
 	button(Rect2(30,768,480,60),"PROFILE",COLS[1],func():nav("profile"))
@@ -1023,7 +1052,8 @@ func profile_screen():
 		button(Rect2(279,835,235,75),"CANCEL",COLS[3],func():nav("profile"))
 		return
 	button(Rect2(40,368,460,58),"EDIT NAME",COLS[0],begin_name)
-	label(Rect2(30,438,480,36),"CHOOSE AVATAR",21,GOLD)
+	world3d.ui_surface(Rect2(36,436,468,40),Color("#b08449"),12,0.04)
+	world3d.ui_text(Rect2(40,438,460,36),loc("CHOOSE AVATAR"),21,DARK,0.40)
 	for j in range(8):
 		var pos:=Vector2(42+(j%4)*117,482+(j/4)*115)
 		var choice:=j
@@ -1293,7 +1323,7 @@ func ranking_screen():
 			if index>=ranking_rows.size():break
 			var row: Dictionary=ranking_rows[index]
 			var y:=390+j*58
-			panel(Rect2(25,y,490,52),Color("#dec391"))
+			panel(Rect2(25,y,490,52),Color("#dec391") if j%2==0 else Color("#efd6a9"))
 			label(Rect2(29,y,52,52),str(int(row.rank)),20,DARK)
 			world3d.avatar(clampi(int(row.get("avatar",0)),0,7),Rect2(85,y+4,44,44),COLS,0.40)
 			world3d.ui_text(Rect2(134,y,260,52),String(row.nickname),20,DARK,0.40)

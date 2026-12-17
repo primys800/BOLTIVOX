@@ -506,13 +506,13 @@ func show_screen(page: String, colors: Array):
 		# A raised demonstration jig in the center of the workshop.
 		var jig:=Node3D.new()
 		decor.add_child(jig)
-		jig.position=point(Vector2(270,340),0.10)
-		jig.rotation=Vector3(-0.19,0.16,-0.10)
-		var foundation:=mesh(jig,rounded_mesh(397,270,38,0.27),Color("#4d2917"),Vector3.ZERO)
+		jig.position=point(Vector2(270,343),0.10)
+		jig.rotation=Vector3(-0.13,0.12,-0.075)
+		var foundation:=mesh(jig,rounded_mesh(397,244,38,0.27),Color("#4d2917"),Vector3.ZERO)
 		wood_finish(foundation,Color("#80502a"))
-		var edge:=mesh(jig,rounded_mesh(383,256,35,0.12),Color("#cf9c4c"),Vector3(0,0,0.17))
+		var edge:=mesh(jig,rounded_mesh(383,230,35,0.12),Color("#cf9c4c"),Vector3(0,0,0.17))
 		polish(edge,Color("#cf9c4c"),0.2,0.9)
-		var table:=mesh(jig,rounded_mesh(365,238,30,0.14),Color("#926533"),Vector3(0,0,0.25))
+		var table:=mesh(jig,rounded_mesh(365,216,30,0.14),Color("#926533"),Vector3(0,0,0.25))
 		wood_finish(table,Color("#a57442"))
 		for x in [-1.6,1.6]:
 			for y in [-0.77,0.77]:
@@ -542,7 +542,7 @@ func show_screen(page: String, colors: Array):
 					var index:=group.find(b)
 					var v: Vector2=geo.holes[index]
 					screw(n,Vector3(v.x*SCALE_PX,-v.y*SCALE_PX,0.105),String(b.letter),false)
-		build_logo(decor,point(Vector2(270,154),1.8),1.0)
+		build_logo(decor,point(Vector2(270,143),1.8),0.86)
 
 # Rounded rectangles are actual polygonal solids with separate brass rims and caps.
 func rounded_outline(width: float, height: float, radius: float) -> Array:

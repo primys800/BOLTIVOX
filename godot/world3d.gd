@@ -31,6 +31,8 @@ var thread_mesh: ArrayMesh
 var primitive_cache: Dictionary = {}
 var logo_meshes: Dictionary = {}
 var ornament_meshes: Dictionary = {}
+var text_mesh_cache: Dictionary = {}
+var collision_cache: Dictionary = {}
 
 static func point(p: Vector2, z: float=0.0) -> Vector3:
 	return Vector3((p.x-270.0)*SCALE_PX,(480.0-p.y)*SCALE_PX,z)
@@ -62,6 +64,7 @@ func box(parent: Node3D, size: Vector3, pos: Vector3, color: Color, metal: float
 	if not primitive_cache.has(key):
 		var m:=BoxMesh.new()
 		m.size=size
+		if primitive_cache.size()>=384:primitive_cache.clear()
 		primitive_cache[key]=m
 	return mesh(parent,primitive_cache[key],color,pos,metal)
 
@@ -73,18 +76,38 @@ func cylinder(parent: Node3D,r: float,depth: float,pos: Vector3,color: Color,met
 		m.bottom_radius=r
 		m.height=depth
 		m.radial_segments=24
+		if primitive_cache.size()>=384:primitive_cache.clear()
 		primitive_cache[key]=m
 	var n:=mesh(parent,primitive_cache[key],color,pos,metal)
 	n.rotation.x=PI/2
 	return n
 
+# Meshes are immutable after caching. A changing label swaps resources rather
+# than modifying shared glyph geometry, including joker donor exchanges.
+func glyph_mesh(value: String, size: float) -> TextMesh:
+	var key: String=JSON.stringify([value,size])
+	if not text_mesh_cache.has(key):
+		var m:=TextMesh.new()
+		m.text=value
+		m.font_size=64
+		m.pixel_size=size/64.0
+		m.depth=0.035
+		if text_mesh_cache.size()>=256:text_mesh_cache.clear()
+		text_mesh_cache[key]=m
+	return text_mesh_cache[key]
+
 func text_mesh(parent: Node3D, value: String, size: float, pos: Vector3, color: Color) -> MeshInstance3D:
-	var m := TextMesh.new()
-	m.text=value
-	m.font_size=64
-	m.pixel_size=size/64.0
-	m.depth=0.035
-	return mesh(parent,m,color,pos,0.15)
+	return mesh(parent,glyph_mesh(value,size),color,pos,0.15)
+
+func replace_glyph(n: MeshInstance3D, value: String):
+	if not is_instance_valid(n) or not n.mesh is TextMesh:return
+	var old: TextMesh=n.mesh
+	if old.text==value:return
+	n.mesh=glyph_mesh(value,old.pixel_size*64.0)
+	if n.has_meta("fit_width"):
+		var width: float=n.mesh.get_aabb().size.x
+		var fit: float=n.get_meta("fit_width")
+		n.scale.x=minf(1.0,fit/maxf(width,0.001))
 
 func setup():
 	thread_mesh=BoltMetalwork.thread()
@@ -196,10 +219,18 @@ func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool, kind: int
 	cylinder(n,0.245,0.075,Vector3(0,0,0),Color("#e6ad39"),0.62)
 	cylinder(n,0.202,0.10,Vector3(0,0,0.075),Color("#bcd6ed") if icy else Color("#dde5e8"),0.48)
 	cylinder(n,0.169,0.014,Vector3(0,0,0.133),Color("#ffe18b") if kind==BoltRound.JOKER else (Color("#e0f1ff") if icy else Color("#f4efde")),0.05)
-	for i in range(6):
-		var angle := float(i)*TAU/6
-		var notch := box(n,Vector3(0.027,0.043,0.015),Vector3(cos(angle)*0.206,sin(angle)*0.206,0.117),Color("#75644e"),0.3)
-		notch.rotation.z=angle-PI/2
+	# Same six machined notches and transforms, one surface instead of six draws.
+	if not ornament_meshes.has("screw_notches"):
+		var source:=BoxMesh.new()
+		source.size=Vector3(0.027,0.043,0.015)
+		var builder:=SurfaceTool.new()
+		builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in range(6):
+			var angle:=float(i)*TAU/6
+			builder.append_from(source,0,Transform3D(Basis(Vector3.BACK,angle-PI/2),Vector3(cos(angle)*0.206,sin(angle)*0.206,0.117)))
+		ornament_meshes["screw_notches"]=builder.commit()
+	var notches:=mesh(n,ornament_meshes["screw_notches"],Color("#75644e"),Vector3.ZERO,0.3)
+	notches.name="MachinedNotches"
 	var shaft:=Node3D.new()
 	n.add_child(shaft)
 	shaft.name="ThreadedShaft"
@@ -212,12 +243,14 @@ func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool, kind: int
 	face.name="Letter"
 	face.material_override=flat_material(Color("#38291e"),false)
 	face.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var bevel_ring:=TorusMesh.new()
-	bevel_ring.inner_radius=0.167
-	bevel_ring.outer_radius=0.205
-	bevel_ring.rings=24
-	bevel_ring.ring_segments=10
-	var lip:=mesh(n,bevel_ring,Color("#aab9c5"),Vector3(0,0,0.132),0.55,0.36)
+	if not ornament_meshes.has("screw_bevel"):
+		var bevel_ring:=TorusMesh.new()
+		bevel_ring.inner_radius=0.167
+		bevel_ring.outer_radius=0.205
+		bevel_ring.rings=24
+		bevel_ring.ring_segments=10
+		ornament_meshes["screw_bevel"]=bevel_ring
+	var lip:=mesh(n,ornament_meshes["screw_bevel"],Color("#aab9c5"),Vector3(0,0,0.132),0.55,0.36)
 	lip.rotation.x=PI/2
 	polish(lip,Color("#adbfcb"),0.45,0.0)
 	if kind in [BoltRound.LOCK,BoltRound.COLOR_LOCK]:
@@ -298,13 +331,16 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 		if mode=="hinge":
 			cylinder(p,0.31,0.06,Vector3.ZERO,Color("#b98b4c"),0.55)
 		var collision := CollisionShape3D.new()
-		var convex := ConvexPolygonShape3D.new()
-		var pts := PackedVector3Array()
-		for pt in geometry.outline:
-			for z in [-0.09,0.09]:
-				pts.append(Vector3(pt.x*SCALE_PX,-pt.y*SCALE_PX,z))
-		convex.points=pts
-		collision.shape=convex
+		var shape_key: String=descriptor.shape
+		if not collision_cache.has(shape_key):
+			var convex:=ConvexPolygonShape3D.new()
+			var pts:=PackedVector3Array()
+			for pt in geometry.outline:
+				for z in [-0.09,0.09]:
+					pts.append(Vector3(pt.x*SCALE_PX,-pt.y*SCALE_PX,z))
+			convex.points=pts
+			collision_cache[shape_key]=convex
+		collision.shape=collision_cache[shape_key]
 		p.add_child(collision)
 		remaining[p]=0
 		for i in range(bolts.size()):
@@ -491,7 +527,9 @@ func rounded_outline(width: float, height: float, radius: float) -> Array:
 
 func rounded_mesh(width: float,height: float,radius: float,depth: float) -> ArrayMesh:
 	var key: String="%.3f:%.3f:%.3f:%.3f"%[width,height,radius,depth]
-	if not hud_mesh_cache.has(key):hud_mesh_cache[key]=BoltMetalwork.beveled(rounded_outline(width,height,radius),[],depth,minf(4.0,minf(width,height)*0.08))
+	if not hud_mesh_cache.has(key):
+		if hud_mesh_cache.size()>=384:hud_mesh_cache.clear()
+		hud_mesh_cache[key]=BoltMetalwork.beveled(rounded_outline(width,height,radius),[],depth,minf(4.0,minf(width,height)*0.08))
 	return hud_mesh_cache[key]
 
 func ui_surface(rect: Rect2, color: Color, radius: float=15.0, depth_offset: float=0.0) -> Node3D:
@@ -515,14 +553,13 @@ func ui_text(rect: Rect2, value: String, fs: int, color: Color, offset: float=0.
 	# Fit very long labels without clipping narrow buttons.
 	var width:=n.mesh.get_aabb().size.x
 	var max_width:=maxf(0.1,(rect.size.x-8)*SCALE_PX)
+	n.set_meta("fit_width",max_width)
 	if width>max_width:
 		n.scale.x=max_width/width
 	return n
 
 func set_ui_text(n: MeshInstance3D, value: String):
-	if is_instance_valid(n) and n.mesh is TextMesh:
-		var t: TextMesh=n.mesh
-		if t.text!=value:t.text=value
+	replace_glyph(n,value)
 
 func ui_icon(key: String, rect: Rect2, offset: float=0.31):
 	var n:=Node3D.new()
@@ -642,10 +679,12 @@ func mark_hint(id: String, reduced: bool=false):
 	hinted=null
 	if not screw_by_id.has(id):return
 	var n: Node3D=screw_by_id[id]
-	var ring:=TorusMesh.new()
-	ring.inner_radius=0.24
-	ring.outer_radius=0.28
-	hinted=mesh(n,ring,Color("#fff36d"),Vector3(0,0,0.20),0.1)
+	if not ornament_meshes.has("hint_ring"):
+		var ring:=TorusMesh.new()
+		ring.inner_radius=0.24
+		ring.outer_radius=0.28
+		ornament_meshes["hint_ring"]=ring
+	hinted=mesh(n,ornament_meshes["hint_ring"],Color("#fff36d"),Vector3(0,0,0.20),0.1)
 	hinted.rotation.x=PI/2
 	hinted.material_override=flat_material(Color("#fff36d"),false,0.1)
 	hinted.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -726,8 +765,7 @@ func refresh_specials(round: BoltRound):
 						part.material_override=material
 		var face:=n.get_node_or_null("Letter") as MeshInstance3D
 		if is_instance_valid(face) and face.mesh is TextMesh and kind!=BoltRound.JOKER:
-			var t: TextMesh=face.mesh
-			if t.text!=b.letter:t.text=b.letter
+			replace_glyph(face,b.letter)
 		var lock_badge:=n.get_node_or_null("LockBadge") as Node3D
 		if is_instance_valid(lock_badge):lock_badge.visible=not round.lock_met(b)
 

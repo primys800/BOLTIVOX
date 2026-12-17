@@ -126,6 +126,11 @@ func run():
 	scene.start(10)
 	check_board(scene)
 	await capture(scene,"08-level-10")
+	var draws: int=scene.viewport3d.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	# 0.28 software-render baseline: 1265. Enforce a real improvement.
+	if draws<=0 or draws>=1200:
+		push_error("FAIL level 10 draw budget: "+str(draws))
+		failed=true
 	var real_reserve: Array=scene.round.reserve.duplicate()
 	scene.round.reserve.assign(["A","B","C","D"])
 	scene.render()

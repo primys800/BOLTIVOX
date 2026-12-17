@@ -58,6 +58,16 @@ func run():
 	var pegs: MultiMeshInstance3D=scene.world3d.decor.get_node("PegHoleBatch")
 	check(pegs.multimesh.instance_count==120,"peg holes use one instanced mesh")
 	check(scene.viewport3d.render_target_update_mode==SubViewport.UPDATE_ALWAYS,"physical game continuously renders")
+	var first_head: Node3D=scene.world3d.screw_by_id.values()[0]
+	var notches: MeshInstance3D=first_head.get_node("MachinedNotches")
+	check(notches.mesh is ArrayMesh and notches.mesh.get_surface_count()==1,"six notches merged into one surface")
+	var test_a: MeshInstance3D=scene.world3d.text_mesh(scene.world3d.effects,"A",0.245,Vector3.ZERO,Color.WHITE)
+	var test_b: MeshInstance3D=scene.world3d.text_mesh(scene.world3d.effects,"A",0.245,Vector3.ZERO,Color.WHITE)
+	check(test_a.mesh==test_b.mesh,"identical glyph geometry shared")
+	scene.world3d.set_ui_text(test_a,"B")
+	check(test_a.mesh.text=="B" and test_b.mesh.text=="A","changing glyph does not mutate other labels")
+	test_a.queue_free()
+	test_b.queue_free()
 	var first: String=scene.round.data.solution[0]
 	var initial_size: int=scene.round.removed.size()
 	var slot_a: Rect2=scene.reserve_cell_rect(5,0)
@@ -247,6 +257,33 @@ func run():
 	scene.world3d.celebration(Vector2(270,350),false)
 	check(scene.world3d.effects.get_child_count()==before_fx+24,"3D celebration particle models")
 	scene.world3d.clear_board()
+	scene.round=null
+	scene.screen="home"
+	scene.render()
+	await process_frame
+	await process_frame
+	var baseline_nodes:=get_node_count()
+	var baseline_orphans:=int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var peak_resources:=0
+	var stress_data: Dictionary=scene.load_level(10)
+	for i in range(12):
+		scene.screen="shop"
+		scene.render()
+		var stress_round:=BoltRound.new(stress_data)
+		scene.world3d.make_board(stress_round,10,scene.COLS,{})
+		scene.world3d.refresh_specials(stress_round)
+		check(scene.world3d.screw_by_id.size()==stress_data.bolts.size(),"stress board complete "+str(i))
+		await process_frame
+		peak_resources=maxi(peak_resources,int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)))
+		scene.world3d.clear_board()
+		scene.screen="home"
+		scene.render()
+		await process_frame
+		await process_frame
+		check(get_node_count()<=baseline_nodes+2,"repeated screen/board cleanup "+str(i))
+	check(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))<=baseline_orphans+2,"stress has no accumulating orphan nodes")
+	check(scene.world3d.text_mesh_cache.size()<=256 and scene.world3d.primitive_cache.size()<=384 and scene.world3d.hud_mesh_cache.size()<=384,"bounded geometry caches")
+	print("STRESS nodes="+str(get_node_count())+" baseline="+str(baseline_nodes)+" resources_peak="+str(peak_resources)+" memory_static="+str(OS.get_static_memory_usage()))
 	scene.queue_free()
 	await process_frame
 	quit(1 if failures>0 else 0)

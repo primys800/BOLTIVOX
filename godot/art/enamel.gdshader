@@ -22,17 +22,17 @@ void fragment() {
  float band=exp(-wide_pos*wide_pos)*face;
  float thin=exp(-thin_pos*thin_pos)*face;
  float rim=smoothstep(0.72,1.0,max(abs(p.x),abs(p.y)));
- float brushed=sin((local_pos.x+local_pos.y*0.29)*280.0)*0.012;
+ float brushed=sin((local_pos.x+local_pos.y*0.29)*180.0)*0.004;
  float mask=0.0;
  if(accent_mode>1.5){ mask=smoothstep(-0.04,0.04,p.x); }
  else if(accent_mode>0.5){mask=smoothstep(0.51,0.70,abs(p.x));}
  vec3 pigment=mix(base_color.rgb,accent_color.rgb,mask);
- vec3 col=pigment*(0.42+0.33*body+0.16*upper+brushed);
- col=mix(col,vec3(0.84,0.92,0.98),band*0.24+thin*0.35);
+ vec3 col=pigment*(0.53+0.34*body+0.19*upper+brushed);
+ col=mix(col,vec3(0.84,0.92,0.98),band*0.18+thin*0.25);
  col=mix(col,pigment*0.60,rim*face*0.30);
- col*=mix(0.48,1.0,face);
+ col*=mix(0.60,1.0,face);
  ALBEDO=clamp(col,vec3(0.0),vec3(0.85));
  METALLIC=0.09;
- ROUGHNESS=0.28;
+ ROUGHNESS=0.24;
  SPECULAR=0.42;
 }

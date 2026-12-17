@@ -3,6 +3,9 @@ class_name BoltLocale
 
 const UK = {
   "WORKSHOP": "МАЙСТЕРНЯ",
+  "PLAY": "ГРАТИ",
+  "MAGNET": "МАГНІТ",
+  "DAILY BONUS": "ЩОДЕННИЙ БОНУС",
   "LEVELS": "РІВНІ",
   "SHOP": "МАГАЗИН",
   "RANKING": "РЕЙТИНГ",

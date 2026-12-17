@@ -561,6 +561,10 @@ func panel(r: Rect2,c: Color,radius: int = 15):
 
 # Shallow, dark-rimmed wells are distinct from raised navigation buttons.
 func socket(r: Rect2, filled: bool, danger: bool=false):
+	if screen=="game":
+		var tint:=Color("#9a3020") if danger else (Color("#ffd77f") if filled else Color("#4b2618"))
+		world3d.workshop_hud(r,tint,minf(r.size.x,r.size.y)*0.25,0.20,2 if filled and not danger else 1)
+		return
 	var root:=Node3D.new()
 	world3d.panel_nodes.add_child(root)
 	root.position=BoltWorld3D.point(r.get_center(),world3d.hud_depth+0.20)
@@ -1019,7 +1023,7 @@ func frame(i: int,r: Rect2):
 		for j in range(n):
 			var q:=word_cell_rect(r,n,j)
 			socket(q,true)
-			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "_",20,DARK,0.57)
+			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "·",23,Color("#342315"),0.57)
 	elif i>=round.slots and ranked_attempt:
 		panel(r,DARK)
 		label(r,"RANKED LOCKED",18,GOLD)
@@ -1122,7 +1126,7 @@ func game_screen():
 	world3d.mark_hint(hint_target if round.status=="playing" else "",bool(player.state.settings.reduced))
 
 	world3d.ui_surface(Rect2(45,737,450,80),Color("#8c4c26"),24)
-	world3d.ui_text(Rect2(62,739,416,23),loc("WORDS %d / %d  •  RESERVE %d/%d" %[round.completed,round.data.words.size(),round.reserve.size(),round.capacity]),17,CREAM,0.42)
+	world3d.ui_text(Rect2(62,739,416,23),loc("RESERVE")+"  "+str(round.reserve.size())+"/"+str(round.capacity),17,CREAM,0.42)
 	for i in range(round.capacity):
 		var r:=reserve_cell_rect(round.capacity,i)
 		var filled: bool=i<round.reserve.size()
@@ -1148,7 +1152,7 @@ func game_screen():
 		var r:=Rect2(12+i*74,826,68,64)
 		var tint: Color=[COLS[0],COLS[0],COLS[3],COLS[4],COLS[1],COLS[2],COLS[0]][i]
 		touch_target(r,func():use_booster(k),usable)
-		world3d.ui_button_face(r,tint if usable else Color("#645344"),0.10)
+		world3d.ui_button_face(r,tint if usable else tint.lerp(Color("#4b382d"),0.48),0.10)
 		world3d.ui_icon(k,Rect2(r.position+Vector2(10,5),Vector2(48,48)),0.43)
 		var counter:=Rect2(r.end-Vector2(28,23),Vector2(28,23))
 		world3d.ui_surface(counter,Color("#6a3b26"),11,0.48)

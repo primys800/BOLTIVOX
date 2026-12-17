@@ -64,14 +64,14 @@ void fragment() {
   col=pigment*(.56+.36*inset+.17*facets+.14*upper);
   float line=exp(-pow((abs(p.y)-.80)*28.0,2.0));
   float inner=exp(-pow((abs(p.y)-.68)*21.0,2.0));
-  col=mix(col,vec3(.86,.95,1.0),line*.48*face);
-  col=mix(col,pigment*1.45+vec3(.10),inner*.22*face);
+  col=mix(col,pigment*.72+vec3(.23,.26,.30),line*.60*face);
+  col=mix(col,pigment*1.14+vec3(.035),inner*.27*face);
   col=mix(col,vec3(.93,.98,1.0),band*.10+thin*.19);
   detail=0.0;
  }
  col=mix(col,pigment*.43,detail*safe_mask*face*.65);
- col=mix(col,vec3(.72,.82,.92),annulus*face*.67);
- ALBEDO=clamp(col,vec3(0.0),vec3(0.96));
+ col=mix(col,vec3(.72,.82,.92),annulus*face*(figure_style==10 ? .30 : .67));
+ ALBEDO=clamp(col,vec3(0.0),vec3(figure_style==10 ? .78 : .96));
  METALLIC=0.08;
  ROUGHNESS=0.19;
  SPECULAR=0.50;

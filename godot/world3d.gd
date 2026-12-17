@@ -26,6 +26,8 @@ var workshop_backdrop: MeshInstance3D
 var gear_art: Texture2D
 var screw_art: Texture2D
 var toolbar_art: Texture2D
+const WORKSHOP_HUD=preload("res://art/workshop_hud.gdshader")
+var workshop_hud_cache: Dictionary={}
 const WORKSHOP_ART_PATH="res://art/hybrid/game_workshop.webp"
 const LOGO_ART_PATH="res://art/hybrid/game_logo.webp"
 var camera: Camera3D
@@ -775,7 +777,35 @@ func rendered_game_logo(rect: Rect2):
 		return n
 	return build_logo(panel_nodes,point(rect.get_center(),hud_depth-0.05),0.40)
 
+# Independent rounded HUD surfaces. Only gameplay uses this skin; existing home
+# and secondary menus retain their previous rendering until their own redesign.
+func workshop_hud(rect: Rect2,tint: Color,radius: float,offset: float=0.0,style: int=0) -> MeshInstance3D:
+	var n:=MeshInstance3D.new()
+	var q:=QuadMesh.new()
+	q.size=rect.size*SCALE_PX
+	n.mesh=q
+	var key:=str(rect.size)+str(tint)+str(radius)+str(style)
+	if not workshop_hud_cache.has(key):
+		var material:=ShaderMaterial.new()
+		material.shader=WORKSHOP_HUD
+		material.set_shader_parameter("size_px",rect.size)
+		material.set_shader_parameter("radius_px",radius)
+		material.set_shader_parameter("base_color",tint)
+		material.set_shader_parameter("style",style)
+		if workshop_hud_cache.size()>=192:workshop_hud_cache.clear()
+		workshop_hud_cache[key]=material
+	n.material_override=workshop_hud_cache[key]
+	n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	panel_nodes.add_child(n)
+	n.position=point(rect.get_center(),hud_depth+offset+0.20)
+	return n
+
 func ui_button_face(rect: Rect2,tint: Color,offset: float=0.10) -> Node3D:
+	if decor_page=="game":
+		var n:=workshop_hud(rect,tint,minf(20.0,minf(rect.size.x,rect.size.y)*0.29),offset,0)
+		n.name="RenderedButtonFace"
+		n.set_meta("rendered_button",true)
+		return n
 	# Leave tiny +/- and narrow utility buttons on their existing rounded geometry.
 	if rect.size.x<40 or rect.size.y<28:
 		return ui_surface(rect,tint,17,offset)
@@ -824,6 +854,12 @@ func rendered_hud_icon(key: String,rect: Rect2,offset: float) -> Node3D:
 	return node
 
 func ui_surface(rect: Rect2, color: Color, radius: float=15.0, depth_offset: float=0.0) -> Node3D:
+	if decor_page=="game":
+		var style:=0
+		if color.r>color.b*1.35 and color.r<0.75:style=1
+		if color.r>0.78 and color.g>0.65 and color.b<0.7:style=2
+		if color.r>0.65 and absf(color.r-color.b)<0.16 and color.b>0.70:style=3
+		return workshop_hud(rect,color,radius,depth_offset,style)
 	var n:=Node3D.new()
 	panel_nodes.add_child(n)
 	n.position=point(rect.get_center(),hud_depth+depth_offset)

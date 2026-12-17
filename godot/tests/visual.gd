@@ -1,0 +1,70 @@
+extends SceneTree
+
+var output := ""
+var failed := false
+
+func _initialize():
+	call_deferred("run")
+
+func capture(scene: Node, name: String):
+	for i in range(4):
+		await process_frame
+		await RenderingServer.frame_post_draw
+	var image: Image=scene.viewport3d.get_texture().get_image()
+	if image==null or image.get_width()!=540 or image.get_height()!=960:
+		push_error("FAIL visual image "+name)
+		failed=true
+		return
+	var colors: Dictionary={}
+	for x in range(0,540,18):
+		for y in range(0,960,18):
+			var c:=image.get_pixel(x,y)
+			colors[Vector3i(int(c.r*15),int(c.g*15),int(c.b*15))]=true
+	if colors.size()<20:
+		push_error("FAIL blank or uniform image "+name)
+		failed=true
+	if image.save_png(output.path_join(name+".png"))!=OK:
+		push_error("FAIL write PNG "+name)
+		failed=true
+	print("VISUAL "+name+" colors="+str(colors.size()))
+
+func run():
+	output=OS.get_environment("BOLTIVOX_VISUAL_DIR")
+	if output=="":
+		push_error("FAIL no visual directory")
+		quit(1)
+		return
+	DirAccess.make_dir_recursive_absolute(output)
+	create_timer(120.0).timeout.connect(func():
+		push_error("FAIL visual watchdog")
+		quit(1))
+	var scene=load("res://main.tscn").instantiate()
+	root.add_child(scene)
+	await process_frame
+	if not is_instance_valid(scene.world3d):
+		quit(1)
+		return
+	scene.player.state.settings.music=0
+	scene.player.state.settings.sfx=0
+	scene.player.state.settings.reduced=true
+	scene.apply_settings()
+	scene.nav("home")
+	await capture(scene,"01-home")
+	scene.nav("shop")
+	await capture(scene,"02-shop")
+	scene.nav("levels")
+	await capture(scene,"03-map")
+	scene.nav("profile")
+	await capture(scene,"04-profile")
+	scene.nav("ranking")
+	await capture(scene,"05-ranking-offline")
+	scene.nav("daily")
+	await capture(scene,"06-daily")
+	scene.start(1)
+	await capture(scene,"07-level-01")
+	scene.player.state.level=10
+	scene.start(10)
+	await capture(scene,"08-level-10")
+	scene.queue_free()
+	await process_frame
+	quit(1 if failed else 0)

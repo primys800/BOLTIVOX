@@ -257,6 +257,7 @@ func after_action():
 		if credited and daily_date<0 and not round.ever_reserved:player.grant_coins(25)
 		player.record_result(true,round.completed,round.removed.size(),not round.ever_reserved,int(round.data.reward)>=150 and attempt_boosts==0)
 		result_recorded=true
+		world3d.celebration(Vector2(270,350),bool(player.state.settings.reduced))
 		if daily_date<0 and start_slots==2 and attempt_boosts==0 and round.slots==2:
 			player.record_proof(level_id,journal)
 		audio.effect("win")
@@ -551,14 +552,16 @@ func shop():
 	for i in range(items.size()):
 		var item: Array=items[i]
 		var key: String=item[1]
-		var y:=164+i*78
-		panel(Rect2(25,y,490,70),WOOD)
-		world3d.ui_icon(key,Rect2(30,y+5,60,60))
+		var x:=25+(i%2)*250
+		var y:=164+(i/2)*164
+		panel(Rect2(x,y,240,155),WOOD,20)
+		world3d.ui_icon(key,Rect2(x+85,y+6,70,70),0.36)
 		var title: String=item[0]
 		if shop_page==0:title+="  ×"+str(int(player.state[key]))
-		label(Rect2(92,y,240,70),title,20)
+		label(Rect2(x+5,y+76,230,28),title,19)
 		var enabled: bool=player.state.coins>=item[2] and (key!="word" or player.state.slots<4) and (key!="lives" or player.state.lives<5)
-		button(Rect2(340,y+4,165,62),"OWNED" if key=="word" and player.state.slots>=4 else ("FULL" if key=="lives" and player.state.lives>=5 else str(item[2])),COLS[i%6],func():buy(item[1],item[2],item[3]),enabled,20)
+		button(Rect2(x+17,y+106,206,41),"OWNED" if key=="word" and player.state.slots>=4 else ("FULL" if key=="lives" and player.state.lives>=5 else str(item[2])),COLS[i%6],func():buy(item[1],item[2],item[3]),enabled,20)
+		world3d.ui_icon("coin",Rect2(x+24,y+112,29,29),0.46)
 	button(Rect2(30,850,480,75),"HOME",WOOD,func():nav("home"))
 
 func frame(i: int,r: Rect2):

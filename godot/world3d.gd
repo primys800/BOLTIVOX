@@ -23,6 +23,7 @@ var hud_mesh_cache: Dictionary = {}
 var plate_mesh_cache: Dictionary = {}
 var material_cache: Dictionary = {}
 var thread_mesh: ArrayMesh
+var primitive_cache: Dictionary = {}
 
 static func point(p: Vector2, z: float=0.0) -> Vector3:
 	return Vector3((p.x-270.0)*SCALE_PX,(480.0-p.y)*SCALE_PX,z)
@@ -47,17 +48,23 @@ func mesh(parent: Node3D, resource: Mesh, color: Color, pos: Vector3, metal: flo
 	return n
 
 func box(parent: Node3D, size: Vector3, pos: Vector3, color: Color, metal: float=0.0) -> MeshInstance3D:
-	var m := BoxMesh.new()
-	m.size=size
-	return mesh(parent,m,color,pos,metal)
+	var key: String="box:"+str(size)
+	if not primitive_cache.has(key):
+		var m:=BoxMesh.new()
+		m.size=size
+		primitive_cache[key]=m
+	return mesh(parent,primitive_cache[key],color,pos,metal)
 
 func cylinder(parent: Node3D,r: float,depth: float,pos: Vector3,color: Color,metal: float=0.0) -> MeshInstance3D:
-	var m := CylinderMesh.new()
-	m.top_radius=r
-	m.bottom_radius=r
-	m.height=depth
-	m.radial_segments=32
-	var n := mesh(parent,m,color,pos,metal)
+	var key: String="cyl:%.4f:%.4f"%[r,depth]
+	if not primitive_cache.has(key):
+		var m:=CylinderMesh.new()
+		m.top_radius=r
+		m.bottom_radius=r
+		m.height=depth
+		m.radial_segments=24
+		primitive_cache[key]=m
+	var n:=mesh(parent,primitive_cache[key],color,pos,metal)
 	n.rotation.x=PI/2
 	return n
 
@@ -361,9 +368,11 @@ func show_screen(page: String, colors: Array):
 		return
 	if page=="home":
 		# A wooden sign with a separate brass surround and raised letter meshes.
+		workshop_props()
 		var sign:=Node3D.new()
 		decor.add_child(sign)
-		sign.position=point(Vector2(270,185),0.5)
+		sign.name="BoltivoxLogo"
+		sign.position=point(Vector2(270,191),0.5)
 		var outline:=rounded_outline(478,145,22)
 		mesh(sign,solid(outline,0.25),Color("#44271b"),Vector3.ZERO,0.1)
 		mesh(sign,solid(rounded_outline(466,133,20),0.10),Color("#dfaa4b"),Vector3(0,0,0.16),0.58)
@@ -380,14 +389,23 @@ func show_screen(page: String, colors: Array):
 				cylinder(sign,0.176,0.09,Vector3(x,0.13,0.44),Color("#f8d774"),0.65)
 				box(sign,Vector3(0.23,0.046,0.018),Vector3(x,0.13,0.495),Color("#7b4b20"),0.32)
 			else:
-				text_mesh(sign,c,0.55,Vector3(x,0.0,0.37),Color("#ffdf87"))
-		box(sign,Vector3(3.58,0.38,0.12),Vector3(0,-0.56,0.32),Color("#255473"),0.25)
-		text_mesh(sign,"SCREW WORD PUZZLE",0.21,Vector3(0,-0.62,0.40),Color("#f8e6b2"))
+				var raised:=text_mesh(sign,c,0.55,Vector3(x,0.0,0.37),Color("#ffdf87"))
+				var letters: TextMesh=raised.mesh
+				letters.depth=0.085
+				var gold: StandardMaterial3D=raised.material_override
+				gold.metallic=0.55
+				gold.roughness=0.26
+				gold.emission_enabled=true
+				gold.emission=Color("#a77525")
+				gold.emission_energy_multiplier=0.18
+		mesh(sign,solid(rounded_outline(372,43,10),0.13),Color("#d4a14c"),Vector3(0,-0.56,0.30),0.6)
+		mesh(sign,solid(rounded_outline(360,35,8),0.12),Color("#255473"),Vector3(0,-0.56,0.39),0.25)
+		text_mesh(sign,"SCREW WORD PUZZLE",0.21,Vector3(0,-0.62,0.49),Color("#f8e6b2"))
 		for i in range(3):
 			var n:=Node3D.new()
 			decor.add_child(n)
 			n.position=point(Vector2(270,326+i*49),0.5+i*0.20)
-			n.rotation.z=deg_to_rad(float([-16,13,-5][i]))
+			n.rotation=Vector3(deg_to_rad(-6.0),deg_to_rad(float([-12,9,-7][i])),deg_to_rad(float([-16,13,-5][i])))
 			var geo:=BoltShapes.geometry(["cross","diamond","zigzag"][i])
 			mesh(n,plate_geometry(["cross","diamond","zigzag"][i]),colors[i],Vector3.ZERO,0.32)
 			for j in range(geo.holes.size()):
@@ -420,6 +438,9 @@ func ui_surface(rect: Rect2, color: Color, radius: float=15.0, depth_offset: flo
 	mesh(n,rounded_mesh(width,height,radius,0.14),color.darkened(0.50),Vector3(0,-0.035,-0.03),0.15)
 	mesh(n,rounded_mesh(width,height,radius,0.10),Color("#d9a34d"),Vector3(0,0,0.06),0.55)
 	mesh(n,rounded_mesh(maxf(2,width-5),maxf(2,height-5),maxf(1,radius-2),0.12),color,Vector3(0,0,0.13),0.16,0.27)
+	if width>85 and height>45:
+		var highlight:=box(n,Vector3((width-24)*SCALE_PX,0.018,0.012),Vector3(0,(height/2-8)*SCALE_PX,0.198),color.lightened(0.32),0.1)
+		highlight.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
 
 func ui_text(rect: Rect2, value: String, fs: int, color: Color, offset: float=0.29) -> MeshInstance3D:
@@ -498,9 +519,31 @@ func ui_icon(key: String, rect: Rect2, offset: float=0.31):
 			bulb.height=0.23
 			mesh(n,bulb,Color("#fff5aa"),Vector3(0,0.04,0.14),0.05)
 			box(n,Vector3(0.105,0.10,0.07),Vector3(0,-0.10,0.13),navy,0.3)
+		"hammer":
+			var tool:=Node3D.new()
+			n.add_child(tool)
+			tool.position=Vector3(0,0,0.15)
+			tool.rotation.z=-0.45
+			box(tool,Vector3(0.085,0.34,0.10),Vector3(0,-0.05,0),Color("#92512d"))
+			box(tool,Vector3(0.30,0.13,0.16),Vector3(0,0.12,0),steel,0.65)
+		"undo":
+			text_mesh(n,"↶",0.36,Vector3(0,-0.10,0.14),navy)
+		"shuffle":
+			for i in range(2):
+				var tile:=box(n,Vector3(0.17,0.22,0.065),Vector3(-0.075+float(i)*0.15,0,0.14+float(i)*0.045),Color("#49a4d4") if i==0 else Color("#a16cce"),0.25)
+				tile.rotation.z=float(i*2-1)*0.30
+				text_mesh(tile,"A" if i==0 else "B",0.12,Vector3(0,-0.04,0.045),Color("#fff4c9"))
+		"extra","word":
+			box(n,Vector3(0.33,0.24,0.055),Vector3(0,0,0.12),navy,0.25)
+			for i in range(2):
+				box(n,Vector3(0.12,0.16,0.035),Vector3(-0.075+0.15*i,0,0.17),Color("#fff1cb"),0.1)
+			text_mesh(n,"+" if key=="extra" else "A",0.14,Vector3(0.075,-0.045,0.20),navy)
+		"lives","rescue":
+			heart_model(n,Vector3(0,0.02,0.13),Color("#e94f4b"))
+		"infinite":
+			text_mesh(n,"∞",0.36,Vector3(0,-0.09,0.14),navy)
 		_:
-			var symbol: String={"extra":"+","lives":"+","infinite":"∞","rescue":"★","word":"A","undo":"↶","shuffle":"⇄","hammer":"T"}.get(key,"+")
-			text_mesh(n,symbol,0.32,Vector3(0,-0.10,0.13),navy)
+			text_mesh(n,"+",0.32,Vector3(0,-0.10,0.13),navy)
 	return n
 
 func mark_hint(id: String):
@@ -581,3 +624,63 @@ func avatar(index: int, rect: Rect2, colors: Array, offset: float=0.36) -> Node3
 		box(n,Vector3(0.28,0.08,0.065),Vector3(0,-0.25,0.20),c,0.2)
 		text_mesh(n,str(index+1),0.09,Vector3(0,-0.28,0.25),gold)
 	return n
+
+func heart_model(parent: Node3D,pos: Vector3,color: Color):
+	var heart: Array=[Vector2(0,14),Vector2(-15,0),Vector2(-17,-7),Vector2(-13,-13),Vector2(-6,-15),Vector2(0,-10),Vector2(6,-15),Vector2(13,-13),Vector2(17,-7),Vector2(15,0)]
+	mesh(parent,solid(heart,0.08),color,pos,0.16,0.25)
+
+func workshop_props():
+	# Real meshes behind the interactive home screen: vise, shelves, jars and hand tools.
+	for x in [52,488]:
+		var rail:=box(decor,Vector3(0.16,3.05,0.17),point(Vector2(x,315),-0.44),Color("#a76c3e"))
+		for y in [173,451]:
+			cylinder(rail,0.046,0.035,Vector3(0,(315-y)*0.01,0.11),Color("#d4b078"),0.5)
+	for y in [286,456]:
+		box(decor,Vector3(5.02,0.15,0.45),point(Vector2(270,y),-0.33),Color("#8c542c"))
+	for i in range(4):
+		var x:=float([38,92,448,502][i])
+		var jar:=Node3D.new()
+		decor.add_child(jar)
+		jar.position=point(Vector2(x,419),-0.07)
+		var body:=CylinderMesh.new()
+		body.top_radius=0.19
+		body.bottom_radius=0.18
+		body.height=0.45
+		body.radial_segments=16
+		mesh(jar,body,Color(["#477b84","#af8542","#729357","#946a9b"][i]),Vector3.ZERO,0.15)
+		box(jar,Vector3(0.30,0.22,0.02),Vector3(0,0,0.18),Color("#e4c794"))
+		var lid:=CylinderMesh.new()
+		lid.top_radius=0.21
+		lid.bottom_radius=0.21
+		lid.height=0.075
+		mesh(jar,lid,Color("#c6b19a"),Vector3(0,0.25,0),0.58)
+	var wrench:=Node3D.new()
+	decor.add_child(wrench)
+	wrench.position=point(Vector2(55,337),0.04)
+	wrench.rotation.z=-0.35
+	box(wrench,Vector3(0.10,0.58,0.10),Vector3.ZERO,Color("#b2c5cb"),0.72)
+	var ring:=TorusMesh.new()
+	ring.inner_radius=0.08
+	ring.outer_radius=0.16
+	var end:=mesh(wrench,ring,Color("#dce4e8"),Vector3(0,0.32,0),0.7)
+	end.rotation.x=PI/2
+	var driver:=Node3D.new()
+	decor.add_child(driver)
+	driver.position=point(Vector2(485,337),0.04)
+	driver.rotation.z=0.35
+	box(driver,Vector3(0.05,0.46,0.055),Vector3(0,0.14,0),Color("#dbe1e2"),0.72)
+	box(driver,Vector3(0.16,0.31,0.16),Vector3(0,-0.23,0),Color("#d9923a"),0.13)
+
+func celebration(center: Vector2, reduced: bool):
+	if reduced:return
+	for i in range(16):
+		var n:=Node3D.new()
+		effects.add_child(n)
+		n.position=point(center,4.95)
+		cylinder(n,0.046,0.027,Vector3.ZERO,Color("#f2bf45") if i%2==0 else Color("#fff0a0"),0.52)
+		var angle:=TAU*float(i)/16
+		var target:=n.position+Vector3(cos(angle)*1.6,sin(angle)*1.2,0)
+		var tween:=n.create_tween().set_parallel(true)
+		tween.tween_property(n,"position",target,0.65).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tween.tween_property(n,"scale",Vector3.ZERO,0.65)
+		tween.chain().tween_callback(n.queue_free)

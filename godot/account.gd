@@ -17,6 +17,9 @@ var pair_secret := ""
 var pair_until := 0
 var generation := 0
 var busy := false
+var refreshing := false
+var session_persisted := false
+signal refresh_finished
 var status := "ONLINE SERVICE NOT CONNECTED"
 
 func configure():
@@ -34,6 +37,7 @@ func configure():
 		if spark_mode and project_id==url.trim_prefix("https://").get_slice(".",0):
 			spark_store=BoltSparkStore.new(self,project_id)
 			status="SIGN IN WITH GOOGLE" if configured() else "GOOGLE ANDROID SETUP REQUIRED"
+			if configured():restore_native_session()
 	elif spark_mode:status="GOOGLE ANDROID SETUP REQUIRED"
 
 static func valid_config(url: String,key: String) -> bool:
@@ -47,7 +51,51 @@ func configured() -> bool:
 	return base_url!="" and api_key!="" and (not spark_mode or (spark_store!=null and web_client_id!="" and Engine.has_singleton("BoltGoogleSignIn")))
 
 func signed_in() -> bool:
-	return uid!="" and refresh_token!="" and id_token!=""
+	# A persisted refresh token identifies a remembered account even offline.
+	return uid!="" and refresh_token!=""
+
+static func valid_saved_session(value, project: String) -> bool:
+	if not value is Dictionary:return false
+	return value.get("project","")==project and value.get("uid") is String and value.get("refresh") is String and not String(value.uid).is_empty() and String(value.uid).length()<=128 and not String(value.refresh).is_empty() and String(value.refresh).length()<=12000
+
+static func terminal_refresh_error(value) -> bool:
+	if not value is Dictionary or not value.get("error") is Dictionary:return false
+	return String(value.error.get("message","")) in ["TOKEN_EXPIRED","USER_DISABLED","USER_NOT_FOUND","INVALID_REFRESH_TOKEN","INVALID_GRANT","PROJECT_NUMBER_MISMATCH"]
+
+func restore_native_session():
+	var plugin=Engine.get_singleton("BoltGoogleSignIn")
+	if plugin==null or not plugin.has_method("loadSession"):return
+	var raw: String=plugin.loadSession()
+	if raw.is_empty():return
+	var value=JSON.parse_string(raw)
+	if not valid_saved_session(value,project_id):
+		plugin.clearSession()
+		return
+	uid=String(value.uid)
+	refresh_token=String(value.refresh)
+	id_token=""
+	expires_at=0
+	session_persisted=true
+	status="ACCOUNT REMEMBERED"
+
+func persist_native_session():
+	if not spark_mode:return
+	var plugin=Engine.get_singleton("BoltGoogleSignIn")
+	session_persisted=plugin!=null and plugin.has_method("saveSession") and plugin.saveSession(JSON.stringify({"project":project_id,"uid":uid,"refresh":refresh_token}))
+	if not session_persisted:status="SESSION NOT SAVED"
+
+func refresh_session() -> bool:
+	if not signed_in():return false
+	if id_token!="" and int(Time.get_unix_time_from_system())<expires_at:return true
+	var epoch:=generation
+	if refreshing:
+		await refresh_finished
+		return epoch==generation and signed_in() and id_token!="" and int(Time.get_unix_time_from_system())<expires_at
+	refreshing=true
+	var ok:=await exchange_refresh()
+	refreshing=false
+	refresh_finished.emit()
+	return ok
 
 func request(url: String, method: int, data: Dictionary={}, token: String="") -> Dictionary:
 	var request_node:=HTTPRequest.new()
@@ -91,7 +139,7 @@ func native_google_sign_in() -> bool:
 		var ok:=await sign_in_google_token(String(result.get("token","")))
 		if generation!=epoch:return false
 		busy=false
-		status="CONNECTED" if ok else "SIGN-IN FAILED"
+		if not ok:status="SIGN-IN FAILED"
 		return ok
 	plugin.cancelSignIn()
 	busy=false
@@ -163,9 +211,8 @@ func poll_pair() -> bool:
 	status="ENTER CODE IN BROWSER" if result.ok else "CONNECTION FAILED"
 	return false
 
-func refresh_session() -> bool:
+func exchange_refresh() -> bool:
 	if not signed_in():return false
-	if int(Time.get_unix_time_from_system())<expires_at:return true
 	var epoch:=generation
 	# Secure Token API expects form-urlencoded data.
 	var req:=HTTPRequest.new()
@@ -176,16 +223,24 @@ func refresh_session() -> bool:
 	var error:=req.request("https://securetoken.googleapis.com/v1/token?key="+api_key,PackedStringArray(["Content-Type: application/x-www-form-urlencoded"]),HTTPClient.METHOD_POST,"grant_type=refresh_token&refresh_token="+refresh_token.uri_encode())
 	if error!=OK:
 		req.queue_free()
+		status="ACCOUNT OFFLINE"
 		return false
 	var response: Array=await req.request_completed
 	req.queue_free()
 	if epoch!=generation:return false
 	var parsed=JSON.parse_string(response[3].get_string_from_utf8())
-	if response[0]!=HTTPRequest.RESULT_SUCCESS or response[1]!=200 or not parsed is Dictionary:return false
+	if response[0]!=HTTPRequest.RESULT_SUCCESS or response[1]!=200 or not parsed is Dictionary:
+		if response[0]==HTTPRequest.RESULT_SUCCESS and int(response[1]) in [400,401,403] and terminal_refresh_error(parsed):
+			sign_out()
+			status="SIGN IN AGAIN"
+		else:status="ACCOUNT OFFLINE"
+		return false
 	if String(parsed.get("user_id",""))!=uid or String(parsed.get("id_token","")).is_empty() or String(parsed.get("refresh_token","")).is_empty():return false
 	id_token=String(parsed.get("id_token",""))
 	refresh_token=String(parsed.get("refresh_token",""))
 	expires_at=int(Time.get_unix_time_from_system())+int(parsed.get("expires_in",3600))-60
+	status="CONNECTED"
+	persist_native_session()
 	return id_token!=""
 
 # Native Android Google sign-in obtains an ID token from Credential Manager.
@@ -202,12 +257,13 @@ func sign_in_google_token(google_token: String) -> bool:
 	uid=String(value.localId)
 	expires_at=int(Time.get_unix_time_from_system())+int(value.get("expiresIn",3600))-60
 	status="CONNECTED"
+	persist_native_session()
 	return true
 
 func api(route: String, method: int=HTTPClient.METHOD_GET, data: Dictionary={}, private_request: bool=true) -> Dictionary:
 	if not configured():return {"ok":false,"code":0,"data":{}}
 	var epoch:=generation
-	if private_request and not await refresh_session():return {"ok":false,"code":401,"data":{}}
+	if private_request and not await refresh_session():return {"ok":false,"code":0 if signed_in() else 401,"data":{}}
 	if epoch!=generation:return {"ok":false,"code":0,"data":{}}
 	var result: Dictionary
 	if spark_mode:
@@ -222,7 +278,11 @@ func api(route: String, method: int=HTTPClient.METHOD_GET, data: Dictionary={}, 
 	return result
 
 func sign_out():
-	if spark_mode and Engine.has_singleton("BoltGoogleSignIn"):Engine.get_singleton("BoltGoogleSignIn").cancelSignIn()
+	if spark_mode and Engine.has_singleton("BoltGoogleSignIn"):
+		var plugin=Engine.get_singleton("BoltGoogleSignIn")
+		plugin.cancelSignIn()
+		if plugin.has_method("clearSession"):plugin.clearSession()
+	session_persisted=false
 	cancel_pair()
 	if spark_store!=null:
 		spark_store.backup_revision=-1

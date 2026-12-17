@@ -84,6 +84,7 @@ func _ready():
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	restore_session()
 	render()
+	if account.signed_in():call_deferred("restore_online_account")
 
 func _process(delta):
 	# Picking uses the current world-space projection only on a real input event.
@@ -603,7 +604,7 @@ func home():
 	home_tile(Rect2(25,769,155,98),"RANKING","ranking",COLS[3],func():nav("ranking"))
 	home_tile(Rect2(192,769,155,98),"ACHIEVEMENTS","ranking",COLS[1],func():nav("stats"))
 	home_tile(Rect2(359,769,155,98),"SETTINGS","settings",COLS[0],func():nav("settings"))
-	button(Rect2(30,882,480,46),"PROFILE  •  "+str(player.state.profile.nickname),WOOD,func():nav("profile"),true,19)
+	button(Rect2(30,882,480,46),"PROFILE  •  "+("Google" if account.signed_in() and player.state.profile.nickname=="Guest" else str(player.state.profile.nickname)),WOOD,func():nav("profile"),true,19)
 	label(Rect2(20,934,500,20),"Version "+str(ProjectSettings.get_setting("application/config/version")),16)
 
 func levels():
@@ -992,6 +993,14 @@ func profile_screen():
 	button(Rect2(30,725,480,75),"ACCOUNT & CLOUD",COLS[1],func():nav("account"))
 	button(Rect2(30,850,480,75),"HOME",WOOD,func():nav("home"))
 
+func restore_online_account():
+	if account_busy or not account.signed_in():return
+	account_busy=true
+	await refresh_account_data()
+	account_busy=false
+	online_message=account.status
+	if screen in ["home","profile","account","ranking"]:render()
+
 func reset_online_view():
 	cloud_revision=-1
 	cloud_snapshot={}
@@ -1010,7 +1019,7 @@ func open_pair():
 		ok=await account.native_google_sign_in()
 		if ok:
 			reset_online_view()
-			online_message="CONNECTED"
+			online_message=account.status
 			await refresh_account_data()
 	else:
 		ok=await account.begin_pair()
@@ -1048,6 +1057,9 @@ func disconnect_account():
 func refresh_account_data():
 	var result:=await account.api("/api/profile")
 	if result.ok:verified_level=int(result.data.get("verifiedLevel",0))
+	if not account.signed_in():
+		reset_online_view()
+		return
 	var backup:=await account.api("/api/backup")
 	cloud_revision=-1
 	cloud_snapshot={}
@@ -1159,12 +1171,12 @@ func account_screen():
 		label(Rect2(48,337,444,65),account.status if account.spark_mode else "ONLINE SERVICE NOT CONNECTED",22,GOLD)
 		label(Rect2(48,407,444,55),"GUEST MODE AVAILABLE",20)
 	elif account.signed_in():
-		label(Rect2(30,118,480,38),"CONNECTED",24,GOLD)
+		label(Rect2(30,118,480,38),account.status,24,GOLD)
 		label(Rect2(30,162,480,36),"UNVERIFIED RANKING" if account.spark_mode else "VERIFIED LEVEL "+str(verified_level),19)
 		button(Rect2(35,211,470,60),"PUBLISH LOCAL SCORE" if account.spark_mode else "PUBLISH PROFILE",COLS[0],publish_profile,not account_busy)
 		button(Rect2(35,287,470,60),"VERIFICATION UNAVAILABLE" if account.spark_mode else "SUBMIT VERIFIED RESULTS",COLS[2],submit_proofs,not account_busy and not account.spark_mode,19)
 		button(Rect2(35,363,470,60),"REFRESH CLOUD",COLS[1],refresh_cloud,not account_busy)
-		label(Rect2(25,436,490,36),"CLOUD VERSION "+str(maxi(0,cloud_revision)),19,GOLD)
+		label(Rect2(25,436,490,36),"CLOUD VERSION "+str(cloud_revision) if cloud_revision>=0 else "CLOUD NOT CHECKED",19,GOLD)
 		if not cloud_snapshot.is_empty():
 			label(Rect2(25,478,490,34),"CLOUD LEVEL "+str(int(cloud_snapshot.get("level",1))-1),18)
 		button(Rect2(35,525,470,60),"UPLOAD LOCAL SAVE",COLS[3],func():confirm_cloud("upload"),cloud_revision>=0 and not account_busy and cloud_pending=="",19)

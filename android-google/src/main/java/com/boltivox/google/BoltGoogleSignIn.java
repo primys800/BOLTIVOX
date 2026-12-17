@@ -17,12 +17,34 @@ import org.godotengine.godot.plugin.GodotPlugin;
 import org.godotengine.godot.plugin.UsedByGodot;
 import org.json.JSONObject;
 
-/** Native account selection. Credentials stay in memory and are never logged. */
+/** Native account selection and encrypted Firebase session persistence. Never logs credentials. */
 public final class BoltGoogleSignIn extends GodotPlugin {
     private int generation = 0;
     private CancellationSignal cancellation;
     private String result = "";
     private boolean running = false;
+    private SessionVault vault;
+
+    private synchronized SessionVault sessionVault() {
+        Activity activity = getActivity();
+        if (vault == null && activity != null) vault = new SessionVault(activity.getApplicationContext());
+        return vault;
+    }
+
+    @UsedByGodot public boolean saveSession(String json) {
+        SessionVault v = sessionVault();
+        return v != null && v.save(json);
+    }
+
+    @UsedByGodot public String loadSession() {
+        SessionVault v = sessionVault();
+        return v == null ? "" : v.load();
+    }
+
+    @UsedByGodot public boolean clearSession() {
+        SessionVault v = sessionVault();
+        return v != null && v.clear();
+    }
 
     public BoltGoogleSignIn(Godot godot) { super(godot); }
     @NonNull @Override public String getPluginName() { return "BoltGoogleSignIn"; }

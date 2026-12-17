@@ -137,6 +137,11 @@ const UK = {
   "ENTER CODE IN BROWSER": "ВВЕДИ КОД У БРАУЗЕРІ",
   "CODE EXPIRED": "КОД ПРОСТРОЧЕНО",
   "CONNECTED": "ПІДКЛЮЧЕНО",
+  "ACCOUNT REMEMBERED": "АКАУНТ ЗБЕРЕЖЕНО",
+  "ACCOUNT OFFLINE": "АКАУНТ БЕЗ МЕРЕЖІ",
+  "SESSION NOT SAVED": "СЕСІЮ НЕ ЗБЕРЕЖЕНО",
+  "SIGN IN AGAIN": "УВІЙДИ ПОВТОРНО",
+  "CLOUD NOT CHECKED": "ХМАРУ НЕ ПЕРЕВІРЕНО",
   "GUEST MODE AVAILABLE": "ГОСТЬОВИЙ РЕЖИМ ДОСТУПНИЙ",
   "PUBLISH PROFILE": "ОПУБЛІКУВАТИ ПРОФІЛЬ",
   "PROFILE PUBLISHED": "ПРОФІЛЬ ОПУБЛІКОВАНО",
@@ -171,7 +176,7 @@ static func ui(value: String, language: String) -> String:
 	if language!="uk":return value
 	if UK.has(value):return UK[value]
 	var result:=value
-	var pairs: Array=[["UNVERIFIED RANK ","НЕПІДТВЕРДЖЕНЕ МІСЦЕ "],["RANKED LEVEL ","РЕЙТИНГОВИЙ РІВЕНЬ "],["PLAY  LEVEL ","ГРАТИ РІВЕНЬ "],["WORD ","СЛОВО "],["LOCAL PROGRESS ","ЛОКАЛЬНИЙ ПРОГРЕС "],["LEVEL ","РІВЕНЬ "],["WORKSHOP ","МАЙСТЕРНЯ "],["COINS ","МОНЕТИ "],["WORDS ","СЛОВА "],["RESERVE ","РЕЗЕРВ "],["Extra word ","Додаткова рамка "],["+ WORD  ","+ СЛОВО "],["DAILY REWARD +","ЩОДЕННА НАГОРОДА +"],[" COINS"," МОНЕТ"],["DAY ","ДЕНЬ "],["STREAK ","СЕРІЯ "],["REWARD ","НАГОРОДА "],["Version ","Версія "],[" MIN"," ХВ"],[" PLAY"," ГРАТИ"],[" LOCK"," ЗАМОК"]]
+	var pairs: Array=[["CLOUD VERSION ","ВЕРСІЯ ХМАРИ "],["CLOUD LEVEL ","РІВЕНЬ У ХМАРІ "],["UNVERIFIED RANK ","НЕПІДТВЕРДЖЕНЕ МІСЦЕ "],["RANKED LEVEL ","РЕЙТИНГОВИЙ РІВЕНЬ "],["PLAY  LEVEL ","ГРАТИ РІВЕНЬ "],["WORD ","СЛОВО "],["LOCAL PROGRESS ","ЛОКАЛЬНИЙ ПРОГРЕС "],["LEVEL ","РІВЕНЬ "],["WORKSHOP ","МАЙСТЕРНЯ "],["COINS ","МОНЕТИ "],["WORDS ","СЛОВА "],["RESERVE ","РЕЗЕРВ "],["Extra word ","Додаткова рамка "],["+ WORD  ","+ СЛОВО "],["DAILY REWARD +","ЩОДЕННА НАГОРОДА +"],[" COINS"," МОНЕТ"],["DAY ","ДЕНЬ "],["STREAK ","СЕРІЯ "],["REWARD ","НАГОРОДА "],["Version ","Версія "],[" MIN"," ХВ"],[" PLAY"," ГРАТИ"],[" LOCK"," ЗАМОК"]]
 	for pair in pairs:
 		if result.begins_with(pair[0]) or String(pair[0]).begins_with(" ") or result.contains(" •  "+String(pair[0])):
 			result=result.replace(pair[0],pair[1])

@@ -227,4 +227,17 @@ func _initialize():
 	check(restore_player.validated_backup({"campaign_revision":3,"level":4,"coins":12.5}).is_empty(),"fractional cloud coins rejected")
 	check(restore_player.validated_backup({"campaign_revision":3,"level":4,"wins":-1}).is_empty(),"negative cloud stats rejected")
 	check(restore_player.state.coins==300,"backup validation has no local side effects")
+	var remembered={"project":"boltivox","uid":"uid-test","refresh":"test-not-a-real-token"}
+	check(BoltAccount.valid_saved_session(remembered,"boltivox"),"remembered account metadata")
+	check(not BoltAccount.valid_saved_session(remembered,"different-project"),"session scoped to Firebase project")
+	check(not BoltAccount.valid_saved_session({"project":"boltivox","uid":"uid-test","refresh":""},"boltivox"),"empty refresh credential rejected")
+	check(BoltAccount.terminal_refresh_error({"error":{"message":"INVALID_REFRESH_TOKEN"}}),"revoked credential requires sign-in")
+	check(not BoltAccount.terminal_refresh_error({"error":{"message":"UNAVAILABLE"}}),"temporary network error does not clear account")
+	var remembered_account:=BoltAccount.new()
+	remembered_account.uid="uid-test"
+	remembered_account.refresh_token="test-not-a-real-token"
+	check(remembered_account.signed_in() and remembered_account.id_token=="","remembered offline account survives without access token")
+	remembered_account.sign_out()
+	check(not remembered_account.signed_in(),"sign out clears in-memory identity")
+	remembered_account.free()
 	quit(1 if failures>0 else 0)

@@ -493,7 +493,7 @@ func header(title: String):
 
 func home():
 	header("WORKSHOP")
-	button(Rect2(70,500,400,96),"PLAY  LEVEL %d" % int(player.state.level) if player.state.level<=10 else "REPLAY LEVELS",COLS[2],func(): start(int(player.state.level)) if player.state.level<=10 else nav("levels"),true,30)
+	button(Rect2(70,500,400,96),"▶  PLAY  LEVEL %d" % int(player.state.level) if player.state.level<=10 else "REPLAY LEVELS",COLS[2],func(): start(int(player.state.level)) if player.state.level<=10 else nav("levels"),true,30)
 	icon_button(Rect2(28,622,235,82),"LEVELS","levels",COLS[0],func():nav("levels"))
 	icon_button(Rect2(277,622,235,82),"SHOP","shop",COLS[1],func():nav("shop"))
 	icon_button(Rect2(28,717,235,82),"RANKING","ranking",COLS[3],func():nav("ranking"))
@@ -555,11 +555,11 @@ func shop():
 		var key: String=item[1]
 		var x:=25+(i%2)*250
 		var y:=164+(i/2)*164
-		panel(Rect2(x,y,240,155),Color("#d6b27c"),20)
-		world3d.ui_icon(key,Rect2(x+85,y+6,70,70),0.36)
+		panel(Rect2(x,y,240,155),Color("#e9cfa0"),20)
+		world3d.ui_icon(key,Rect2(x+82,y+3,76,76),0.36)
 		var title: String=item[0]
 		if shop_page==0:title+="  ×"+str(int(player.state[key]))
-		label(Rect2(x+5,y+76,230,28),title,20,Color("#3b281c"))
+		label(Rect2(x+5,y+76,230,28),title,22,Color("#302018"))
 		var enabled: bool=player.state.coins>=item[2] and (key!="word" or player.state.slots<4) and (key!="lives" or player.state.lives<5)
 		button(Rect2(x+17,y+106,206,41),"OWNED" if key=="word" and player.state.slots>=4 else ("FULL" if key=="lives" and player.state.lives>=5 else str(item[2])),COLS[2],func():buy(item[1],item[2],item[3]),enabled,20)
 		world3d.ui_icon("coin",Rect2(x+24,y+112,29,29),0.46)
@@ -577,8 +577,8 @@ func frame(i: int,r: Rect2):
 		var x := r.get_center().x-cell*n/2.0
 		for j in range(n):
 			var q := Rect2(x+j*cell+2,r.position.y+33,cell-4,35)
-			world3d.ui_surface(q,Color("#f7e6b6") if a.filled[j] else Color("#7b5635"),5,0.20)
-			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "·",22,DARK if a.filled[j] else CREAM,0.49)
+			world3d.ui_surface(q,Color("#fff2c8") if a.filled[j] else Color("#d3b681"),5,0.20)
+			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "·",22,DARK,0.49)
 	elif i>=round.slots:
 		var price := 2500 if round.slots==2 else 5000
 		button(r,"+ WORD  "+str(price),WOOD,func():buy_word(true),i==round.slots and player.state.coins>=price and round.status=="playing" and not busy and not leave_confirm and not more_boosters,20)
@@ -1077,7 +1077,7 @@ func render():
 	timer_label = null
 	queue_redraw()
 	if screen!="game" and screen!="home":
-		world3d.ui_surface(Rect2(12,100,516,842),DARK,24,-0.35)
+		world3d.ui_surface(Rect2(12,100,516,842),Color("#56361f"),24,-0.35)
 	match screen:
 		"home":home()
 		"levels":levels()

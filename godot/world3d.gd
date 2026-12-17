@@ -27,6 +27,7 @@ var access_cache: Dictionary = {}
 var material_cache: Dictionary = {}
 var thread_mesh: ArrayMesh
 var primitive_cache: Dictionary = {}
+var logo_meshes: Dictionary = {}
 
 static func point(p: Vector2, z: float=0.0) -> Vector3:
 	return Vector3((p.x-270.0)*SCALE_PX,(480.0-p.y)*SCALE_PX,z)
@@ -201,8 +202,19 @@ func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool, kind: int
 	shaft.visible=false
 	var glyph: String="★" if kind==BoltRound.JOKER else letter
 	var size:=0.18 if glyph.length()>1 else 0.245
-	var face:=text_mesh(n,glyph,size,Vector3(0,-size*0.31,0.15),Color("#38291e"))
+	var face:=text_mesh(n,glyph,size,Vector3(0,-size*0.31,0.176),Color("#38291e"))
 	face.name="Letter"
+	var face_mat: StandardMaterial3D=face.material_override
+	face_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	face.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bevel_ring:=TorusMesh.new()
+	bevel_ring.inner_radius=0.167
+	bevel_ring.outer_radius=0.205
+	bevel_ring.rings=24
+	bevel_ring.ring_segments=10
+	var lip:=mesh(n,bevel_ring,Color("#aab9c5"),Vector3(0,0,0.132),0.55,0.36)
+	lip.rotation.x=PI/2
+	polish(lip,Color("#adbfcb"),0.45,0.0)
 	if kind in [BoltRound.LOCK,BoltRound.COLOR_LOCK]:
 		var badge:=box(n,Vector3(0.15,0.11,0.05),Vector3(0,-0.20,0.17),Color("#cc7832") if kind==BoltRound.LOCK else Color("#6d69d2"),0.4)
 		badge.name="LockBadge"
@@ -438,7 +450,7 @@ func rounded_outline(width: float, height: float, radius: float) -> Array:
 
 func rounded_mesh(width: float,height: float,radius: float,depth: float) -> ArrayMesh:
 	var key: String="%.3f:%.3f:%.3f:%.3f"%[width,height,radius,depth]
-	if not hud_mesh_cache.has(key):hud_mesh_cache[key]=solid(rounded_outline(width,height,radius),depth)
+	if not hud_mesh_cache.has(key):hud_mesh_cache[key]=BoltMetalwork.beveled(rounded_outline(width,height,radius),[],depth,minf(4.0,minf(width,height)*0.08))
 	return hud_mesh_cache[key]
 
 func ui_surface(rect: Rect2, color: Color, radius: float=15.0, depth_offset: float=0.0) -> Node3D:
@@ -447,12 +459,12 @@ func ui_surface(rect: Rect2, color: Color, radius: float=15.0, depth_offset: flo
 	n.position=point(rect.get_center(),hud_depth+depth_offset)
 	var width:=rect.size.x
 	var height:=rect.size.y
-	var backing:=mesh(n,rounded_mesh(width,height,radius,0.17),color.darkened(0.64),Vector3(0,-0.045,-0.035))
+	var backing:=mesh(n,rounded_mesh(width,height,radius,0.23),color.darkened(0.64),Vector3(0,-0.055,-0.065))
 	polish(backing,color.darkened(0.64),0.0,0.0)
-	var rim:=mesh(n,rounded_mesh(width,height,radius,0.105),Color("#d9a34d"),Vector3(0,0,0.055),0.55)
+	var rim:=mesh(n,rounded_mesh(width,height,radius,0.16),Color("#d9a34d"),Vector3(0,0,0.03),0.55)
 	polish(rim,Color("#d9a34d"),0.2,0.83)
-	var cap:=mesh(n,rounded_mesh(maxf(2,width-8),maxf(2,height-8),maxf(1,radius-4),0.12),color,Vector3(0,0,0.125))
-	polish(cap,color,0.32 if color.v>0.25 else 0.08,0.0)
+	var cap:=mesh(n,rounded_mesh(maxf(2,width-10),maxf(2,height-10),maxf(1,radius-5),0.15),color,Vector3(0,0,0.12))
+	polish(cap,color,0.52 if color.v>0.25 else 0.10,0.0)
 	return n
 
 func ui_text(rect: Rect2, value: String, fs: int, color: Color, offset: float=0.29) -> MeshInstance3D:
@@ -767,23 +779,15 @@ func build_logo(parent: Node3D,pos: Vector3,factor: float=1.0) -> Node3D:
 			var washer:=cylinder(sign,0.258,0.18,Vector3(x,0.08,0.40),Color("#a66016"),0.45)
 			polish(washer,Color("#c08025"),0.4,0.92)
 			var head:=cylinder(sign,0.213,0.10,Vector3(x,0.08,0.53),Color("#efcb66"),0.55)
-			polish(head,Color("#efcb66"),0.35,0.66)
+			polish(head,Color("#dce5eb"),0.65,0.0)
 			for angle in [0.0,PI/2]:
-				var slot:=box(sign,Vector3(0.27,0.051,0.024),Vector3(x,0.08,0.594),Color("#5f3918"))
+				var slot:=box(sign,Vector3(0.27,0.051,0.024),Vector3(x,0.08,0.594),Color("#48515a"))
 				slot.rotation.z=angle
 		else:
-			var m:=TextMesh.new()
-			m.text=c
-			m.font_size=64
-			m.pixel_size=0.73/64.0
-			m.depth=0.12
-			var letter:=mesh(sign,m,Color("#ffd16b"),Vector3(x,0.08,0.43))
-			var bounds:=m.get_aabb()
-			if bounds.size.x>0.49:letter.scale.x=0.49/bounds.size.x
-			letter.position.y-=bounds.get_center().y
-			var gold: StandardMaterial3D=letter.material_override
-			gold.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-			gold.albedo_color=Color("#ffe0a0")
+			if not logo_meshes.has(c):logo_meshes[c]=BoltMetalwork.logo_letter(c)
+			var letter:=mesh(sign,logo_meshes[c],Color("#ffd16b"),Vector3(x,0.08,0.43))
+			polish(letter,Color("#ffd16b"),0.75,0.95)
+
 	var blue_rim:=mesh(sign,rounded_mesh(396,42,11,0.12),Color("#dba848"),Vector3(0,-0.59,0.34))
 	polish(blue_rim,Color("#dba848"),0.22,0.85)
 	var blue:=mesh(sign,rounded_mesh(381,32,9,0.10),Color("#124d8b"),Vector3(0,-0.59,0.43))

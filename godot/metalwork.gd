@@ -110,3 +110,48 @@ static func thread(radius: float=0.10,pitch: float=0.048,turns: int=5) -> ArrayM
 		face(st,p,q,r,n)
 		face(st,p,r,s,n)
 	return st.commit()
+
+# Closed beveled solid, usable for UI caps and custom letter silhouettes.
+static func beveled(outline: Array,holes: Array,depth: float,bevel: float) -> ArrayMesh:
+	var outer: Array=[]
+	var center:=Vector2.ZERO
+	for p in outline:center+=p
+	center/=float(outline.size())
+	for p in outline:
+		var delta: Vector2=p-center
+		outer.append(p-delta.normalized()*minf(bevel,delta.length()*0.18))
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var z:=depth*0.5
+	var dz:=minf(depth*0.42,bevel*0.01)
+	wall(st,outer,outline,-z,-z+dz,false)
+	wall(st,outline,outline,-z+dz,z-dz,false)
+	wall(st,outline,outer,z-dz,z,false)
+	var contours: Array=[outer]
+	for hole in holes:
+		contours.append(hole)
+		wall(st,hole,hole,-z,z,true)
+	flat(st,contours,z,Vector3(0,0,1))
+	flat(st,contours,-z,Vector3(0,0,-1))
+	return st.commit()
+
+static func polygon(coords: Array) -> Array:
+	var points: Array=[]
+	for p in coords:points.append(Vector2(p[0],p[1]))
+	return points
+
+# Original block lettering meshes rather than a font-dependent logo.
+static func logo_letter(c: String) -> ArrayMesh:
+	var coords: Array=[]
+	var holes: Array=[]
+	match c:
+		"B":
+			coords=[[-24,-36],[8,-36],[20,-30],[24,-20],[24,-8],[15,0],[24,8],[24,23],[17,33],[8,36],[-24,36]]
+			holes=[polygon([[-9,-24],[6,-24],[11,-20],[11,-10],[-9,-10]]),polygon([[-9,9],[7,9],[11,13],[11,23],[-9,23]])]
+		"L":coords=[[-24,-36],[-8,-36],[-8,21],[24,21],[24,36],[-24,36]]
+		"T":coords=[[-25,-36],[25,-36],[25,-21],[8,-21],[8,36],[-8,36],[-8,-21],[-25,-21]]
+		"I":coords=[[-21,-36],[21,-36],[21,-22],[8,-22],[8,22],[21,22],[21,36],[-21,36],[-21,22],[-8,22],[-8,-22],[-21,-22]]
+		"V":coords=[[-25,-36],[-8,-36],[0,13],[8,-36],[25,-36],[10,36],[-10,36]]
+		"X":coords=[[-25,-36],[-7,-36],[0,-15],[7,-36],[25,-36],[10,0],[25,36],[7,36],[0,15],[-7,36],[-25,36],[-10,0]]
+		_:coords=[[-24,-36],[24,-36],[24,36],[-24,36]]
+	return beveled(polygon(coords),holes,0.15,1.2)

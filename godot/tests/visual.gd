@@ -65,6 +65,14 @@ func run():
 	await capture(scene,"05-ranking-offline")
 	scene.nav("daily")
 	await capture(scene,"06-daily")
+	scene.nav("settings")
+	await capture(scene,"10-settings")
+	scene.nav("stats")
+	await capture(scene,"11-achievements")
+	scene.player.state.settings.language="uk"
+	scene.nav("shop")
+	await capture(scene,"12-shop-uk")
+	scene.player.state.settings.language="en"
 	scene.start(1)
 	await capture(scene,"07-level-01")
 	scene.player.state.level=10

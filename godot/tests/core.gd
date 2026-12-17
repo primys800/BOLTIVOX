@@ -47,4 +47,25 @@ func _initialize():
 	check(p.buy_infinite(24,101800),"24h infinite")
 	p.lose(101800,false)
 	check(p.state.lives==5,"infinite protection")
+	# Booster actions preserve every letter and retain a verified winning continuation.
+	var sample=JSON.parse_string(FileAccess.get_file_as_string("res://levels/level_001.json"))
+	var puzzle:=BoltRound.new(sample,2)
+	var path:=puzzle.continuation()
+	check(not path.is_empty(),"solver finds hint")
+	var plan:=puzzle.shuffle_plan()
+	if not plan.is_empty():
+		var prior:=puzzle.clone_round()
+		check(puzzle.apply("@shuffle:"+JSON.stringify(plan)),"shuffle action replay")
+		check(not puzzle.continuation(32).is_empty(),"shuffle remains solvable")
+		check(prior.data.bolts.size()==puzzle.data.bolts.size(),"shuffle bolt count")
+	var hammered:=false
+	puzzle=BoltRound.new(sample,2)
+	for plate in sample.plates:
+		if puzzle.safe_hammer(int(plate.id)):
+			check(puzzle.apply("@hammer:"+str(int(plate.id))),"hammer command")
+			check(puzzle.status!="lost","hammer cannot cause instant loss")
+			check(puzzle.status=="won" or not puzzle.continuation(32).is_empty(),"hammer preserves solution")
+			hammered=true
+			break
+	check(hammered,"at least one hammer target")
 	quit(1 if failures>0 else 0)

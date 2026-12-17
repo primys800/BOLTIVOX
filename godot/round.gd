@@ -13,7 +13,7 @@ var status: String = "playing"
 var by_id: Dictionary = {}
 
 func _init(level: Dictionary, count: int = 2):
-	data = level
+	data = level.duplicate(true)
 	slots = clampi(count,2,4)
 	for b in data.bolts:
 		by_id[b.id] = b
@@ -143,4 +143,120 @@ func apply(action: String) -> bool:
 		"@rescue": return rescue()
 	if action.begins_with("@magnet:"):
 		return magnet(action.substr(8))
+	if action.begins_with("@shuffle:"):
+		var plan=JSON.parse_string(action.substr(9))
+		return apply_shuffle(plan) if plan is Dictionary else false
+	if action.begins_with("@hammer:"):
+		return hammer(int(action.substr(8)))
 	return tap(action)
+
+# A copy of the exact logical state, used for bounded solution checks. No player inventory is copied.
+func clone_round() -> BoltRound:
+	var copy:=BoltRound.new(data,slots)
+	copy.active=active.duplicate(true)
+	copy.reserve=reserve.duplicate()
+	copy.protected_letters=protected_letters.duplicate()
+	copy.removed=removed.duplicate()
+	copy.capacity=capacity
+	copy.completed=completed
+	copy.next_word=next_word
+	copy.status=status
+	return copy
+
+# Returns a concrete winning continuation, or [] if the bounded search cannot find one.
+# A rejected search does not establish that the puzzle is impossible.
+func continuation(attempts: int=24) -> Array:
+	if status!="playing":return []
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=123761+removed.size()*139+reserve.size()*17
+	for trial in range(attempts):
+		var sim:=clone_round()
+		var result: Array=[]
+		while sim.status=="playing":
+			var opts: Array=[]
+			var best: float=-10000.0
+			var choice: String=""
+			for b in sim.data.bolts:
+				if not sim.available(b.id):continue
+				var score: float=0.0
+				for c in String(b.letter):
+					if sim.needed(c):score+=12.0
+				for frame in sim.active:
+					if frame.filled.count(false)==1 and frame.word.contains(b.letter):score+=8.0
+				for child in sim.data.bolts:
+					if sim.removed.has(child.id) or not child.blockedBy.has(b.id):continue
+					var missing: int=0
+					for dep in child.blockedBy:
+						if not sim.removed.has(dep):missing+=1
+					if missing==1:
+						score+=2.0
+						if sim.needed(child.letter):score+=4.0
+				score+=rng.randf()*float(3+trial%5*4)
+				if score>best:
+					best=score
+					choice=b.id
+				opts.append(b.id)
+			if opts.is_empty():break
+			if trial==0:
+				for id in data.get("solution",[]):
+					if opts.has(id):
+						choice=id
+						break
+			if not sim.tap(choice):break
+			result.append(choice)
+		if sim.status=="won":return result
+	return []
+
+func apply_shuffle(plan: Dictionary) -> bool:
+	if status!="playing" or plan.size()<2:return false
+	var before: Array=[]
+	var after: Array=[]
+	for id in plan:
+		if not by_id.has(id) or removed.has(id) or int(by_id[id].wave)!=wave():return false
+		before.append(String(by_id[id].letter))
+		after.append(String(plan[id]))
+	before.sort()
+	after.sort()
+	if before!=after:return false
+	for id in plan:by_id[id].letter=String(plan[id])
+	return true
+
+func shuffle_plan() -> Dictionary:
+	if status!="playing":return {}
+	var ids: Array=[]
+	var letters: Array=[]
+	for b in data.bolts:
+		if not removed.has(b.id) and int(b.wave)==wave():
+			ids.append(b.id)
+			letters.append(b.letter)
+	if ids.size()<2:return {}
+	for trial in range(16):
+		var shuffled:=letters.duplicate()
+		shuffled.shuffle()
+		if shuffled==letters:continue
+		var plan: Dictionary={}
+		for i in range(ids.size()):plan[ids[i]]=shuffled[i]
+		var sim:=clone_round()
+		if sim.apply_shuffle(plan) and not sim.continuation(12).is_empty():return plan
+	return {}
+
+func hammer(plate: int) -> bool:
+	if status!="playing":return false
+	var ids: Array=[]
+	for b in data.bolts:
+		if int(b.plate)==plate and not removed.has(b.id) and int(b.wave)==wave():
+			if not available(b.id):return false
+			ids.append(b.id)
+	if ids.is_empty():return false
+	for id in ids:
+		removed[id]=true
+		for c in String(by_id[id].letter):
+			if not put(c):protected_letters.append(c)
+			settle()
+	check()
+	return true
+
+func safe_hammer(plate: int) -> bool:
+	var sim:=clone_round()
+	if not sim.hammer(plate):return false
+	return sim.status=="won" or not sim.continuation(24).is_empty()

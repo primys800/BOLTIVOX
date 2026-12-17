@@ -25,6 +25,10 @@ var timer_label: MeshInstance3D
 var clock_acc := 0.0
 var hint_target := ""
 var leave_confirm := false
+var more_boosters := false
+var hammer_mode := false
+var undo_state: Dictionary = {}
+var shop_page := 0
 
 func _ready():
 	player.load_save()
@@ -100,11 +104,12 @@ func restore_session():
 	thawed = state.get("thawed",{}).duplicate()
 	protected_start = state.get("protection",false)
 	screen = "game"
-	spawn_board()
+	undo_state=state.get("undo",{}).duplicate(true)
+	spawn_board(state.get("poses",{}))
 
 func save_game():
 	if round != null and screen == "game" and round.status != "won":
-		player.state.session = {"revision":3,"id":level_id,"slots":start_slots,"moves":journal,"thawed":thawed,"protection":protected_start}
+		player.state.session = {"revision":3,"id":level_id,"slots":start_slots,"moves":journal,"thawed":thawed,"protection":protected_start,"undo":undo_state,"poses":world3d.capture_poses()}
 	else:
 		player.state.session = {}
 	player.save()
@@ -127,6 +132,9 @@ func start(id: int):
 	protected_start = player.infinite(player.now())
 	credited = false
 	leave_confirm = false
+	more_boosters = false
+	hammer_mode = false
+	undo_state.clear()
 	hint_target = ""
 	busy = false
 	notice = ""
@@ -140,14 +148,17 @@ func discard_board():
 	anchors.clear()
 	shown_wave=-1
 
-func spawn_board():
+func spawn_board(poses: Dictionary={}):
 	discard_board()
 	shown_wave=round.wave()
-	world3d.make_board(round,level_id,COLS,thawed)
+	world3d.make_board(round,level_id,COLS,thawed,poses)
 	for id in world3d.screw_by_id:
 		anchors[id]=world3d.pixel(id)
 
 func tap(id: String, magnet := false):
+	if hammer_mode and not magnet:
+		use_hammer(id)
+		return
 	if busy or round.status != "playing":
 		return
 	if not magnet and not round.available(id):
@@ -158,8 +169,10 @@ func tap(id: String, magnet := false):
 		save_game()
 		render()
 		return
+	var before:=snapshot_undo()
 	if not (round.magnet(id) if magnet else round.tap(id)):
 		return
+	undo_state=before
 	journal.append("@magnet:"+id if magnet else id)
 	hint_target = ""
 	animate_letter(id)
@@ -197,26 +210,56 @@ func end_attempt(retry: bool):
 		render()
 
 func use_booster(kind: String):
+	if kind=="undo":
+		use_undo()
+		return
 	if busy or round.status != "playing":
 		return
 	match kind:
 		"hint":
-			if player.state.hint <= 0: return
-			for b in round.data.bolts:
-				if round.available(b.id) and round.needed(b.letter):
-					player.state.hint -= 1
-					hint_target = b.id
-					notice = "Highlighted letter"
-					save_game()
-					render()
-					return
+			if player.state.hint<=0:return
+			var path:=round.continuation()
+			if path.is_empty():
+				notice="No verified hint found"
+				render()
+				return
+			player.state.hint-=1
+			hint_target=path[0]
+			notice="Highlighted move"
+			save_game()
+			render()
+			return
+		"shuffle":
+			if player.state.shuffle<=0:return
+			var plan:=round.shuffle_plan()
+			if plan.is_empty():
+				notice="No safe shuffle found"
+				render()
+				return
+			var poses:=world3d.capture_poses()
+			var before:=snapshot_undo()
+			if not round.apply_shuffle(plan):return
+			undo_state=before
+			journal.append("@shuffle:"+JSON.stringify(plan))
+			player.state.shuffle-=1
+			hint_target=""
+			spawn_board(poses)
+		"hammer":
+			if player.state.hammer<=0:return
+			hammer_mode=true
+			more_boosters=false
+			notice="Tap a plate screw to use hammer"
+			render()
+			return
 		"extra":
 			if player.state.extra > 0 and round.expand_reserve():
 				player.state.extra -= 1
+				undo_state.clear()
 				journal.append("@slot")
 		"clear":
 			if player.state.clear > 0 and round.clear_reserve():
 				player.state.clear -= 1
+				undo_state.clear()
 				journal.append("@clear")
 		"magnet":
 			if player.state.magnet <= 0: return
@@ -226,12 +269,61 @@ func use_booster(kind: String):
 					return
 	after_action()
 
+func snapshot_undo() -> Dictionary:
+	return {"length":journal.size(),"thawed":thawed.duplicate(),"poses":world3d.capture_poses()}
+
+func use_undo():
+	if busy or round==null or round.status=="won" or player.state.undo<=0 or undo_state.is_empty():return
+	var length:=int(undo_state.get("length",-1))
+	if length<0 or length!=journal.size()-1:return
+	var restored:=BoltRound.new(load_level(level_id),start_slots)
+	for i in range(length):
+		if not restored.apply(journal[i]):return
+	if restored.status!="playing":return
+	var poses: Dictionary=undo_state.get("poses",{}).duplicate(true)
+	thawed=undo_state.get("thawed",{}).duplicate()
+	journal.resize(length)
+	round=restored
+	player.state.undo-=1
+	undo_state.clear()
+	hint_target=""
+	hammer_mode=false
+	more_boosters=false
+	notice="Move restored"
+	spawn_board(poses)
+	save_game()
+	render()
+
+func use_hammer(id: String):
+	if not hammer_mode or busy or not round.available(id) or player.state.hammer<=0:return
+	var plate:=int(round.by_id[id].plate)
+	if not round.safe_hammer(plate):
+		notice="Choose another plate"
+		render()
+		return
+	var before:=snapshot_undo()
+	var ids: Array=[]
+	for b in round.data.bolts:
+		if int(b.plate)==plate and round.available(b.id):ids.append(b.id)
+	if not round.hammer(plate):return
+	undo_state=before
+	journal.append("@hammer:"+str(plate))
+	player.state.hammer-=1
+	hammer_mode=false
+	hint_target=""
+	notice=""
+	for bolt_id in ids:
+		world3d.release(bolt_id)
+		anchors.erase(bolt_id)
+	after_action()
+
 func buy_word(in_game: bool):
 	var count := int(player.state.slots)
 	if count >= 4 or not player.spend(2500 if count==2 else 5000):
 		return
 	player.state.slots += 1
 	if in_game and round.expand_words():
+		undo_state.clear()
 		journal.append("@word")
 		after_action()
 	else:
@@ -245,6 +337,7 @@ func rescue():
 	elif not player.spend(250):
 		return
 	if round.rescue():
+		undo_state.clear()
 		journal.append("@rescue")
 		after_action()
 
@@ -275,8 +368,8 @@ func touch_target(r: Rect2, callback: Callable, enabled: bool=true) -> Button:
 
 func button(r: Rect2,text: String,c: Color,callback: Callable,enabled: bool=true,fs: int=22):
 	var b:=touch_target(r,callback,enabled)
-	var face:=world3d.ui_surface(r,c if enabled else DARK,17)
-	if text!="":world3d.ui_text(r,text,fs,CREAM if enabled else Color("#b4a69a"))
+	var face:=world3d.ui_surface(r,c if enabled else DARK,17,0.10)
+	if text!="":world3d.ui_text(r,text,fs,CREAM if enabled else Color("#b4a69a"),0.40)
 	b.button_down.connect(func():
 		if is_instance_valid(face):face.position.z-=0.055)
 	b.button_up.connect(func():
@@ -285,8 +378,8 @@ func button(r: Rect2,text: String,c: Color,callback: Callable,enabled: bool=true
 
 func icon_button(r: Rect2, title: String, key: String, c: Color, callback: Callable):
 	var b=button(r,"",c,callback)
-	world3d.ui_icon(key,Rect2(r.position+Vector2(8,6),Vector2(68,68)))
-	label(Rect2(r.position+Vector2(78,0),Vector2(r.size.x-85,r.size.y)),title,19)
+	world3d.ui_icon(key,Rect2(r.position+Vector2(8,6),Vector2(68,68)),0.43)
+	world3d.ui_text(Rect2(r.position+Vector2(78,0),Vector2(r.size.x-85,r.size.y)),title,19,CREAM,0.40)
 	return b
 
 func animate_letter(id: String):
@@ -332,16 +425,31 @@ func buy(k: String,price: int,hours: int=0):
 	player.save()
 	render()
 
+func select_shop(index: int):
+	shop_page=index
+	render()
+
 func shop():
 	header("SHOP")
-	var items := [["Hint +1","hint",50,0],["Reserve +1","extra",300,0],["Magnet +1","magnet",150,0],["Clear reserve","clear",150,0],["Second chance","rescue",250,0],["Refill lives","lives",300,0],["Extra word","word",2500 if player.state.slots==2 else 5000,0],["Infinite 6h","infinite",5000,6],["Infinite 12h","infinite",9000,12],["Infinite 24h","infinite",16000,24]]
+	for i in range(3):
+		var page: int=i
+		button(Rect2(20+i*168,104,160,48),["BOOSTERS","LIVES","UPGRADES"][i],COLS[2] if i==shop_page else WOOD,func():select_shop(page),true,17)
+	var items: Array=[]
+	match shop_page:
+		0:items=[["Hint","hint",50,0],["Undo","undo",75,0],["Shuffle","shuffle",120,0],["Magnet","magnet",150,0],["Clear reserve","clear",150,0],["Hammer","hammer",200,0],["Extra slot","extra",300,0],["Second chance","rescue",250,0]]
+		1:items=[["Refill lives","lives",300,0],["Infinite 6h","infinite",5000,6],["Infinite 12h","infinite",9000,12],["Infinite 24h","infinite",16000,24]]
+		2:items=[["Extra word "+str(int(player.state.slots)+1),"word",2500 if player.state.slots==2 else 5000,0]]
 	for i in range(items.size()):
-		var item: Array = items[i]
-		var y := 108+i*71
-		panel(Rect2(25,y,490,64),WOOD)
-		world3d.ui_icon(item[1],Rect2(32,y+3,58,58))
-		label(Rect2(92,y,240,64),item[0],20)
-		button(Rect2(340,y+3,165,58),str(item[2]),COLS[i%6],func():buy(item[1],item[2],item[3]),player.state.coins>=item[2] and (item[1]!="word" or player.state.slots<4))
+		var item: Array=items[i]
+		var key: String=item[1]
+		var y:=164+i*78
+		panel(Rect2(25,y,490,70),WOOD)
+		world3d.ui_icon(key,Rect2(30,y+5,60,60))
+		var title: String=item[0]
+		if shop_page==0:title+="  ×"+str(int(player.state[key]))
+		label(Rect2(92,y,240,70),title,20)
+		var enabled: bool=player.state.coins>=item[2] and (key!="word" or player.state.slots<4) and (key!="lives" or player.state.lives<5)
+		button(Rect2(340,y+4,165,62),"OWNED" if key=="word" and player.state.slots>=4 else ("FULL" if key=="lives" and player.state.lives>=5 else str(item[2])),COLS[i%6],func():buy(item[1],item[2],item[3]),enabled,20)
 	button(Rect2(30,850,480,75),"HOME",WOOD,func():nav("home"))
 
 func frame(i: int,r: Rect2):
@@ -365,6 +473,24 @@ func frame(i: int,r: Rect2):
 		panel(r,DARK)
 		label(r,"COMPLETE",18,GOLD)
 
+func show_more():
+	more_boosters=true
+	render()
+
+func hide_more():
+	more_boosters=false
+	render()
+
+func choose_tool(key: String):
+	more_boosters=false
+	use_booster(key)
+	render()
+
+func cancel_hammer():
+	hammer_mode=false
+	notice=""
+	render()
+
 func show_leave():
 	leave_confirm = true
 	render()
@@ -382,7 +508,7 @@ func game_screen():
 	label(Rect2(20,100,500,30),"WORDS %d / %d  •  RESERVE %d/%d" %[round.completed,round.data.words.size(),round.reserve.size(),round.capacity],19,GOLD)
 	for i in range(4):
 		frame(i,Rect2(22+(i%2)*250,136+(i/2)*78,245,73))
-	if not busy and not leave_confirm and round.status=="playing":
+	if not busy and not leave_confirm and not more_boosters and round.status=="playing":
 		for b in round.data.bolts:
 			if round.available(b.id) and anchors.has(b.id):
 				var id: String=b.id
@@ -397,14 +523,23 @@ func game_screen():
 		var r := Rect2(30+i*cell,743,cell-5,66)
 		world3d.ui_surface(r,Color("#c83c38") if i==round.capacity-1 and round.reserve.size()>=round.capacity-1 else (GOLD if i<round.reserve.size() else DARK),12,0.20)
 		world3d.ui_text(r,round.reserve[i] if i<round.reserve.size() else "·",29,DARK if i<round.reserve.size() else CREAM,0.49)
-	var play := round.status=="playing" and not busy and not leave_confirm
+	var play := round.status=="playing" and not busy and not leave_confirm and not more_boosters
 	for i in range(4):
 		var k: String=["hint","extra","magnet","clear"][i]
 		button(Rect2(20+i*125,831,120,58),"",COLS[i],func():use_booster(k),play and player.state[k]>0,16)
-		world3d.ui_icon(k,Rect2(24+i*125,836,48,48))
-		label(Rect2(75+i*125,831,60,58),"×"+str(int(player.state[k])),22)
+		world3d.ui_icon(k,Rect2(24+i*125,836,48,48),0.43)
+		world3d.ui_text(Rect2(75+i*125,831,60,58),"×"+str(int(player.state[k])),22,CREAM,0.40)
 
-	button(Rect2(20,898,500,42),"LEAVE LEVEL",WOOD,show_leave,play,17)
+	button(Rect2(20,898,235,42),"MORE TOOLS",WOOD,show_more,play,17)
+	button(Rect2(265,898,255,42),"CANCEL HAMMER" if hammer_mode else "LEAVE LEVEL",WOOD,cancel_hammer if hammer_mode else show_leave,play,17)
+	if more_boosters and round.status=="playing":
+		world3d.hud_depth=4.4
+		panel(Rect2(45,318,450,350),WOOD)
+		label(Rect2(45,325,450,52),"WORKSHOP TOOLS",27,GOLD)
+		for i in range(3):
+			var key: String=["undo","shuffle","hammer"][i]
+			button(Rect2(72,385+i*64,396,56),key.to_upper()+"  ×"+str(int(player.state[key])),COLS[i],func():choose_tool(key),player.state[key]>0 and (key!="undo" or not undo_state.is_empty()),20)
+		button(Rect2(72,589,396,55),"BACK",WOOD,hide_more)
 	if leave_confirm and round.status=="playing":
 		world3d.hud_depth=4.4
 		panel(Rect2(45,325,450,300),WOOD)
@@ -424,7 +559,7 @@ func game_screen():
 		label(Rect2(45,310,450,65),"RESERVE FULL!",34,GOLD)
 		button(Rect2(75,400,390,65),"SECOND CHANCE" if player.state.rescue>0 else "RESCUE 250 COINS",COLS[3],rescue,player.state.rescue>0 or player.state.coins>=250)
 		button(Rect2(75,480,390,65),"TRY AGAIN",COLS[2],func():end_attempt(true))
-		button(Rect2(75,560,390,65),"HOME",COLS[0],func():end_attempt(false))
+		button(Rect2(75,560,390,54),"UNDO" if player.state.undo>0 and not undo_state.is_empty() else "HOME",COLS[0],use_undo if player.state.undo>0 and not undo_state.is_empty() else func():end_attempt(false))
 
 func render():
 	hit_targets.clear()

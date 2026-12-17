@@ -8,6 +8,7 @@ var board: Node3D
 var decor: Node3D
 var pin_body: StaticBody3D
 var plate_by_id: Dictionary = {}
+var plate_by_index: Dictionary = {}
 var screw_by_id: Dictionary = {}
 var pin_by_id: Dictionary = {}
 var remaining: Dictionary = {}
@@ -110,6 +111,7 @@ func clear_board():
 		remove_child(board)
 		board.queue_free()
 	plate_by_id.clear()
+	plate_by_index.clear()
 	screw_by_id.clear()
 	pin_by_id.clear()
 	remaining.clear()
@@ -157,7 +159,7 @@ func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool) -> Node3D
 	text_mesh(n,letter,0.245,Vector3(0,-0.077,0.15),Color("#38291e"))
 	return n
 
-func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary):
+func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary, poses: Dictionary={}):
 	clear_board()
 	board=Node3D.new()
 	add_child(board)
@@ -193,6 +195,12 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary)
 		var design := (level-1)%5
 		p.position=point(Vector2(270+float(shifts[design][row])+float(layer%2)*17,360+row*135+float(layer%3)*3),1.75-float(layer)*0.46)
 		p.rotation.z=deg_to_rad(-float((row+design+layer)%3-1)*3.0)
+		if poses.has(str(key)):
+			var pose: Array=poses[str(key)]
+			if pose.size()==4:
+				p.position=Vector3(float(pose[0]),float(pose[1]),float(pose[2]))
+				p.rotation.z=float(pose[3])
+		plate_by_index[str(key)]=p
 		var color: Color=colors[(int(key)+level)%colors.size()]
 		mesh(p,solid(geometry.outline),color,Vector3.ZERO,0.32,0.24)
 		var collision := CollisionShape3D.new()
@@ -412,3 +420,11 @@ func fly_letter(id: String, letter: String, to: Vector2):
 	tween.tween_property(copy,"rotation:z",TAU,0.42)
 	tween.tween_property(copy,"scale",Vector3.ONE*0.55,0.42)
 	tween.chain().tween_callback(copy.queue_free)
+
+func capture_poses() -> Dictionary:
+	var poses: Dictionary={}
+	for key in plate_by_index:
+		var p: RigidBody3D=plate_by_index[key]
+		if is_instance_valid(p) and int(remaining.get(p,0))>0:
+			poses[key]=[p.position.x,p.position.y,p.position.z,p.rotation.z]
+	return poses

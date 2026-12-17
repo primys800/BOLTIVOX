@@ -281,7 +281,7 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 		var color: Color=colors[(int(key)+level)%colors.size()]
 		var surface:=mesh(p,plate_geometry(descriptor.shape),color,Vector3.ZERO,0.30,0.23)
 		surface.name="MachinedPlate"
-		if mode!="glass":polish(surface,color,0.36,0.0)
+		if mode!="glass":enamel(surface,color)
 		if mode=="glass":
 			var glass: StandardMaterial3D=surface.material_override
 			glass.albedo_color=Color(color.r,color.g,color.b,0.36)
@@ -435,7 +435,7 @@ func show_screen(page: String, colors: Array):
 			var shape: String=["cross","diamond","zigzag"][i]
 			var geo:=BoltShapes.geometry(shape)
 			var piece:=mesh(n,plate_geometry(shape),colors[i],Vector3.ZERO,0.32)
-			polish(piece,colors[i],0.48,0.0)
+			enamel(piece,colors[i])
 			for k in range(geo.holes.size()):
 				var v: Vector2=geo.holes[k]
 				screw(n,Vector3(v.x*SCALE_PX,-v.y*SCALE_PX,0.13),"BOLTIV".substr(k,1),false)
@@ -883,7 +883,7 @@ func make_icon(colors: Array):
 		var shape: String="capsule"
 		var surface:=mesh(piece,plate_geometry(shape),colors[i],Vector3.ZERO)
 		surface.scale=Vector3(1.62,1.42,1.0)
-		polish(surface,colors[i],0.50,0.0)
+		enamel(surface,colors[i])
 		for k in range(2):
 			screw(piece,Vector3(float(2*k-1)*0.78,0,0.14),"WORD".substr((i+k)%4,1),false)
 	build_logo(decor,Vector3(0,0.0,2.0),0.94)
@@ -969,3 +969,9 @@ func workshop_detail():
 			var blade:=mesh(plant,leaf,Color("#64a544") if i%2==0 else Color("#35793a"),Vector3(float(i-2)*0.06,0.17+float(i%2)*0.08,0.04))
 			blade.scale=Vector3(0.65,1.30,0.40)
 			blade.rotation.z=float(2-i)*0.50
+
+# Local curved acrylic finish on the existing physical plate mesh.
+func enamel(node: MeshInstance3D,color: Color):
+	polish(node,color,0.70,0.0)
+	var material: ShaderMaterial=node.material_override
+	material.set_shader_parameter("enamel",0.92)

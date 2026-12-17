@@ -123,6 +123,12 @@ func run():
 	scene.round=null
 	scene.screen="home"
 	scene.player.state.level=10
+	scene.start(2)
+	check_board(scene)
+	await capture(scene,"25-level-02-robot")
+	scene.discard_board()
+	scene.round=null
+	scene.screen="home"
 	scene.start(10)
 	check_board(scene)
 	await capture(scene,"08-level-10")

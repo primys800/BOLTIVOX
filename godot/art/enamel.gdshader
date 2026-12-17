@@ -14,8 +14,10 @@ void fragment() {
  float face=abs(n.z);
  float upper=clamp(p.y*0.5+0.5,0.0,1.0);
  float body=clamp(1.0-dot(p*vec2(0.65,0.85),p*vec2(0.65,0.85)),0.0,1.0);
- float band=exp(-pow((p.y-0.52+0.25*p.x)*6.0,2.0))*face;
- float thin=exp(-pow((p.y-0.70+0.25*p.x)*25.0,2.0))*face;
+ float wide_pos=(p.y-0.52+0.25*p.x)*6.0;
+ float thin_pos=(p.y-0.70+0.25*p.x)*25.0;
+ float band=exp(-wide_pos*wide_pos)*face;
+ float thin=exp(-thin_pos*thin_pos)*face;
  float rim=smoothstep(0.70,0.99,max(abs(p.x),abs(p.y)));
  float brushed=sin((local_pos.x+local_pos.y*0.38)*460.0)*0.013;
  vec3 col=base_color.rgb*(0.68+0.38*body+0.20*upper+brushed);

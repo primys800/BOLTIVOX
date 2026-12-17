@@ -334,7 +334,7 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 			glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 			glass.metallic=0.05
 			glass.roughness=0.12
-			surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if descriptor.has("pose") and mode!="glass" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if mode=="rail":
 			for y in [-0.45,0.45]:
 				box(board,Vector3(3.9,0.065,0.12),p.position+Vector3(0,y,-0.15),Color("#b5c2c9"),0.65)
@@ -509,18 +509,29 @@ func show_screen(page: String, colors: Array):
 			for y in [-0.77,0.77]:
 				var cap:=cylinder(jig,0.085,0.08,Vector3(x,y,0.36),Color("#d9ae5d"),0.55)
 				polish(cap,Color("#d9ae5d"),0.2,0.85)
-		for i in range(3):
-			var n:=Node3D.new()
-			jig.add_child(n)
-			n.position=Vector3(0,0.51-float(i)*0.53,0.46+float(i)*0.23)
-			n.rotation.z=deg_to_rad(float([-18,15,-8][i]))
-			var shape: String=["cross","diamond","zigzag"][i]
-			var geo:=BoltShapes.geometry(shape)
-			var piece:=mesh(n,plate_geometry(shape),colors[i],Vector3.ZERO,0.32)
-			enamel(piece,colors[i])
-			for k in range(geo.holes.size()):
-				var v: Vector2=geo.holes[k]
-				screw(n,Vector3(v.x*SCALE_PX,-v.y*SCALE_PX,0.13),"BOLTIV".substr(k,1),false)
+		# Display the same original robot geometry as level 2, not a static mockup.
+		var demo:=Node3D.new()
+		jig.add_child(demo)
+		demo.position=Vector3(0,0,0.49)
+		demo.scale=Vector3.ONE*0.45
+		var robot=JSON.parse_string(FileAccess.get_file_as_string("res://levels/level_002.json"))
+		if robot is Dictionary and robot.get("figure","")=="robot":
+			for part in robot.plates:
+				var n:=Node3D.new()
+				demo.add_child(n)
+				var pose: Array=part.pose
+				n.position=Vector3((float(pose[0])-270.0)*SCALE_PX,(512.0-float(pose[1]))*SCALE_PX,float(pose[2])-0.83)
+				n.rotation.z=deg_to_rad(float(pose[3]))
+				var color:=Color(String(part.color))
+				var piece:=mesh(n,plate_geometry(String(part.shape)),color,Vector3.ZERO,0.32)
+				enamel(piece,color)
+				var geo:=BoltShapes.geometry(String(part.shape))
+				for b in robot.bolts:
+					if int(b.plate)!=int(part.id):continue
+					var group: Array=robot.bolts.filter(func(item):return int(item.plate)==int(part.id))
+					var index:=group.find(b)
+					var v: Vector2=geo.holes[index]
+					screw(n,Vector3(v.x*SCALE_PX,-v.y*SCALE_PX,0.105),String(b.letter),false)
 		build_logo(decor,point(Vector2(270,187),1.8),1.0)
 
 # Rounded rectangles are actual polygonal solids with separate brass rims and caps.

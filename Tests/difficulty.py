@@ -48,7 +48,7 @@ for i,p in enumerate(sorted(root.glob('level_*.json'))):
     assert d['reward'] in (50,75,100,150,250)
     assert Counter(''.join(d['words']))==Counter(''.join(b['letter'] for b in d['bolts']))
     counts=Counter(b['plate'] for b in d['bolts'])
-    shapes={'ring':1,'capsule':2,'triangle':3,'elbow':3,'square':4,'diamond':4,'cross':5,'zigzag':5,'rocket_nose':3,'rocket_body':4,'rocket_fins':5}
+    shapes={'ring':1,'capsule':2,'triangle':3,'elbow':3,'square':4,'diamond':4,'cross':5,'zigzag':5,'rocket_nose':3,'rocket_body':4,'rocket_fins':5,'robot_head':3,'robot_arms':4,'robot_legs':4,'robot_antenna':2,'robot_chest':4,'robot_hip':2}
     assert len(set(counts.values()))>=3
     assert all(counts[p['id']]==shapes[p['shape']] for p in d['plates'])
     if 'figure' in d:

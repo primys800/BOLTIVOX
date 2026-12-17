@@ -214,31 +214,80 @@
   "plates": [
     {
       "id": 0,
-      "shape": "elbow"
+      "shape": "robot_head",
+      "pose": [
+        270,
+        397,
+        1.75,
+        0
+      ],
+      "color": "#26A7EB"
     },
     {
       "id": 1,
-      "shape": "diamond"
+      "shape": "robot_arms",
+      "pose": [
+        270,
+        506,
+        1.75,
+        0
+      ],
+      "color": "#E7A32A"
     },
     {
       "id": 2,
-      "shape": "diamond"
+      "shape": "robot_legs",
+      "pose": [
+        270,
+        635,
+        1.75,
+        0
+      ],
+      "color": "#78BD49"
     },
     {
       "id": 3,
-      "shape": "capsule"
+      "shape": "robot_antenna",
+      "pose": [
+        270,
+        407,
+        1.29,
+        0
+      ],
+      "color": "#A466D8"
     },
     {
       "id": 4,
-      "shape": "diamond"
+      "shape": "robot_chest",
+      "pose": [
+        270,
+        506,
+        1.29,
+        0
+      ],
+      "color": "#F2759D"
     },
     {
       "id": 5,
-      "shape": "capsule"
+      "shape": "robot_hip",
+      "pose": [
+        270,
+        601,
+        1.29,
+        0
+      ],
+      "color": "#28B9C4"
     },
     {
       "id": 6,
-      "shape": "ring"
+      "shape": "ring",
+      "pose": [
+        270,
+        406,
+        0.83,
+        0
+      ],
+      "color": "#EC6743"
     }
   ],
   "solution": [
@@ -268,5 +317,7 @@
     "random_trials": 1000,
     "random_wins": 114,
     "solution_peak_reserve": 3
-  }
+  },
+  "figure": "robot",
+  "layout_revision": 2
 }

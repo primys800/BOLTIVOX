@@ -180,6 +180,13 @@ func run():
 			break
 		check(scene.world3d.camera is Camera3D,"3D camera")
 		check(scene.world3d.board is Node3D,"3D board")
+		if i==2:
+			check(scene.round.data.figure=="robot" and int(scene.round.data.layout_revision)==2,"authored robot level revision")
+			for part in scene.round.data.plates:
+				var robot_body: RigidBody3D=scene.world3d.plate_by_index[str(int(part.id))]
+				var expected_pose:=BoltWorld3D.point(Vector2(part.pose[0],part.pose[1]),part.pose[2])
+				check(robot_body.position.distance_to(expected_pose)<0.06,"robot component pose "+str(part.id))
+			check(not scene.world3d.physically_accessible("b13"),"robot rear screw is covered")
 		var live_count:=0
 		for b in scene.round.data.bolts:
 			if int(b.wave)==scene.round.wave() and not scene.round.removed.has(b.id):live_count+=1

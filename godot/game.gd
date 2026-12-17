@@ -595,7 +595,7 @@ func touch_target(r: Rect2, callback: Callable, enabled: bool=true) -> Button:
 
 func button(r: Rect2,text: String,c: Color,callback: Callable,enabled: bool=true,fs: int=22):
 	var b:=touch_target(r,callback,enabled)
-	var face:=world3d.ui_surface(r,c if enabled else DARK,17,0.10)
+	var face:=world3d.ui_button_face(r,c if enabled else DARK,0.10)
 	var title_mesh: MeshInstance3D
 	if text!="":title_mesh=world3d.ui_text(r,loc(text),fs,CREAM if enabled else Color("#b4a69a"),0.40)
 	var resting:=face.position
@@ -910,7 +910,7 @@ func levels():
 		var r:=Rect2(c-Vector2(88,39),Vector2(176,78))
 		var tint:=Color("#4e883a") if complete else (COLS[0] if unlocked else Color("#634c3c"))
 		touch_target(r,func():start(id),unlocked)
-		world3d.ui_surface(r,tint,24,0.10)
+		world3d.ui_button_face(r,tint,0.10)
 		var medallion:=Rect2(r.position+Vector2(10,10),Vector2(58,58))
 		world3d.ui_surface(medallion,Color("#f0cf8c") if unlocked else Color("#9a8467"),29,0.29)
 		world3d.ui_text(medallion,str(id),29,DARK,0.60)

@@ -253,6 +253,15 @@ func run():
 			check(not scene.hybrid_ui.visible,"hybrid art hidden outside home or when atlas unavailable")
 		for control in scene.ui.get_children():
 			check(control is Button,"invisible input-only control")
+	scene.nav("shop")
+	await process_frame
+	var rendered_faces:=0
+	var rendered_icons:=0
+	for n in scene.world3d.panel_nodes.get_children():
+		if n.has_meta("rendered_button"):rendered_faces+=1
+		if n.has_meta("rendered_icon"):rendered_icons+=1
+	check(rendered_faces>=3,"shop uses Blender rendered button faces")
+	check(rendered_icons>=4,"shop uses reference-derived rendered icons")
 	scene.nav("profile")
 	scene.begin_name()
 	scene.name_key("A")

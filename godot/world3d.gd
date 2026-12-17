@@ -6,6 +6,17 @@ const POLISHED=preload("res://art/polished.gdshader")
 const WOOD_SHADER=preload("res://art/wood.gdshader")
 const ENAMEL_SHADER=preload("res://art/enamel.gdshader")
 const CHROME_SHADER=preload("res://art/chrome.gdshader")
+const RENDERED_HUD=preload("res://art/rendered_hud.gdshader")
+const HOME_ART=preload("res://art/hybrid/home_atlas.webp")
+const HOME_CONTROLS=preload("res://art/hybrid/home_controls.webp")
+# Regions from the reference-derived atlas. Nav tiles exclude their label plates.
+const HUD_ICONS={
+	"levels":Rect2(506,776,198,116),"shop":Rect2(710,776,200,116),
+	"chest":Rect2(414,1080,166,144),"settings":Rect2(208,968,200,116),
+	"magnet":Rect2(414,968,140,106),"hammer":Rect2(560,968,142,106),
+	"shuffle":Rect2(708,968,146,106)
+}
+var rendered_hud_materials: Dictionary={}
 var camera: Camera3D
 var stage: Node3D
 var board: Node3D
@@ -672,6 +683,61 @@ func rounded_mesh(width: float,height: float,radius: float,depth: float) -> Arra
 		hud_mesh_cache[key]=BoltMetalwork.beveled(rounded_outline(width,height,radius),[],depth,minf(4.0,minf(width,height)*0.08))
 	return hud_mesh_cache[key]
 
+# Rendered art is drawn as depth-tested quads, so it follows the existing
+# 3D HUD layering and never replaces the physical puzzle or touch hitboxes.
+func rendered_hud_quad(parent: Node3D,rect: Rect2,tex: Texture2D,region: Rect2,tint: Color,button_skin: bool,depth: float) -> MeshInstance3D:
+	var q:=QuadMesh.new()
+	q.size=rect.size*SCALE_PX
+	var n:=MeshInstance3D.new()
+	n.mesh=q
+	var key:=str(tex.resource_path)+str(region)+str(rect.size if button_skin else Vector2.ZERO)+str(tint)+str(button_skin)
+	if not rendered_hud_materials.has(key):
+		var m:=ShaderMaterial.new()
+		m.shader=RENDERED_HUD
+		m.set_shader_parameter("art",tex)
+		var sz:=Vector2(tex.get_size())
+		m.set_shader_parameter("region",Vector4(region.position.x/sz.x,region.position.y/sz.y,region.size.x/sz.x,region.size.y/sz.y))
+		m.set_shader_parameter("target_size",rect.size)
+		m.set_shader_parameter("tint",tint)
+		m.set_shader_parameter("button_skin",button_skin)
+		if rendered_hud_materials.size()>=256:rendered_hud_materials.clear()
+		rendered_hud_materials[key]=m
+	n.material_override=rendered_hud_materials[key]
+	n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(n)
+	n.position=point(rect.get_center(),depth)
+	return n
+
+func ui_button_face(rect: Rect2,tint: Color,offset: float=0.10) -> Node3D:
+	# Leave tiny +/- and narrow utility buttons on their existing rounded geometry.
+	if rect.size.x<68 or rect.size.y<30:
+		return ui_surface(rect,tint,17,offset)
+	var node:=Node3D.new()
+	node.name="RenderedButtonFace"
+	panel_nodes.add_child(node)
+	node.position=point(rect.get_center(),hud_depth+offset)
+	var art:=rendered_hud_quad(node,rect,HOME_CONTROLS,Rect2(0,0,324,100),tint,true,0.0)
+	art.position=Vector3(0,0,0.205)
+	node.set_meta("rendered_button",true)
+	return node
+
+func rendered_hud_icon(key: String,rect: Rect2,offset: float) -> Node3D:
+	var tex: Texture2D=HOME_ART
+	var region: Rect2=HUD_ICONS.get(key,Rect2())
+	if key=="coin":
+		tex=HOME_CONTROLS
+		region=Rect2(328,0,72,72)
+	if region.size==Vector2.ZERO:return null
+	var aspect:=region.size.x/region.size.y
+	var size:=rect.size
+	if size.x/size.y>aspect:size.x=size.y*aspect
+	else:size.y=size.x/aspect
+	var fitted:=Rect2(rect.get_center()-size/2,size)
+	var node:=rendered_hud_quad(panel_nodes,fitted,tex,region,Color.WHITE,false,hud_depth+offset+0.24)
+	node.name="RenderedIcon_"+key
+	node.set_meta("rendered_icon",key)
+	return node
+
 func ui_surface(rect: Rect2, color: Color, radius: float=15.0, depth_offset: float=0.0) -> Node3D:
 	var n:=Node3D.new()
 	panel_nodes.add_child(n)
@@ -702,6 +768,8 @@ func set_ui_text(n: MeshInstance3D, value: String):
 	replace_glyph(n,value)
 
 func ui_icon(key: String, rect: Rect2, offset: float=0.31):
+	var rendered:=rendered_hud_icon(key,rect,offset)
+	if rendered!=null:return rendered
 	var n:=Node3D.new()
 	panel_nodes.add_child(n)
 	n.position=point(rect.get_center(),hud_depth+offset)

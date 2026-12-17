@@ -113,7 +113,7 @@ def coin():
     mesh=bpy.data.meshes.new("Star");mesh.from_pydata(verts,[],[list(range(10))]);mesh.update();o=bpy.data.objects.new("Embossed star",mesh);bpy.context.collection.objects.link(o);o.data.materials.append(lightgold);mod=o.modifiers.new("Relief","SOLIDIFY");mod.thickness=.08;mod=o.modifiers.new("Soft star","BEVEL");mod.width=.035;mod.segments=4
     studio((256,256),(0,-1.7,7),(0,0,0),2.3);render("home_coin")
 # Separate 3D icons, no counters or labels baked into the art.
-ICON_KEYS=["hint","undo","clear","extra","lives","ranking","profile","music","sfx","vibration","quality","language","reduced","rescue"]
+ICON_KEYS=["hint","undo","clear","extra","lives","ranking","profile","music","sfx","vibration","quality","language","reduced","rescue","shop","settings","levels","magnet","hammer","shuffle","pause"]
 def extruded(name,points,z,depth,material,r=.045):
     n=len(points)
     verts=[(x,y,h) for h in (z,z+depth) for x,y in points]
@@ -163,7 +163,56 @@ def icon(key):
         sphere("Golden glass bulb",(0,.24,.12),(.53,.59,.33),gold)
         slab("Socket",(0,-.44,.11),(.48,.40,.31),steel,.08)
         for y in [-.58,-.44,-.30]:slab("Socket thread",(0,y,.27),(.53,.07,.06),navy,.025)
-    elif key=="undo":arc_arrow(blue)
+    elif key=="undo":arc_arrow(cream)
+    elif key=="pause":
+        for x in [-.25,.25]:slab("Pause bar",(x,0,.1),(.27,1.23,.31),cream,.12)
+    elif key=="shop":
+        slab("Golden storefront",(0,-.22,.03),(1.39,1.07,.33),gold,.11)
+        slab("Blue window",(-.35,-.27,.25),(.53,.46,.12),blue,.06)
+        slab("Door",(.29,-.36,.25),(.37,.67,.12),green,.05)
+        for i in range(5):
+            x=(i-2)*.30
+            o=slab("Awning stripe",(x,.36,.25),(.30,.50,.35),red if i%2==0 else cream,.10)
+            o.rotation_euler.x=.26
+        slab("Awning cornice",(0,.69,.11),(1.53,.13,.32),gold,.05)
+    elif key=="settings":
+        pts=[]
+        for i in range(80):
+            a=2*math.pi*i/80;r=.78 if i%10 in (3,4,5,6) else .60
+            pts.append((r*math.cos(a),r*math.sin(a)))
+        extruded("Steel gear",pts,0,.30,steel,.035)
+        cyl("Blue inset",(0,0,.16),.30,.21,navy,.04)
+        torus("Polished inner ring",(0,0,.30),.30,.046,steel)
+    elif key=="levels":
+        slab("Clipboard", (0,-.05,0), (1.15,1.45,.27),gold,.12)
+        slab("Ivory sheet",(0,-.07,.19),(1.01,1.24,.12),cream,.08)
+        slab("Metal clip",(0,.64,.29),(.52,.22,.19),steel,.07)
+        for y in [.25,-.05,-.35]:
+            a=slab("Checklist tick short",(-.28,y,.27),(.17,.075,.08),green,.025);a.rotation_euler.z=-.72
+            a=slab("Checklist tick long",(-.14,y+.04,.27),(.29,.075,.08),green,.025);a.rotation_euler.z=.75
+            slab("Text rule",(.21,y,.27),(.34,.052,.05),navy,.018)
+    elif key=="magnet":
+        pts=[]
+        for i in range(49):
+            a=math.pi+i*math.pi/48;pts.append((.73*math.cos(a),.73*math.sin(a)+.25))
+        for i in range(48,-1,-1):
+            a=math.pi+i*math.pi/48;pts.append((.37*math.cos(a),.37*math.sin(a)+.25))
+        extruded("Red horseshoe",pts,0,.35,red,.075)
+        for x in [-.55,.55]:
+            slab("Red magnet arm",(x,.43,.17),(.36,.46,.35),red,.07)
+            slab("Nickel pole",(x,.68,.17),(.36,.26,.35),steel,.065)
+    elif key=="hammer":
+        handle=slab("Oak hammer handle",(-.15,-.22,.12),(.30,1.34,.31),gold,.11)
+        handle.rotation_euler.z=-.42
+        head=slab("Forged hammer head",(.17,.40,.18),(1.22,.51,.53),steel,.14)
+        head.rotation_euler.z=-.42
+        cap=slab("Dark steel central head",(.17,.40,.46),(.55,.49,.08),navy,.055)
+        cap.rotation_euler.z=-.42
+    elif key=="shuffle":
+        for yy,rev in [(.34,False),(-.34,True)]:
+            pts=[(-.78,yy-.10),(-.33,yy-.10),(.30,-yy-.10),(.53,-yy-.10),(.53,-yy-.28),(.84,-yy),(.53,-yy+.28),(.53,-yy+.10),(.22,-yy+.10),(-.41,yy+.10),(-.78,yy+.10)]
+            if rev:pts=[(-x,-y) for x,y in pts]
+            extruded("Crossed arrow",pts,.04 if rev else 0,.20,cream,.035)
     elif key=="clear":
         a=slab("Pink eraser",(-.22,0,.12),(.89,.83,.38),red,.12);a.rotation_euler.z=.55
         b=slab("Blue eraser",(.37,.36,.12),(.55,.83,.38),blue,.12);b.rotation_euler.z=.55
@@ -206,13 +255,17 @@ def icon(key):
         for i in range(3):slab("Motion trail",(-.23-i*.09,.43-i*.36,0),(1.02-i*.18,.15,.20),blue,.04)
         cyl("Stop disc",(.50,-.29,.11),.37,.24,red,.055);slab("Stop bar",(.50,-.29,.28),(.38,.13,.09),cream,.04)
     studio((160,160),(0,-1.9,8),(0,0,.10),2.08)
+    bpy.context.scene.view_settings.exposure=-0.7
     bpy.context.scene.cycles.samples=16
     render("hud_"+key)
 
 def gear_backplate():
     reset()
     oak=wood()
-    dark=mat("Recessed walnut",(.25,.085,.023),0,.36,.16)
+    ramp=next(n for n in oak.node_tree.nodes if n.type=="VALTORGB")
+    ramp.color_ramp.elements[0].color=(.07,.018,.004,1)
+    ramp.color_ramp.elements[1].color=(.42,.15,.024,1)
+    dark=mat("Recessed walnut",(.065,.022,.007),0,.36,.16)
     brass=mat("Polished brass",(.92,.49,.09),.73,.24,.25)
     steel=mat("Steel",(.75,.82,.90),.82,.23,.28)
     slot=mat("Dark slots",(.075,.075,.07),.25,.32)
@@ -232,6 +285,7 @@ def gear_backplate():
         slab("Cross slot A",(x,y,.323),(.13,.023,.012),slot,.007)
         slab("Cross slot B",(x,y,.325),(.023,.13,.012),slot,.007)
     studio((800,800),(0,-.45,9),(0,0,0),4.55)
+    bpy.context.scene.view_settings.exposure=-0.65
     render("game_gear")
 
 def gameplay_surfaces():
@@ -243,14 +297,21 @@ def gameplay_surfaces():
     torus("Fine machined highlight",(0,0,.292),.78,.025,silver)
     studio((256,256),(0,0,8),(0,0,.15),2.02)
     render("game_screw_blank")
-    reset()
-    brass=mat("Warm gold trim",(.95,.51,.055),.73,.22,.4)
-    emerald=mat("Glossy color face",(.12,.70,.012),.10,.21,.72)
-    slab("Rounded brass tile",(0,0,0),(1.82,1.82,.28),brass,.32)
-    slab("Raised lacquer tile",(0,0,.21),(1.60,1.60,.25),emerald,.25)
-    studio((256,256),(0,0,8),(0,0,.15),2.0)
-    render("game_toolbar_blank")
+    # Render each lacquer colour rather than tinting a washed-out gold image.
+    palettes=[(.006,.20,.75),(.25,.013,.68),(.035,.43,.008),(.85,.27,.005),(.70,.009,.19),(.015,.46,.44),(.095,.056,.032)]
+    for i,palette in enumerate(palettes):
+        reset()
+        brass=mat("Warm gold trim",(.62,.25,.013),.72,.25,.32)
+        lacquer=mat("Glossy color face",palette,.04,.18,.70)
+        shadow=mat("Dark bevel",(.045,.017,.005),.10,.35)
+        slab("Dark base",(0,0,-.08),(1.95,1.95,.23),shadow,.23)
+        slab("Thin brass bezel",(0,0,.04),(1.91,1.91,.24),brass,.20)
+        slab("Raised lacquer tile",(0,0,.18),(1.76,1.76,.22),lacquer,.17)
+        studio((256,256),(0,0,8),(0,0,.15),2.03)
+        bpy.context.scene.view_settings.exposure=-.90
+        bpy.context.scene.cycles.samples=20
+        render("game_toolbar_"+str(i))
 
 hero();play();coin();gear_backplate();gameplay_surfaces()
 for key in ICON_KEYS:icon(key)
-(OUT/"manifest.json").write_text(json.dumps({"assets":["home_hero.blend","home_hero.glb","home_hero.png","home_play_blank.png","home_coin.png","game_gear.png","game_screw_blank.png","game_toolbar_blank.png"]+["hud_"+key+".png" for key in ICON_KEYS],"source":"build_home.py","scope":"home only","approval":"pending visual review"},indent=2))
+(OUT/"manifest.json").write_text(json.dumps({"assets":["home_hero.blend","home_hero.glb","home_hero.png","home_play_blank.png","home_coin.png","game_gear.png","game_screw_blank.png"]+["game_toolbar_"+str(i)+".png" for i in range(7)]+["hud_"+key+".png" for key in ICON_KEYS],"source":"build_home.py","scope":"home only","approval":"pending visual review"},indent=2))

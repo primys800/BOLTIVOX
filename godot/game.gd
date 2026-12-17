@@ -1009,7 +1009,7 @@ func shop():
 func frame(i: int,r: Rect2):
 	if i < round.active.size():
 		var a: Dictionary = round.active[i]
-		world3d.ui_button_face(r,COLS[i],0.0)
+		world3d.ui_button_face(r,[COLS[0],COLS[1],Color("#12aaac"),COLS[3]][i],0.0)
 		# The raised colored frame remains independent of the live letter cells.
 		for x in [r.position.x+9,r.end.x-9]:
 			var rivet:=world3d.cylinder(world3d.panel_nodes,0.052,0.045,BoltWorld3D.point(Vector2(x,r.position.y+15),world3d.hud_depth+0.27),GOLD,0.6)
@@ -1093,7 +1093,8 @@ func _unhandled_input(event: InputEvent):
 func game_screen():
 	var play:=round.status=="playing" and not busy and not leave_confirm and not more_boosters and not game_settings_open and not game_store_open
 	world3d.rendered_game_logo(Rect2(173,1,194,77))
-	button(Rect2(8,15,46,48),"Ⅱ",COLS[0],show_leave,play,26)
+	button(Rect2(8,15,46,48),"",COLS[0],show_leave,play,26)
+	world3d.ui_icon("pause",Rect2(14,21,34,36),0.43)
 	world3d.ui_surface(Rect2(57,22,113,39),Color("#6b3526"),19)
 	world3d.ui_icon("lives",Rect2(59,26,30,30),0.45)
 	timer_label=world3d.ui_text(Rect2(88,22,81,39),life_text().trim_prefix("♥ "),19,CREAM,0.45)
@@ -1136,7 +1137,7 @@ func game_screen():
 			button(shop_rect,"",COLS[0],func():
 				game_store_open=true
 				render(),play and not ranked_attempt)
-			world3d.ui_icon("shop",Rect2(20,830,52,48),0.43)
+			world3d.ui_icon("shop",Rect2(22,829,48,39),0.43)
 			world3d.ui_text(Rect2(12,868,68,18),loc("SHOP"),12,CREAM,0.48)
 			continue
 		var usable: bool=play and not ranked_attempt and player.state[k]>0
@@ -1148,7 +1149,7 @@ func game_screen():
 		var tint: Color=[COLS[0],COLS[0],COLS[3],COLS[4],COLS[1],COLS[2],COLS[0]][i]
 		touch_target(r,func():use_booster(k),usable)
 		world3d.ui_button_face(r,tint if usable else Color("#645344"),0.10)
-		world3d.ui_icon(k,Rect2(r.position+Vector2(7,4),Vector2(54,54)),0.43)
+		world3d.ui_icon(k,Rect2(r.position+Vector2(10,5),Vector2(48,48)),0.43)
 		var counter:=Rect2(r.end-Vector2(28,23),Vector2(28,23))
 		world3d.ui_surface(counter,Color("#6a3b26"),11,0.48)
 		world3d.ui_text(counter,str(int(player.state[k])),17,CREAM,0.73)

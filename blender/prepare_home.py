@@ -67,15 +67,15 @@ Image.fromarray(np.uint8(np.clip(px,0,1)*255),"RGBA").save(target/"home_nav.webp
 print("Shared game backdrop, isolated logo and live navigation skin generated")
 
 # Blender-rendered standalone UI icons: transparent and uniformly padded.
-keys=["hint","undo","clear","extra","lives","ranking","profile","music","sfx","vibration","quality","language","reduced","rescue"]
-icon_atlas=Image.new("RGBA",(512,512))
+keys=["hint","undo","clear","extra","lives","ranking","profile","music","sfx","vibration","quality","language","reduced","rescue","shop","settings","levels","magnet","hammer","shuffle","pause"]
+icon_atlas=Image.new("RGBA",(768,512))
 for i,key in enumerate(keys):
     image=Image.open(src/("hud_"+key+".png")).convert("RGBA")
     bounds=image.getchannel("A").getbbox()
     assert bounds, key
     image=image.crop(bounds)
     image.thumbnail((112,112),Image.Resampling.LANCZOS)
-    icon_atlas.alpha_composite(image,((i%4)*128+(128-image.width)//2,(i//4)*128+(128-image.height)//2))
+    icon_atlas.alpha_composite(image,((i%6)*128+(128-image.width)//2,(i//6)*128+(128-image.height)//2))
 icon_atlas.save(target/"blender_hud_icons.webp",quality=90,method=6)
 
 gear=Image.open(src/"game_gear.png").convert("RGBA")
@@ -85,7 +85,15 @@ rgb=ImageEnhance.Contrast(rgb).enhance(1.35)
 rgb=ImageEnhance.Brightness(rgb).enhance(.79)
 gear=rgb.convert("RGBA");gear.putalpha(alpha)
 gear.save(target/"blender_gear.webp",quality=91,method=6)
-for name,output in [("game_screw_blank","blender_screw"),("game_toolbar_blank","blender_toolbar")]:
+for name,output in [("game_screw_blank","blender_screw")]:
     asset=Image.open(src/(name+".png")).convert("RGBA")
     asset=asset.crop(asset.getchannel("A").getbbox())
     asset.resize((256,256),Image.Resampling.LANCZOS).save(target/(output+".webp"),quality=93,method=6)
+
+# Independently rendered colour tiles; stable coordinates, no baked state or text.
+tiles=Image.new("RGBA",(1024,512))
+for i in range(7):
+    tile=Image.open(src/("game_toolbar_"+str(i)+".png")).convert("RGBA")
+    tile=tile.crop(tile.getchannel("A").getbbox()).resize((256,256),Image.Resampling.LANCZOS)
+    tiles.alpha_composite(tile,((i%4)*256,(i//4)*256))
+tiles.save(target/"blender_toolbar.webp",quality=93,method=6)

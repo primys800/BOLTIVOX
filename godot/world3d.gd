@@ -18,7 +18,8 @@ const HUD_ICONS={
 }
 var rendered_hud_materials: Dictionary={}
 var blender_hud_icons: Texture2D
-const BLENDER_ICON_KEYS=["hint","undo","clear","extra","lives","ranking","profile","music","sfx","vibration","quality","language","reduced","rescue"]
+const BLENDER_ICON_KEYS=["hint","undo","clear","extra","lives","ranking","profile","music","sfx","vibration","quality","language","reduced","rescue","shop","settings","levels","magnet","hammer","shuffle","pause"]
+const TILE_COLORS=[Color("#238bc9"),Color("#9155c5"),Color("#51a936"),Color("#e49125"),Color("#d84f87"),Color("#12aaac"),Color("#645344")]
 var workshop_art: Texture2D
 var logo_art: Texture2D
 var workshop_backdrop: MeshInstance3D
@@ -783,8 +784,20 @@ func ui_button_face(rect: Rect2,tint: Color,offset: float=0.10) -> Node3D:
 	panel_nodes.add_child(node)
 	node.position=point(rect.get_center(),hud_depth+offset)
 	var tex: Texture2D=toolbar_art if toolbar_art!=null and rect.size.x<=110 and rect.size.y>=rect.size.x*0.72 else HOME_CONTROLS
-	var region:=Rect2(Vector2.ZERO,Vector2(tex.get_size())) if tex==toolbar_art else Rect2(0,0,324,100)
-	var art:=rendered_hud_quad(node,rect,tex,region,tint,true,0.0)
+	var region:=Rect2(0,0,324,100)
+	var recolor:=true
+	if tex==toolbar_art:
+		var best:=INF
+		var tile:=6
+		for i in range(TILE_COLORS.size()):
+			var c: Color=TILE_COLORS[i]
+			var dist:=Vector3(c.r-tint.r,c.g-tint.g,c.b-tint.b).length_squared()
+			if dist<best:
+				best=dist
+				tile=i
+		region=Rect2((tile%4)*256,(tile/4)*256,256,256)
+		recolor=false
+	var art:=rendered_hud_quad(node,rect,tex,region,tint,recolor,0.0)
 	art.position=Vector3(0,0,0.205)
 	node.set_meta("rendered_button",true)
 	return node
@@ -795,7 +808,7 @@ func rendered_hud_icon(key: String,rect: Rect2,offset: float) -> Node3D:
 	if blender_hud_icons!=null and BLENDER_ICON_KEYS.has(key):
 		var i: int=BLENDER_ICON_KEYS.find(key)
 		tex=blender_hud_icons
-		region=Rect2((i%4)*128,(i/4)*128,128,128)
+		region=Rect2((i%6)*128,(i/6)*128,128,128)
 	if key=="coin":
 		tex=HOME_CONTROLS
 		region=Rect2(328,0,72,72)

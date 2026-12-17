@@ -36,8 +36,16 @@ def run(d, slots=2, order=None, smart=False, source=None):
         if len(reserve)>=5: return False
     return not active and not reserve and not pending
 limits=[.70,.42,.32,.45,.22,.38,.18,.24,.30,.10]
+all_levels=[]
 for i,p in enumerate(sorted(root.glob('level_*.json'))):
     d=json.loads(p.read_text())
+    all_levels.append(d)
+    assert d['id']==i+1 and len(d['solution'])==len(d['bolts'])
+    ids={b['id'] for b in d['bolts']}
+    assert len(ids)==len(d['bolts']) and set(d['solution'])==ids
+    assert all(b['kind'] in (0,1) and len(b['letter'])==1 for b in d['bolts'])
+    assert all(set(b['blockedBy'])<=ids-{b['id']} for b in d['bolts'])
+    assert d['reward'] in (50,75,100,150,250)
     assert Counter(''.join(d['words']))==Counter(''.join(b['letter'] for b in d['bolts']))
     counts=Counter(b['plate'] for b in d['bolts'])
     shapes={'ring':1,'capsule':2,'triangle':3,'elbow':3,'square':4,'diamond':4,'cross':5,'zigzag':5}
@@ -52,3 +60,8 @@ for i,p in enumerate(sorted(root.glob('level_*.json'))):
     print(f'{p.name}: needed-letter strategy {informed}/2000')
     assert informed>=100,f'{p.name}: excessive dead ends for simple informed strategy'
     if i==9: assert informed<=1000,f'{p.name}: final level too easy'
+
+assert len(all_levels)==10
+base=sum(d['reward'] for d in all_levels)
+print(f'CAMPAIGN rewards={base}, starting=300, base total={300+base}, maximum clean bonus=250')
+assert all(run(d,2,d['solution']) for d in all_levels)

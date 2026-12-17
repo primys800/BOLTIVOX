@@ -111,6 +111,22 @@ func _initialize():
 			break
 	check(found_magnet,"at least one verified magnet move")
 	check(not magnet_test.apply("@hammer:garbage"),"malformed hammer journal rejected")
+	# A complete free-play campaign must grant only first-clear rewards.
+	var campaign_player:=BoltPlayer.new()
+	var expected_coins:=300
+	for level in range(1,11):
+		var level_data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://levels/level_%03d.json"%level))
+		var free_round:=BoltRound.new(level_data,2)
+		for move in level_data.solution:
+			check(free_round.tap(move),"free campaign move "+str(level)+":"+String(move))
+		check(free_round.status=="won" and free_round.letter_balance_ok(),"free campaign clear "+str(level))
+		var reward: int=int(level_data.reward)
+		check(campaign_player.win(level,reward),"sequential reward "+str(level))
+		expected_coins+=reward
+		check(not campaign_player.win(level,reward) and campaign_player.state.coins==expected_coins,"no duplicate level reward "+str(level))
+	check(campaign_player.state.level==11 and campaign_player.state.lives==5,"entire campaign without buying lives or boosters")
+	check(campaign_player.state.coins==expected_coins,"campaign base rewards balance")
+	print("CAMPAIGN_BASE_COINS "+str(expected_coins))
 	var daily:=BoltPlayer.new()
 	check(daily.claim_daily(86400),"first daily reward")
 	check(daily.state.coins==350,"daily day one 50 coins")

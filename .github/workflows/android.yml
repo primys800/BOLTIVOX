@@ -48,7 +48,8 @@ jobs:
         run: |
           python3 Tests/validate_levels.py
           python3 Tests/difficulty.py
-          godot --headless --path godot --editor --import
+          godot --headless --path godot --editor --import 2>&1 | tee /tmp/godot-import.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/godot-import.log; then exit 1; fi
           godot --headless --path godot --script res://tests/core.gd
           export XDG_DATA_HOME=$(mktemp -d)
           set -o pipefail

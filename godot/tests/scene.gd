@@ -15,6 +15,10 @@ func run():
 	var scene = load("res://main.tscn").instantiate()
 	root.add_child(scene)
 	await process_frame
+	if scene.get_script()==null or not is_instance_valid(scene.world3d):
+		push_error("FAIL main scene initialization")
+		quit(1)
+		return
 	scene.player.state.level = 1
 	scene.player.state.lives = 5
 	scene.player.state.slots = 2

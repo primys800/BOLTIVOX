@@ -27,9 +27,9 @@ func synth(notes: Array, duration: float, loop: bool) -> AudioStreamWAV:
 		for i in range(samples):
 			var t:=float(i)/RATE
 			var env:=minf(1.0,t/0.012)*pow(maxf(0.0,1.0-t/duration),2.2)
-			var signal:=sin(TAU*freq*t)+0.21*sin(TAU*freq*2.0*t)+0.07*sin(TAU*freq*3.0*t)
+			var waveform:=sin(TAU*freq*t)+0.21*sin(TAU*freq*2.0*t)+0.07*sin(TAU*freq*3.0*t)
 			var amplitude:=0.12 if loop else 0.34
-			bytes.encode_s16((note*samples+i)*2,int(clampf(signal*env*amplitude,-1.0,1.0)*32767.0))
+			bytes.encode_s16((note*samples+i)*2,int(clampf(waveform*env*amplitude,-1.0,1.0)*32767.0))
 	var stream:=AudioStreamWAV.new()
 	stream.format=AudioStreamWAV.FORMAT_16_BITS
 	stream.mix_rate=RATE

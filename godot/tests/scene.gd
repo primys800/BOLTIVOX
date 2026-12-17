@@ -52,6 +52,7 @@ func run():
 	scene.player.state.lives = 5
 	scene.player.state.slots = 2
 	scene.player.state.session = {}
+	scene.player.state.retry_variants = {}
 	# Exercise actual scene controls, pose restoration and inventory transactions.
 	scene.start(1)
 	await process_frame
@@ -60,7 +61,7 @@ func run():
 	check(scene.viewport3d.render_target_update_mode==SubViewport.UPDATE_ALWAYS,"physical game continuously renders")
 	check(scene.round.data.figure=="rocket" and int(scene.round.data.layout_revision)==2,"authored rocket level revision")
 	for part in scene.round.data.plates:
-		var body: RigidBody3D=scene.world3d.plate_by_index[str(part.id)]
+		var body: RigidBody3D=scene.world3d.plate_by_index[str(int(part.id))]
 		var expected:=BoltWorld3D.point(Vector2(part.pose[0],part.pose[1]),part.pose[2])
 		check(body.position.distance_to(expected)<0.05,"authored pose "+str(part.id))
 		check(String(body.get_meta("plate_shape"))==String(part.shape),"authored figure mesh "+str(part.id))
@@ -141,6 +142,23 @@ func run():
 	scene.end_attempt(false)
 	check(scene.player.state.lives==4,"duplicate finalization cannot charge another life")
 	scene.player.state.lives=5
+	scene.player.state.session={}
+	# A finalized failed attempt must rotate the words, including after a restart.
+	check(scene.player.level_variant(1)==1,"failure advances retry variant")
+	scene.start(1)
+	check(scene.retry_variant==1 and scene.round.data.words!=scene.load_level(1).words,"new attempt changes actual words")
+	var retry_words: Array=scene.round.data.words.duplicate()
+	scene.save_game()
+	var retry_saved: Dictionary=JSON.parse_string(JSON.stringify(scene.player.state.session))
+	scene.discard_board()
+	scene.round=null
+	scene.screen="home"
+	scene.player.state.session=retry_saved
+	scene.restore_session()
+	check(scene.round!=null and scene.retry_variant==1 and scene.round.data.words==retry_words,"retry words survive serialized restore")
+	scene.end_attempt(false)
+	scene.player.state.lives=5
+	scene.player.state.retry_variants={}
 	scene.player.state.session={}
 	scene.render()
 	var money: int=scene.player.state.coins

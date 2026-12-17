@@ -26,6 +26,10 @@ var hybrid_ui: Control
 var hybrid_timer: Label
 var hybrid_atlas: Texture2D
 var blender_controls: Texture2D
+var blender_hero: Texture2D
+var blender_workshop: Texture2D
+const BLENDER_HERO_PATH="res://art/hybrid/home_blender_hero.webp"
+const BLENDER_WORKSHOP_PATH="res://art/hybrid/home_workshop_clean.webp"
 const BLENDER_CONTROLS_PATH="res://art/hybrid/home_controls.webp"
 const BLENDER_CONTROL_REGIONS={"play":Rect2(0,0,324,100),"coin":Rect2(328,0,72,72)}
 const HYBRID_ATLAS_PATH="res://art/hybrid/home_atlas.webp"
@@ -100,6 +104,9 @@ func _ready():
 		hybrid_atlas=load(HYBRID_ATLAS_PATH) as Texture2D
 	if ResourceLoader.exists(BLENDER_CONTROLS_PATH):
 		blender_controls=load(BLENDER_CONTROLS_PATH) as Texture2D
+	if ResourceLoader.exists(BLENDER_HERO_PATH) and ResourceLoader.exists(BLENDER_WORKSHOP_PATH):
+		blender_hero=load(BLENDER_HERO_PATH) as Texture2D
+		blender_workshop=load(BLENDER_WORKSHOP_PATH) as Texture2D
 	apply_settings()
 	var display:=TextureRect.new()
 	display.texture=viewport3d.get_texture()
@@ -736,9 +743,25 @@ func hybrid_click(r: Rect2,callback: Callable,art: Control=null):
 		if is_instance_valid(art):art.modulate=Color.WHITE
 		request_viewport_frame())
 
+func hybrid_rendered_asset(texture: Texture2D,r: Rect2,node_name: String) -> TextureRect:
+	var art:=TextureRect.new()
+	art.name=node_name
+	hybrid_ui.add_child(art)
+	art.texture=texture
+	art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode=TextureRect.STRETCH_SCALE
+	art.position=r.position
+	art.size=r.size
+	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return art
+
 func hybrid_home():
 	hybrid_sprite("backdrop",Rect2(0,0,540,960))
-	hybrid_sprite("hero",Rect2(0,0,540,452))
+	if blender_hero!=null and blender_workshop!=null:
+		hybrid_rendered_asset(blender_workshop,Rect2(0,0,540,452),"Blender_workshop")
+		hybrid_rendered_asset(blender_hero,Rect2(83,194,374,258),"Blender_hero")
+	else:
+		hybrid_sprite("hero",Rect2(0,0,540,452))
 	# Feather the bottom of the hero into the warm wood backdrop; no hard seam.
 	var fade_image:=GradientTexture2D.new()
 	var fade_gradient:=Gradient.new()

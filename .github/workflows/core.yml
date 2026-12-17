@@ -5,6 +5,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check game version
+        env:
+          BASE_SHA: ${{ github.event.before }}
+        run: python3 Tests/check_version.py
+      - uses: ./.github/actions/blender-home-assets
       - name: Install Godot
         run: |
           curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.5.2-stable/Godot_v4.5.2-stable_linux.x86_64.zip -o /tmp/godot.zip

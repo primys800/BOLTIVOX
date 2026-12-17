@@ -1,0 +1,25 @@
+name: Prepare Blender home art
+description: Reproducibly generate the separately rendered home hero and workshop artwork
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      id: home_cache
+      with:
+        path: |
+          godot/art/hybrid/home_workshop_clean.webp
+          godot/art/hybrid/home_blender_hero.webp
+        key: blender-home-v1-${{ runner.os }}-${{ hashFiles('blender/build_home.py', 'blender/prepare_home.py', 'godot/art/hybrid/home_atlas.webp') }}
+    - if: steps.home_cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        sudo apt-get update -qq
+        sudo apt-get install -y blender python3-numpy python3-pil python3-opencv
+        blender -b -t 4 --python-exit-code 1 -P blender/build_home.py -- "$RUNNER_TEMP/BlenderHome"
+        /usr/bin/python3 blender/prepare_home.py "$RUNNER_TEMP/BlenderHome"
+    - shell: bash
+      run: |
+        test -s godot/art/hybrid/home_workshop_clean.webp
+        test -s godot/art/hybrid/home_blender_hero.webp
+        echo BOLTIVOX_REQUIRE_BLENDER_HERO=1 >> "$GITHUB_ENV"

@@ -9,6 +9,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check game version
+        env:
+          BASE_SHA: ${{ github.event.before }}
+        run: python3 Tests/check_version.py
+      - uses: ./.github/actions/blender-home-assets
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -114,6 +121,9 @@ jobs:
           test -s "$BOLTIVOX_ICON_PATH"
           sed -i 's|launcher_icons/main_192x192="res://icon.svg"|launcher_icons/main_192x192="res://icon-rendered.png"|' godot/export_presets.cfg
           godot --headless --path godot --editor --import
+      - name: Read version for artifact naming
+        run: |
+          python3 Tests/check_version.py --github-env
       - name: Export signed APK
         env:
           SIGNING_PASSWORD: ${{ secrets.BOLTIVOX_KEYSTORE_PASSWORD }}
@@ -130,18 +140,21 @@ jobs:
             export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
           fi
           mkdir -p Builds
-          godot --headless --path godot --export-debug Android "$PWD/Builds/BOLTIVOX-0.30.0.apk"
-          test -s Builds/BOLTIVOX-0.30.0.apk
+          godot --headless --path godot --export-debug Android "$PWD/Builds/BOLTIVOX-$VERSION_NAME.apk"
+          test -s "Builds/BOLTIVOX-$VERSION_NAME.apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "Builds/BOLTIVOX-$VERSION_NAME.apk" | grep -F "versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
+          printf 'Game version: %s (%s)\nCommit: %s\n' "$VERSION_NAME" "$VERSION_CODE" "$GITHUB_SHA" > Builds/build-info.txt
           printf 'Persistent owner-managed signing: %s\n' "$BOLTIVOX_STABLE_SIGNING" > Builds/signing-fingerprints.txt
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs Builds/BOLTIVOX-0.30.0.apk | tee -a Builds/signing-fingerprints.txt
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree Builds/BOLTIVOX-0.30.0.apk AndroidManifest.xml | grep -F "org.godotengine.plugin.v2.BoltGoogleSignIn"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs Builds/BOLTIVOX-$VERSION_NAME.apk | tee -a Builds/signing-fingerprints.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree Builds/BOLTIVOX-$VERSION_NAME.apk AndroidManifest.xml | grep -F "org.godotengine.plugin.v2.BoltGoogleSignIn"
       - name: Remove temporary owner signing file
         if: always()
         run: rm -f "$RUNNER_TEMP/boltivox.jks"
       - uses: actions/upload-artifact@v4
         with:
-          name: BOLTIVOX-0.30.0-APK
+          name: BOLTIVOX-${{ env.VERSION_NAME }}-APK
           path: |
             Builds/*.apk
             Builds/signing-fingerprints.txt
+            Builds/build-info.txt
           if-no-files-found: error

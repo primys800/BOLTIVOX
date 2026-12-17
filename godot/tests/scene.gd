@@ -238,6 +238,12 @@ func run():
 			check(scene.hybrid_ui.visible and scene.hybrid_ui.get_child_count()>20,"hybrid home renders independent atlas sprites and live labels")
 			check(is_instance_valid(scene.hybrid_timer) and scene.hybrid_timer.text==scene.life_text(),"hybrid home live life counter")
 			check(scene.hybrid_atlas.get_width()==944 and scene.hybrid_atlas.get_height()==1788,"hybrid atlas dimensions")
+			if OS.get_environment("BOLTIVOX_REQUIRE_BLENDER_HERO")=="1":
+				check(scene.blender_hero!=null and scene.blender_workshop!=null,"Blender hero and clean workshop imported")
+				var hero=scene.hybrid_ui.get_node_or_null("Blender_hero")
+				check(hero is TextureRect and hero.texture==scene.blender_hero,"actual Blender hero used by home")
+				var workshop=scene.hybrid_ui.get_node_or_null("Blender_workshop")
+				check(workshop is TextureRect and workshop.texture==scene.blender_workshop,"separate clean workshop used by home")
 			check(scene.blender_controls!=null,"Blender home controls asset imported")
 			for key in ["play","coin"]:
 				var sprite=scene.hybrid_ui.get_node_or_null("Blender_"+key)

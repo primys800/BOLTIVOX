@@ -232,13 +232,15 @@ func tap(id: String, magnet := false):
 		render()
 		return
 	var completed_before:=round.completed
+	var frames_before: Array=round.active.duplicate(true)
+	var reserve_before: Array=round.reserve.duplicate()
 	var before:=snapshot_undo()
 	if not (round.magnet(id) if magnet else round.tap(id)):
 		return
 	undo_state=before
 	journal.append("@magnet:"+id if magnet else id)
 	hint_target = ""
-	animate_letter(id)
+	animate_letter(id,frames_before,reserve_before)
 	if magnet:
 		player.state.magnet -= 1
 		boost_used()
@@ -485,9 +487,33 @@ func icon_button(r: Rect2, title: String, key: String, c: Color, callback: Calla
 	world3d.ui_text(Rect2(r.position+Vector2(78,0),Vector2(r.size.x-85,r.size.y)),loc(title),19,CREAM,0.40)
 	return b
 
-func animate_letter(id: String):
-	var target:=Vector2(270,180) if not round.reserve.has(round.by_id[id].letter) else Vector2(270,775)
-	if not bool(player.state.settings.reduced):world3d.fly_letter(id,round.by_id[id].letter,target)
+func word_frame_rect(i: int) -> Rect2:
+	return Rect2(22+(i%2)*250,136+(i/2)*78,245,73)
+
+func word_cell_rect(r: Rect2,n: int,j: int) -> Rect2:
+	var cell:=minf(45.0,(r.size.x-12)/maxi(1,n))
+	var x:=r.get_center().x-cell*n/2.0
+	return Rect2(x+j*cell+2,r.position.y+33,cell-4,35)
+
+func reserve_cell_rect(capacity: int,i: int) -> Rect2:
+	var cell:=478.0/maxi(1,capacity)
+	return Rect2(31+i*cell,743,cell-5,66)
+
+func flight_target(letter: String,frames_before: Array,reserve_before: Array) -> Vector2:
+	# The first collected character follows the same first-empty-slot order as put().
+	# Completed/replaced frames can change immediately; aim at the original receiver.
+	var c:=letter.substr(0,1)
+	for i in range(frames_before.size()):
+		var a: Dictionary=frames_before[i]
+		for j in range(a.word.length()):
+			if not a.filled[j] and a.word.substr(j,1)==c:
+				return word_cell_rect(word_frame_rect(i),a.word.length(),j).get_center()
+	return reserve_cell_rect(round.capacity,clampi(reserve_before.size(),0,round.capacity-1)).get_center()
+
+func animate_letter(id: String,frames_before: Array,reserve_before: Array):
+	if bool(player.state.settings.reduced):return
+	var letter: String=round.by_id[id].letter
+	world3d.fly_letter(id,letter,flight_target(letter,frames_before,reserve_before))
 
 func header(title: String):
 	panel(Rect2(14,12,512,82),WOOD)
@@ -590,10 +616,8 @@ func frame(i: int,r: Rect2):
 			world3d.cylinder(world3d.panel_nodes,0.062,0.045,BoltWorld3D.point(Vector2(x,r.position.y+13),world3d.hud_depth+0.24),GOLD,0.6)
 		world3d.ui_text(Rect2(r.position+Vector2(23,1),Vector2(r.size.x-46,30)),a.word,23,CREAM)
 		var n: int = a.word.length()
-		var cell := minf(40,(r.size.x-12)/n)
-		var x := r.get_center().x-cell*n/2.0
 		for j in range(n):
-			var q := Rect2(x+j*cell+2,r.position.y+33,cell-4,35)
+			var q:=word_cell_rect(r,n,j)
 			world3d.ui_surface(q,Color("#fff2c8") if a.filled[j] else Color("#d3b681"),5,0.20)
 			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "·",22,DARK,0.49)
 	elif i>=round.slots:
@@ -657,16 +681,18 @@ func game_screen():
 	header("DAILY PUZZLE" if daily_date>=0 else "LEVEL "+str(level_id))
 	label(Rect2(20,100,500,30),"WORDS %d / %d  •  RESERVE %d/%d" %[round.completed,round.data.words.size(),round.reserve.size(),round.capacity],19,GOLD)
 	for i in range(4):
-		frame(i,Rect2(22+(i%2)*250,136+(i/2)*78,245,73))
+		frame(i,word_frame_rect(i))
 
 	world3d.mark_hint(hint_target if round.status=="playing" else "",bool(player.state.settings.reduced))
 
 	panel(Rect2(22,735,496,83),WOOD)
-	var cell := minf(80,478.0/round.capacity)
 	for i in range(round.capacity):
-		var r := Rect2(30+i*cell,743,cell-5,66)
-		world3d.ui_surface(r,Color("#c83c38") if i==round.capacity-1 and round.reserve.size()>=round.capacity-1 else (GOLD if i<round.reserve.size() else DARK),12,0.20)
-		world3d.ui_text(r,round.reserve[i] if i<round.reserve.size() else "·",29,DARK if i<round.reserve.size() else CREAM,0.49)
+		var r:=reserve_cell_rect(round.capacity,i)
+		var filled: bool=i<round.reserve.size()
+		var danger: bool=i==round.capacity-1
+		var tint:=Color("#b34b3c") if danger else (Color("#f8dda4") if filled else DARK)
+		world3d.ui_surface(r,tint,12,0.20)
+		world3d.ui_text(r,round.reserve[i] if filled else ("!" if danger else "·"),29,DARK if filled and not danger else CREAM,0.49)
 	var play := round.status=="playing" and not busy and not leave_confirm and not more_boosters
 	for i in range(4):
 		var k: String=["hint","extra","magnet","clear"][i]
@@ -1060,7 +1086,8 @@ func ranking_screen():
 		var height: float=[120,168,94][j]
 		var x: float=35+j*160
 		world3d.ui_surface(Rect2(x,350-height,145,height),[Color("#a8b1bc"),Color("#b98b39"),Color("#9a633e")][j],16)
-		label(Rect2(x,350-height,145,36),str(index+1),25,GOLD)
+		world3d.ui_surface(Rect2(x+46,350-height+4,53,29),Color("#4a3526"),8,0.18)
+		world3d.ui_text(Rect2(x+46,350-height+4,53,29),str(index+1),22,CREAM,0.48)
 		if index<ranking_rows.size():
 			var row: Dictionary=ranking_rows[index]
 			world3d.avatar(clampi(int(row.get("avatar",0)),0,7),Rect2(x+39,350-height+32,67,67),COLS,0.40)
@@ -1075,11 +1102,11 @@ func ranking_screen():
 			if index>=ranking_rows.size():break
 			var row: Dictionary=ranking_rows[index]
 			var y:=390+j*58
-			panel(Rect2(25,y,490,52),WOOD)
-			label(Rect2(29,y,52,52),str(int(row.rank)),20,GOLD)
+			panel(Rect2(25,y,490,52),Color("#dec391"))
+			label(Rect2(29,y,52,52),str(int(row.rank)),20,DARK)
 			world3d.avatar(clampi(int(row.get("avatar",0)),0,7),Rect2(85,y+4,44,44),COLS,0.40)
-			world3d.ui_text(Rect2(134,y,260,52),String(row.nickname),20,CREAM,0.40)
-			label(Rect2(400,y,100,52),str(int(row.level)),23,GOLD)
+			world3d.ui_text(Rect2(134,y,260,52),String(row.nickname),20,DARK,0.40)
+			label(Rect2(400,y,100,52),str(int(row.level)),23,DARK)
 	else:
 		panel(Rect2(30,410,480,180),WOOD,18)
 		world3d.ui_icon("ranking",Rect2(235,418,70,70),0.36)

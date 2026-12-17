@@ -64,7 +64,9 @@ static func wall(st: SurfaceTool,lower: Array,upper: Array,z0: float,z1: float,i
 		var b:=vertex(lower[j],z0)
 		var c:=vertex(upper[j],z1)
 		var d:=vertex(upper[i],z1)
-		var n: Vector3=(b-a).cross(d-a).normalized()
+		# Screen-space contours run clockwise; the Y flip reverses winding.
+		# Outer walls point away from the solid and bore walls toward the hole.
+		var n: Vector3=(d-a).cross(b-a).normalized()
 		if inward:n=-n
 		face(st,a,b,c,n)
 		face(st,a,c,d,n)

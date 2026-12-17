@@ -45,6 +45,12 @@ func run():
 	await process_frame
 	var first: String=scene.round.data.solution[0]
 	var initial_size: int=scene.round.removed.size()
+	var slot_a: Rect2=scene.reserve_cell_rect(5,0)
+	var slot_b: Rect2=scene.reserve_cell_rect(5,4)
+	check(absf(slot_a.position.x+slot_b.end.x-540.0)<5.1,"reserve spans center of board")
+	var target: Vector2=scene.flight_target("A",[{"word":"CAT","filled":[false,false,false]}],[])
+	check(target.distance_to(scene.word_cell_rect(scene.word_frame_rect(0),3,1).get_center())<0.01,"letter animation aims at matching word cell")
+	check(scene.flight_target("Z",[],["X"]).distance_to(scene.reserve_cell_rect(5,1).get_center())<0.01,"letter animation aims at next reserve cell")
 	scene.player.state.undo=1
 	var pose_before: Dictionary=scene.world3d.capture_poses()
 	if int(scene.round.by_id[first].kind)==1:scene.tap(first)

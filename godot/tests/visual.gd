@@ -80,6 +80,14 @@ func run():
 	await capture(scene,"04-profile")
 	scene.nav("ranking")
 	await capture(scene,"05-ranking-offline")
+	# Synthetic fixtures exist only in this screenshot test, never in the shipped ranking.
+	for i in range(8):
+		scene.ranking_rows.append({"nickname":"TEST_"+str(i+1),"rank":i+1,"level":10-i,"avatar":i})
+	scene.ranking_loaded=true
+	scene.render()
+	await capture(scene,"21-ranking-test-fixture")
+	scene.ranking_rows.clear()
+	scene.ranking_loaded=false
 	scene.nav("daily")
 	await capture(scene,"06-daily")
 	scene.nav("settings")
@@ -104,6 +112,11 @@ func run():
 	scene.start(10)
 	check_board(scene)
 	await capture(scene,"08-level-10")
+	var real_reserve: Array=scene.round.reserve.duplicate()
+	scene.round.reserve.assign(["A","B","C","D"])
+	scene.render()
+	await capture(scene,"22-reserve-warning-fixture")
+	scene.round.reserve.assign(real_reserve)
 	# Render result dialogs separately; no persistent reward/economy mutations.
 	scene.round.status="won"
 	scene.credited=false

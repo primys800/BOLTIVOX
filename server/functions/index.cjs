@@ -73,7 +73,9 @@ exports.api=onRequest({region:"us-central1",timeoutSeconds:30,maxInstances:10},a
  if(route==="/api/ranking"&&req.method==="GET"){
   await rateLimit("ranking:"+ip,60,60000);
   const rows=await db.collection("players").where("verifiedLevel",">",0).orderBy("verifiedLevel","desc").orderBy("reachedAt","asc").limit(100).get();
-  return res.json({rows:rows.docs.map((d,i)=>({rank:i+1,nickname:d.get("nickname")||"Guest",avatar:d.get("avatar")||0,level:d.get("verifiedLevel")}))});
+  let ownRank=0,ownLevel=0;
+  if(req.get("authorization")){const user=await identity(req);const own=await profileRef(user.uid).get();ownLevel=own.get("verifiedLevel")||0;const at=rows.docs.findIndex(d=>d.id===user.uid);ownRank=at>=0?at+1:0;}
+  return res.json({rows:rows.docs.map((d,i)=>({rank:i+1,nickname:d.get("nickname")||"Guest",avatar:d.get("avatar")||0,level:d.get("verifiedLevel")})),ownRank,ownLevel});
  }
  const user=await identity(req);
  const ref=profileRef(user.uid);

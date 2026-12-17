@@ -29,6 +29,17 @@ var more_boosters := false
 var hammer_mode := false
 var undo_state: Dictionary = {}
 var shop_page := 0
+var account: BoltAccount
+var account_busy := false
+var online_message := ""
+var cloud_revision := -1
+var cloud_snapshot: Dictionary = {}
+var cloud_pending := ""
+var ranking_rows: Array = []
+var ranking_page := 0
+var ranking_loaded := false
+var verified_level := 0
+var own_rank := 0
 var edit_name := false
 var name_draft := ""
 var name_error := ""
@@ -43,6 +54,9 @@ var play_clock := 0.0
 
 func _ready():
 	player.load_save()
+	account=BoltAccount.new()
+	add_child(account)
+	account.configure()
 	audio=BoltAudio.new()
 	add_child(audio)
 	audio.setup()
@@ -243,6 +257,8 @@ func after_action():
 		if credited and daily_date<0 and not round.ever_reserved:player.grant_coins(25)
 		player.record_result(true,round.completed,round.removed.size(),not round.ever_reserved,int(round.data.reward)>=150 and attempt_boosts==0)
 		result_recorded=true
+		if daily_date<0 and start_slots==2 and attempt_boosts==0 and round.slots==2:
+			player.record_proof(level_id,journal)
 		audio.effect("win")
 	elif round.status=="lost":audio.effect("lose")
 	if round.status == "playing" and round.wave() != shown_wave:
@@ -804,28 +820,235 @@ func profile_screen():
 		var choice:=j
 		button(Rect2(pos,Vector2(105,105)),"",COLS[2] if id==j else WOOD,func():choose_avatar(choice))
 		world3d.avatar(j,Rect2(pos+Vector2(8,8),Vector2(89,89)),COLS,0.51)
-	label(Rect2(25,718,490,36),"LOCAL PROFILE",22,GOLD)
-	label(Rect2(25,759,490,42),"GOOGLE ACCOUNT NOT CONNECTED",18)
+	button(Rect2(30,725,480,75),"ACCOUNT & CLOUD",COLS[1],func():nav("account"))
 	button(Rect2(30,850,480,75),"HOME",WOOD,func():nav("home"))
+
+func reset_online_view():
+	cloud_revision=-1
+	cloud_snapshot={}
+	cloud_pending=""
+	verified_level=0
+	own_rank=0
+	ranking_rows=[]
+	ranking_loaded=false
+
+func open_pair():
+	if account_busy:return
+	account_busy=true
+	render()
+	var ok:=await account.begin_pair()
+	account_busy=false
+	if ok:OS.shell_open(account.browser_link())
+	if screen=="account":render()
+
+func check_pair():
+	if account_busy:return
+	account_busy=true
+	render()
+	var ok:=await account.poll_pair()
+	if ok:
+		reset_online_view()
+		online_message="CONNECTED"
+		await refresh_account_data()
+	account_busy=false
+	if screen=="account":render()
+
+func cancel_pair():
+	account.cancel_pair()
+	online_message=""
+	render()
+
+func reopen_pair():
+	var url:=account.browser_link()
+	if url!="":OS.shell_open(url)
+
+func disconnect_account():
+	account.sign_out()
+	reset_online_view()
+	online_message=""
+	render()
+
+func refresh_account_data():
+	var result:=await account.api("/api/profile")
+	if result.ok:verified_level=int(result.data.get("verifiedLevel",0))
+	var backup:=await account.api("/api/backup")
+	if backup.ok:
+		cloud_revision=int(backup.data.get("revision",0))
+		var remote=backup.data.get("state")
+		cloud_snapshot=remote.duplicate(true) if remote is Dictionary else {}
+
+func publish_profile():
+	if account_busy or not account.signed_in():return
+	account_busy=true
+	render()
+	var result:=await account.api("/api/profile",HTTPClient.METHOD_POST,player.state.profile.duplicate())
+	online_message="PROFILE PUBLISHED" if result.ok else "CONNECTION FAILED"
+	account_busy=false
+	if screen=="account":render()
+
+func refresh_cloud():
+	if account_busy or not account.signed_in():return
+	account_busy=true
+	render()
+	await refresh_account_data()
+	online_message="CLOUD READY" if cloud_revision>=0 else "CONNECTION FAILED"
+	account_busy=false
+	if screen=="account":render()
+
+func confirm_cloud(action: String):
+	cloud_pending=action
+	render()
+
+func cancel_cloud():
+	cloud_pending=""
+	render()
+
+func do_cloud():
+	if account_busy or not account.signed_in() or cloud_pending=="":return
+	var action:=cloud_pending
+	cloud_pending=""
+	account_busy=true
+	render()
+	if action=="download":
+		# Fresh fetch avoids restoring stale data. A local recovery copy is written first.
+		var response:=await account.api("/api/backup")
+		if response.ok and response.data.get("state") is Dictionary and int(response.data.get("revision",-1))==cloud_revision:
+			var ok:=player.import_backup(response.data.state)
+			if ok:
+				apply_settings()
+				online_message="CLOUD RESTORED"
+			else:online_message="INVALID BACKUP"
+		else:online_message="BACKUP CONFLICT"
+	elif action=="upload" and cloud_revision>=0:
+		var snapshot:=player.state.duplicate(true)
+		snapshot.erase("rank_proofs")
+		snapshot.session={}
+		var result:=await account.api("/api/backup",HTTPClient.METHOD_POST,{"expectedRevision":cloud_revision,"state":snapshot})
+		if result.ok:
+			cloud_revision=int(result.data.get("revision",0))
+			cloud_snapshot=snapshot
+			online_message="CLOUD SAVED"
+		else:
+			cloud_revision=-1
+			cloud_snapshot={}
+			online_message="BACKUP CONFLICT" if result.code==409 else "CONNECTION FAILED"
+	account_busy=false
+	if screen=="account":render()
+
+func submit_proofs():
+	if account_busy or not account.signed_in():return
+	account_busy=true
+	render()
+	await refresh_account_data()
+	var previous:=verified_level
+	for i in range(verified_level+1,11):
+		var moves=player.state.rank_proofs.get(str(i))
+		if not moves is Array:break
+		var result:=await account.api("/api/clear",HTTPClient.METHOD_POST,{"level":i,"campaignRevision":3,"moves":moves})
+		if not result.ok:break
+		verified_level=int(result.data.get("verifiedLevel",verified_level))
+		if verified_level<i:break
+	online_message="RESULTS VERIFIED" if verified_level>previous else "NO NEW VERIFIED RESULTS"
+	account_busy=false
+	if screen=="account":render()
+
+func account_screen():
+	header("ACCOUNT & CLOUD")
+	if not account.configured():
+		label(Rect2(30,220,480,66),"ONLINE SERVICE NOT CONNECTED",22,GOLD)
+		label(Rect2(30,305,480,55),"GUEST MODE AVAILABLE",20)
+	elif account.signed_in():
+		label(Rect2(30,118,480,38),"CONNECTED",24,GOLD)
+		label(Rect2(30,162,480,36),"VERIFIED LEVEL "+str(verified_level),19)
+		button(Rect2(35,211,470,60),"PUBLISH PROFILE",COLS[0],publish_profile,not account_busy)
+		button(Rect2(35,287,470,60),"SUBMIT VERIFIED RESULTS",COLS[2],submit_proofs,not account_busy,19)
+		button(Rect2(35,363,470,60),"REFRESH CLOUD",COLS[1],refresh_cloud,not account_busy)
+		label(Rect2(25,436,490,36),"CLOUD VERSION "+str(maxi(0,cloud_revision)),19,GOLD)
+		if not cloud_snapshot.is_empty():
+			label(Rect2(25,478,490,34),"CLOUD LEVEL "+str(int(cloud_snapshot.get("level",1))-1),18)
+		button(Rect2(35,525,470,60),"UPLOAD LOCAL SAVE",COLS[3],func():confirm_cloud("upload"),cloud_revision>=0 and not account_busy and cloud_pending=="",19)
+		button(Rect2(35,601,470,60),"RESTORE CLOUD SAVE",COLS[0],func():confirm_cloud("download"),not cloud_snapshot.is_empty() and not account_busy and cloud_pending=="",19)
+		button(Rect2(35,758,470,60),"SIGN OUT",WOOD,disconnect_account,not account_busy)
+		if cloud_pending!="":
+			world3d.hud_depth=4.7
+			panel(Rect2(24,300,492,300),DARK)
+			label(Rect2(30,322,480,55),"REPLACE CLOUD SAVE?" if cloud_pending=="upload" else "REPLACE LOCAL SAVE?",24,GOLD)
+			label(Rect2(30,390,480,45),"CONFIRM OVERWRITE",19)
+			button(Rect2(47,465,215,64),"CONFIRM",COLS[2],do_cloud,true,19)
+			button(Rect2(277,465,215,64),"CANCEL",WOOD,cancel_cloud,true,19)
+	elif account.pair_id!="":
+		label(Rect2(30,205,480,52),"ENTER CODE IN BROWSER",24,GOLD)
+		label(Rect2(30,280,480,90),account.code,54)
+		button(Rect2(35,420,470,65),"OPEN BROWSER",COLS[0],reopen_pair,not account_busy)
+		button(Rect2(35,505,470,65),"CHECK SIGN-IN",COLS[2],check_pair,not account_busy)
+		button(Rect2(35,590,470,65),"CANCEL",WOOD,cancel_pair,not account_busy)
+	else:
+		label(Rect2(30,245,480,55),"GUEST MODE AVAILABLE",24,GOLD)
+		button(Rect2(35,375,470,85),"SIGN IN WITH GOOGLE",COLS[0],open_pair,not account_busy)
+	if cloud_pending=="":
+		label(Rect2(25,685,490,55),"CONNECTING..." if account_busy else (online_message if online_message!="" else account.status),19,GOLD)
+		button(Rect2(30,850,480,75),"BACK",WOOD,func():nav("profile"),not account_busy)
+
+func load_ranking():
+	if account_busy or not account.configured():return
+	account_busy=true
+	render()
+	var result:=await account.api("/api/ranking",HTTPClient.METHOD_GET,{},account.signed_in())
+	if result.ok and result.data.get("rows") is Array:
+		ranking_rows=[]
+		for row in result.data.rows:
+			if row is Dictionary and player.valid_nickname(String(row.get("nickname",""))) and int(row.get("level",0)) in range(1,11):
+				ranking_rows.append(row)
+		own_rank=int(result.data.get("ownRank",0))
+		verified_level=int(result.data.get("ownLevel",verified_level))
+		ranking_loaded=true
+		ranking_page=0
+	else:
+		ranking_loaded=false
+		ranking_rows=[]
+	account_busy=false
+	if screen=="ranking":render()
+
+func turn_ranking(delta: int):
+	ranking_page=clampi(ranking_page+delta,0,maxi(0,int(ceil(float(maxi(0,ranking_rows.size()-3))/5.0))-1))
+	render()
 
 func ranking_screen():
 	header("LEADERBOARD")
-	# No invented players, positions or podium winners while service is offline.
 	for j in range(3):
 		var index: int=[1,0,2][j]
 		var height: float=[120,168,94][j]
 		var x: float=35+j*160
-		world3d.ui_surface(Rect2(x,365-height,145,height),[Color("#a8b1bc"),Color("#b98b39"),Color("#9a633e")][j],16)
-		label(Rect2(x,365-height,145,48),str(index+1),29,GOLD)
-		label(Rect2(x,300,145,55),"—",35)
-	label(Rect2(25,395,490,44),"NO ONLINE DATA",22,GOLD)
-	label(Rect2(25,442,490,44),"ONLINE SERVICE NOT CONNECTED",18)
-	world3d.ui_surface(Rect2(28,625,484,145),WOOD,17)
-	world3d.avatar(int(player.state.profile.avatar),Rect2(45,650,90,90),COLS,0.40)
-	world3d.ui_text(Rect2(146,635,347,49),loc(String(player.state.profile.nickname)),26,GOLD,0.40)
-	label(Rect2(146,686,347,34),"LOCAL PROGRESS",17)
-	label(Rect2(146,723,347,36),str(maxi(0,int(player.state.level)-1))+" / 10",22,GOLD)
-	button(Rect2(30,850,480,70),"HOME",WOOD,func():nav("home"))
+		world3d.ui_surface(Rect2(x,350-height,145,height),[Color("#a8b1bc"),Color("#b98b39"),Color("#9a633e")][j],16)
+		label(Rect2(x,350-height,145,36),str(index+1),25,GOLD)
+		if index<ranking_rows.size():
+			var row: Dictionary=ranking_rows[index]
+			world3d.avatar(clampi(int(row.get("avatar",0)),0,7),Rect2(x+39,350-height+32,67,67),COLS,0.40)
+			world3d.ui_text(Rect2(x,350-height+95,145,28),String(row.nickname),17,CREAM,0.49)
+			label(Rect2(x,352,145,30),"LEVEL "+str(int(row.level)),16)
+		else:label(Rect2(x,300,145,40),"—",30)
+	if ranking_rows.size()>3:
+		for j in range(5):
+			var index:=3+ranking_page*5+j
+			if index>=ranking_rows.size():break
+			var row: Dictionary=ranking_rows[index]
+			var y:=390+j*58
+			panel(Rect2(25,y,490,52),WOOD)
+			label(Rect2(29,y,52,52),str(int(row.rank)),20,GOLD)
+			world3d.avatar(clampi(int(row.get("avatar",0)),0,7),Rect2(85,y+4,44,44),COLS,0.40)
+			world3d.ui_text(Rect2(134,y,260,52),String(row.nickname),20,CREAM,0.40)
+			label(Rect2(400,y,100,52),str(int(row.level)),23,GOLD)
+	else:
+		label(Rect2(25,420,490,50),"NO ONLINE DATA" if not ranking_loaded else "NO VERIFIED PLAYERS",22,GOLD)
+		label(Rect2(25,475,490,48),"ONLINE SERVICE NOT CONNECTED" if not account.configured() else "REFRESH RANKING",18)
+	button(Rect2(30,688,100,47),"<",WOOD,func():turn_ranking(-1),ranking_page>0 and not account_busy)
+	button(Rect2(140,688,260,47),"REFRESH RANKING",COLS[0],load_ranking,account.configured() and not account_busy,17)
+	button(Rect2(410,688,100,47),">",WOOD,func():turn_ranking(1),3+(ranking_page+1)*5<ranking_rows.size() and not account_busy)
+	world3d.ui_surface(Rect2(28,748,484,92),Color("#93622c"),17)
+	world3d.avatar(int(player.state.profile.avatar),Rect2(38,757,74,74),COLS,0.40)
+	world3d.ui_text(Rect2(118,752,365,42),String(player.state.profile.nickname),24,GOLD,0.40)
+	label(Rect2(118,794,365,37),("RANK "+str(own_rank)+" • LEVEL "+str(verified_level)) if own_rank>0 else ("VERIFIED LEVEL "+str(verified_level) if account.signed_in() else "LOCAL PROGRESS "+str(maxi(0,int(player.state.level)-1))),17)
+	button(Rect2(30,850,480,70),"HOME",WOOD,func():nav("home"),not account_busy)
 
 func render():
 	hit_targets.clear()
@@ -846,6 +1069,7 @@ func render():
 		"stats":stats()
 		"ranking":ranking_screen()
 		"profile":profile_screen()
+		"account":account_screen()
 		"settings":settings_screen()
 	if notice!="" and screen!="profile":
 		label(Rect2(25,705,490,30),notice,18,GOLD)

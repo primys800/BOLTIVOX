@@ -12,3 +12,5 @@ The initial ranking verifier only accepts a complete successful replay with the 
 5. Android still needs HTTPS client wiring, safe token handling and the actual Hosting URL. No live credentials, deployment or end-to-end account tests are claimed.
  
 The CI server checks run without Firebase dependencies using Node's built-in test runner. Live/emulator endpoint security tests are still required.
+
+Client integration 0.14: set repository Actions variables BOLTIVOX_BASE_URL (https://PROJECT.web.app) and BOLTIVOX_FIREBASE_API_KEY (public web API key, not a service-account credential). The Android workflow embeds these in online_config.json. Tokens are memory-only; sign in again after a full restart. Cloud backups are explicit and version-checked; backups do not grant rank. Unassisted local replay proofs may be submitted after login. Test pairing, backup conflicts, token expiry and real ranking against staging before release.

@@ -1,7 +1,7 @@
 extends RefCounted
 class_name BoltPlayer
 const PATH = "user://player.json"
-var state: Dictionary = {"lives":5,"coins":300,"level":1,"slots":2,"hint":3,"undo":0,"shuffle":0,"hammer":0,"extra":1,"magnet":2,"clear":1,"rescue":0,"next_life":0,"infinite_until":0,"last_seen":0,"session":{},"campaign_revision":3,"legacy_level":1,"schema_version":4,"daily_day":-1,"daily_index":0,"daily_won_day":-1,"daily_streak":0,"daily_total":0,"wins":0,"losses":0,"words_total":0,"bolts_total":0,"earned":0,"boosters_used":0,"streak":0,"best_streak":0,"play_seconds":0,"achievements":{},"clean_wins":0,"hard_clean":0,"settings":{"music":60,"sfx":80,"vibration":true,"quality":"HIGH","reduced":false,"language":"en"},"profile":{"nickname":"Guest","avatar":0}}
+var state: Dictionary = {"lives":5,"coins":300,"level":1,"slots":2,"hint":3,"undo":0,"shuffle":0,"hammer":0,"extra":1,"magnet":2,"clear":1,"rescue":0,"next_life":0,"infinite_until":0,"last_seen":0,"session":{},"campaign_revision":3,"legacy_level":1,"schema_version":5,"rank_proofs":{},"daily_day":-1,"daily_index":0,"daily_won_day":-1,"daily_streak":0,"daily_total":0,"wins":0,"losses":0,"words_total":0,"bolts_total":0,"earned":0,"boosters_used":0,"streak":0,"best_streak":0,"play_seconds":0,"achievements":{},"clean_wins":0,"hard_clean":0,"settings":{"music":60,"sfx":80,"vibration":true,"quality":"HIGH","reduced":false,"language":"en"},"profile":{"nickname":"Guest","avatar":0}}
 
 func now() -> int:
 	return maxi(int(Time.get_unix_time_from_system()),int(state.last_seen))
@@ -171,4 +171,56 @@ func set_profile(name: String, avatar: int) -> bool:
 	if not valid_nickname(name) or avatar<0 or avatar>7:return false
 	state.profile.nickname=name.strip_edges()
 	state.profile.avatar=avatar
+	return true
+
+func record_proof(id: int, moves: Array):
+	if id<1 or id>10:return
+	for move in moves:
+		if not move is String or String(move).begins_with("@"):return
+	state.rank_proofs[str(id)]=moves.duplicate()
+
+func import_backup(data: Dictionary) -> bool:
+	# Only recognized local save fields, bounded values and known nested schema.
+	# This never grants verified rank; rank remains server-owned.
+	if int(data.get("campaign_revision",0))!=3:return false
+	var level: int=int(data.get("level",0))
+	if level<1 or level>11:return false
+	var copy: Dictionary=state.duplicate(true)
+	for k in copy:
+		if not data.has(k) or k in ["schema_version","session","rank_proofs"]:continue
+		var value=data[k]
+		if k=="settings":
+			if not value is Dictionary: return false
+			for key in copy.settings:
+				if value.has(key) and typeof(value[key])==typeof(copy.settings[key]):copy.settings[key]=value[key]
+		elif k=="profile":
+			if not value is Dictionary:return false
+			var name:String=String(value.get("nickname",""))
+			var avatar:int=int(value.get("avatar",-1))
+			if not valid_nickname(name) or avatar<0 or avatar>7:return false
+			copy.profile={"nickname":name,"avatar":avatar}
+		elif k=="achievements":
+			if not value is Dictionary or value.size()>64:return false
+			copy[k]=value.duplicate(true)
+		elif copy[k] is int:
+			if not (value is int or value is float):return false
+			if float(value)>100000000000.0 or float(value)<-1.0:return false
+			copy[k]=int(value)
+	if int(copy.lives)<0 or int(copy.lives)>5 or int(copy.slots)<2 or int(copy.slots)>4:return false
+	for key in ["coins","hint","undo","shuffle","hammer","extra","magnet","clear","rescue"]:
+		if int(copy[key])<0:return false
+	copy.settings.music=clampi(int(copy.settings.music),0,100)
+	copy.settings.sfx=clampi(int(copy.settings.sfx),0,100)
+	if not copy.settings.language in ["uk","en"]:copy.settings.language="en"
+	if not copy.settings.quality in ["LOW","HIGH"]:copy.settings.quality="HIGH"
+	copy.session={}
+	# Retain only replay evidence from the local save. Never trust a remote proof queue.
+	copy.rank_proofs=state.rank_proofs.duplicate(true)
+	var safety:=FileAccess.open("user://pre_cloud_restore.json",FileAccess.WRITE)
+	if safety==null:return false
+	safety.store_string(JSON.stringify(state))
+	safety.close()
+	state=copy
+	refresh(now())
+	save()
 	return true

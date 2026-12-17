@@ -1,5 +1,5 @@
 # BOLTIVOX: Screw Word Puzzle
-Version 0.13.0 — Godot 4.5.2 migration, ten-level Android mechanics test.
+Version 0.14.0 — Godot 4.5.2 migration, ten-level Android mechanics test.
 Open the Godot project in godot/ or run its main scene. The previous Unity implementation is retained as legacy reference; no Unity license is required for the new Android workflow.
 Level JSON files under Assets/Boltivox/Resources are copied unchanged to godot/levels. GitHub Actions imports the Godot project, runs GDScript mechanics tests and exports a signed debug APK using the official matching export templates. This is a test build, not production signing. The CI debug key is generated on each runner; uninstall an older differently signed test APK if Android rejects an update (local data will be lost).
 Current graphics are procedural placeholders inspired by approved sketches, not finished artwork. Online authentication, cloud saves, leaderboard and remaining boosters are not connected. No fake online results. Android compatibility and physical playability require device testing.
@@ -25,3 +25,5 @@ Internal 0.12.0: supports double-letter transactions, deterministic wildcard wit
 Internal 0.13.0: English/Ukrainian switchable interface, persistent guest nickname, eight original 3D avatar models, 3D keyboard (English and Ukrainian), and an empty-state podium/profile leaderboard screen. Word puzzles remain English A–Z. No fake ranked players. Online integration is still absent. Adds a 150-second scene watchdog and CI timeout to catch hung test runs. The earlier scene tests for 0.11 and 0.12 were still in progress when this commit was prepared; no claim of completed verification.
 
 Account service staging: server-side default campaign replay verification, private revision-controlled backups, Google browser pairing and TOP-100 query. See server/README.md. Not deployed; Android client integration, boosted replay/economy validation and real service tests remain outstanding. Android version remains 0.13.0 until client integration.
+
+Internal 0.14.0: HTTPS Android account client, Google browser pairing, in-memory session credentials, version-checked explicit cloud backup/restore with a local recovery copy, offline proof queue and real TOP-100 UI. Configuration empty by default; no service is contacted until the owner configures Firebase and the player initiates it. Ranking remains limited to verified unassisted runs with two frames. No deployed backend or live account tests yet.

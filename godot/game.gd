@@ -711,6 +711,9 @@ func hybrid_text(r: Rect2,value: String,fs: int,color: Color=CREAM,outlined: boo
 	style.outline_size=3 if outlined else 0
 	style.outline_color=Color("#432a1c")
 	t.label_settings=style
+	# Fit real translated glyph widths instead of spilling into adjacent buttons.
+	while style.font_size>10 and bold_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,style.font_size).x>r.size.x-8:
+		style.font_size-=1
 	return t
 
 func hybrid_click(r: Rect2,callback: Callable,art: Control=null):
@@ -725,7 +728,21 @@ func hybrid_click(r: Rect2,callback: Callable,art: Control=null):
 
 func hybrid_home():
 	hybrid_sprite("backdrop",Rect2(0,0,540,960))
-	hybrid_sprite("hero",Rect2(0,0,540,442))
+	hybrid_sprite("hero",Rect2(0,0,540,452))
+	# Feather the bottom of the hero into the warm wood backdrop; no hard seam.
+	var fade_image:=GradientTexture2D.new()
+	var fade_gradient:=Gradient.new()
+	fade_gradient.colors=PackedColorArray([Color(0.29,0.14,0.07,0.0),Color(0.29,0.14,0.07,0.9)])
+	fade_image.gradient=fade_gradient
+	fade_image.fill_from=Vector2(0,0)
+	fade_image.fill_to=Vector2(0,1)
+	var fade:=TextureRect.new()
+	hybrid_ui.add_child(fade)
+	fade.texture=fade_image
+	fade.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	fade.position=Vector2(0,422)
+	fade.size=Vector2(540,30)
+	fade.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	# These live counters replace the mockup values entirely.
 	hybrid_plate(Rect2(12,10,168,44),Color("#673b2a"),GOLD,19)
 	hybrid_timer=hybrid_text(Rect2(17,10,128,44),life_text(),17)
@@ -742,7 +759,7 @@ func hybrid_home():
 	var play_art:=hybrid_sprite("play",play_rect)
 	hybrid_text(Rect2(213,453,186,66),loc("PLAY")+" "+str(int(player.state.level)) if player.state.level<=10 else loc("REPLAY LEVELS"),31)
 	hybrid_click(play_rect,func():start(int(player.state.level)) if player.state.level<=10 else nav("levels"),play_art)
-	var names: Array=["LEVELS","SHOP","DAILY","SETTINGS"]
+	var names: Array=["LEVELS","SHOP","DAILY BONUS","SETTINGS"]
 	var pages: Array=["levels","shop","daily","settings"]
 	for i in range(4):
 		var page: String=pages[i]
@@ -764,7 +781,7 @@ func hybrid_home():
 		hybrid_text(r,loc(["RANKING","ACHIEVEMENTS","PROFILE"][i]),15)
 		hybrid_click(r,func():nav(key),p)
 	var nickname: String="Google" if account.signed_in() and player.state.profile.nickname=="Guest" else str(player.state.profile.nickname)
-	hybrid_text(Rect2(20,794,500,22),nickname,15)
+	hybrid_text(Rect2(20,794,500,22),loc(nickname),15)
 	hybrid_plate(Rect2(48,819,444,112),Color("#543c59"),Color("#b89bbf"),21)
 	hybrid_text(Rect2(48,816,444,25),loc("BOOSTERS"),19)
 	for i in range(3):
@@ -778,7 +795,7 @@ func hybrid_home():
 		hybrid_click(r,func():
 			shop_page=0
 			nav("shop"),p)
-	hybrid_text(Rect2(20,936,500,20),"Version "+str(ProjectSettings.get_setting("application/config/version")),15)
+	hybrid_text(Rect2(20,936,500,20),loc("Version "+str(ProjectSettings.get_setting("application/config/version"))),15)
 
 func home():
 	if hybrid_atlas!=null:

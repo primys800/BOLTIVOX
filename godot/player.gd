@@ -238,36 +238,40 @@ func record_proof(id: int, moves: Array):
 		if not move is String or String(move).begins_with("@"):return
 	state.rank_proofs[str(id)]=moves.duplicate()
 
-func import_backup(data: Dictionary) -> bool:
+func validated_backup(data: Dictionary) -> Dictionary:
 	# Only recognized local save fields, bounded values and known nested schema.
 	# This never grants verified rank; rank remains server-owned.
-	if int(data.get("campaign_revision",0))!=3:return false
+	if int(data.get("campaign_revision",0))!=3:return {}
 	var level: int=int(data.get("level",0))
-	if level<1 or level>11:return false
+	if level<1 or level>11:return {}
 	var copy: Dictionary=state.duplicate(true)
 	for k in copy:
 		if not data.has(k) or k in ["schema_version","session","rank_proofs","economy_history"]:continue
 		var value=data[k]
 		if k=="settings":
-			if not value is Dictionary: return false
+			if not value is Dictionary: return {}
 			for key in copy.settings:
-				if value.has(key) and typeof(value[key])==typeof(copy.settings[key]):copy.settings[key]=value[key]
+				if not value.has(key):continue
+				var setting=value[key]
+				if copy.settings[key] is int:
+					if (setting is int or setting is float) and is_finite(float(setting)):copy.settings[key]=int(clampf(float(setting),0.0,100.0))
+				elif typeof(setting)==typeof(copy.settings[key]):copy.settings[key]=setting
 		elif k=="profile":
-			if not value is Dictionary:return false
+			if not value is Dictionary:return {}
 			var name:String=String(value.get("nickname",""))
 			var avatar:int=int(value.get("avatar",-1))
-			if not valid_nickname(name) or avatar<0 or avatar>7:return false
+			if not valid_nickname(name) or avatar<0 or avatar>7:return {}
 			copy.profile={"nickname":name,"avatar":avatar}
 		elif k=="achievements":
-			if not value is Dictionary or value.size()>64:return false
+			if not value is Dictionary or value.size()>64:return {}
 			copy[k]=value.duplicate(true)
 		elif copy[k] is int:
-			if not (value is int or value is float):return false
-			if float(value)>100000000000.0 or float(value)<-1.0:return false
+			if not (value is int or value is float):return {}
+			if not is_finite(float(value)) or float(value)!=floor(float(value)) or float(value)>100000000000.0 or float(value)<-1.0:return {}
 			copy[k]=int(value)
-	if int(copy.lives)<0 or int(copy.lives)>5 or int(copy.slots)<2 or int(copy.slots)>4:return false
-	for key in ["coins","hint","undo","shuffle","hammer","extra","magnet","clear","rescue"]:
-		if int(copy[key])<0:return false
+	if int(copy.lives)<0 or int(copy.lives)>5 or int(copy.slots)<2 or int(copy.slots)>4:return {}
+	for key in ["coins","hint","undo","shuffle","hammer","extra","magnet","clear","rescue","earned","wins","losses","words_total","bolts_total","boosters_used","streak","best_streak","play_seconds","clean_wins","hard_clean","daily_index","daily_streak","daily_total","last_seen","next_life","infinite_until"]:
+		if int(copy[key])<0:return {}
 	copy.settings.music=clampi(int(copy.settings.music),0,100)
 	copy.settings.sfx=clampi(int(copy.settings.sfx),0,100)
 	if not copy.settings.language in ["uk","en"]:copy.settings.language="en"
@@ -275,6 +279,11 @@ func import_backup(data: Dictionary) -> bool:
 	copy.session={}
 	# Retain only replay evidence from the local save. Never trust a remote proof queue.
 	copy.rank_proofs=state.rank_proofs.duplicate(true)
+	return copy
+
+func import_backup(data: Dictionary) -> bool:
+	var copy:=validated_backup(data)
+	if copy.is_empty():return false
 	var safety:=FileAccess.open("user://pre_cloud_restore.json",FileAccess.WRITE)
 	if safety==null:return false
 	safety.store_string(JSON.stringify(state))

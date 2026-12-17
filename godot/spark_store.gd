@@ -32,7 +32,7 @@ static func read_backup(document: Dictionary) -> Dictionary:
 	var revision_text:=String(revision_field.get("integerValue",""))
 	if not revision_text.is_valid_int() or int(revision_text)<1:return {}
 	var payload:=String(payload_field.get("stringValue",""))
-	if payload.length()>120000:return {}
+	if payload.length()>120000 or payload.to_utf8_buffer().size()>480000:return {}
 	var snapshot=JSON.parse_string(payload)
 	if not snapshot is Dictionary or int(snapshot.get("campaign_revision",0))!=3:return {}
 	var level=int(snapshot.get("level",0))
@@ -44,7 +44,7 @@ func read_cloud() -> Dictionary:
 	backup_update_time=""
 	backup_revision=-1
 	var result: Dictionary=await account.request(root_url+"/sparkBackups/"+account.uid.uri_encode(),HTTPClient.METHOD_GET,{},account.id_token)
-	if result.code==404:
+	if result.code==404 and result.data is Dictionary and result.data.get("error") is Dictionary and result.data.error.get("status","")=="NOT_FOUND":
 		backup_revision=0
 		return {"ok":true,"code":200,"data":{"revision":0,"state":null}}
 	if not result.ok:return result
@@ -67,6 +67,9 @@ func write_cloud(snapshot: Dictionary, expected: int) -> Dictionary:
 		if int(result.code) in [400,409,412]:result.code=409
 		return result
 	backup_update_time=String(result.data.get("updateTime",""))
+	if backup_update_time.is_empty():
+		backup_revision=-1
+		return {"ok":false,"code":409,"data":{}}
 	backup_revision=expected+1
 	return {"ok":true,"code":200,"data":{"revision":backup_revision}}
 

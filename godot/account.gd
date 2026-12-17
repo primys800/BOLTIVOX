@@ -33,7 +33,8 @@ func configure():
 		status="SIGN IN WITH GOOGLE"
 		if spark_mode and project_id==url.trim_prefix("https://").get_slice(".",0):
 			spark_store=BoltSparkStore.new(self,project_id)
-			status="GOOGLE ANDROID SETUP REQUIRED"
+			status="SIGN IN WITH GOOGLE" if configured() else "GOOGLE ANDROID SETUP REQUIRED"
+	elif spark_mode:status="GOOGLE ANDROID SETUP REQUIRED"
 
 static func valid_config(url: String,key: String) -> bool:
 	var pattern:=RegEx.new()
@@ -171,6 +172,7 @@ func refresh_session() -> bool:
 	add_child(req)
 	req.timeout=12.0
 	req.max_redirects=0
+	req.body_size_limit=2000000
 	var error:=req.request("https://securetoken.googleapis.com/v1/token?key="+api_key,PackedStringArray(["Content-Type: application/x-www-form-urlencoded"]),HTTPClient.METHOD_POST,"grant_type=refresh_token&refresh_token="+refresh_token.uri_encode())
 	if error!=OK:
 		req.queue_free()
@@ -180,7 +182,7 @@ func refresh_session() -> bool:
 	if epoch!=generation:return false
 	var parsed=JSON.parse_string(response[3].get_string_from_utf8())
 	if response[0]!=HTTPRequest.RESULT_SUCCESS or response[1]!=200 or not parsed is Dictionary:return false
-	if String(parsed.get("user_id",""))!=uid:return false
+	if String(parsed.get("user_id",""))!=uid or String(parsed.get("id_token","")).is_empty() or String(parsed.get("refresh_token","")).is_empty():return false
 	id_token=String(parsed.get("id_token",""))
 	refresh_token=String(parsed.get("refresh_token",""))
 	expires_at=int(Time.get_unix_time_from_system())+int(parsed.get("expires_in",3600))-60

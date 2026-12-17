@@ -63,8 +63,17 @@ func run():
 	scene.apply_settings()
 	scene.nav("home")
 	await capture(scene,"01-home")
+	scene.player.state.settings.language="uk"
+	scene.nav("home")
+	await capture(scene,"18-home-uk")
+	scene.player.state.settings.language="en"
 	scene.nav("shop")
 	await capture(scene,"02-shop")
+	scene.select_shop(1)
+	await capture(scene,"19-shop-lives")
+	scene.select_shop(2)
+	await capture(scene,"20-shop-upgrades")
+	scene.select_shop(0)
 	scene.nav("levels")
 	await capture(scene,"03-map")
 	scene.nav("profile")

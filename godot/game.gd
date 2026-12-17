@@ -498,16 +498,25 @@ func header(title: String):
 	world3d.ui_icon("coin",Rect2(290,57,28,28),0.48)
 	world3d.ui_text(Rect2(320,55,190,32),str(int(player.state.coins)),22,GOLD,0.45)
 
+func home_tile(r: Rect2,title: String,key: String,color: Color,callback: Callable):
+	button(r,"",color,callback)
+	world3d.ui_icon(key,Rect2(r.get_center().x-27,r.position.y+5,54,54),0.43)
+	world3d.ui_text(Rect2(r.position.x+4,r.position.y+61,r.size.x-8,28),loc(title),19,CREAM,0.40)
+
 func home():
 	header("WORKSHOP")
-	button(Rect2(70,500,400,96),"▶  PLAY  LEVEL %d" % int(player.state.level) if player.state.level<=10 else "REPLAY LEVELS",COLS[2],func(): start(int(player.state.level)) if player.state.level<=10 else nav("levels"),true,30)
-	icon_button(Rect2(28,622,235,82),"LEVELS","levels",COLS[0],func():nav("levels"))
-	icon_button(Rect2(277,622,235,82),"SHOP","shop",COLS[1],func():nav("shop"))
-	icon_button(Rect2(28,717,235,82),"RANKING","ranking",COLS[3],func():nav("ranking"))
-	icon_button(Rect2(277,717,235,82),"SETTINGS","settings",COLS[0],func():nav("settings"))
-	icon_button(Rect2(28,812,235,72),"DAILY","chest",COLS[3],func():nav("daily"))
-	icon_button(Rect2(277,812,235,72),"ACHIEVEMENTS","ranking",COLS[1],func():nav("stats"))
-	button(Rect2(65,889,410,39),"PROFILE  •  "+str(player.state.profile.nickname),WOOD,func():nav("profile"),true,17)
+	button(Rect2(55,497,430,88),"▶  PLAY  LEVEL %d" % int(player.state.level) if player.state.level<=10 else "REPLAY LEVELS",COLS[2],func(): start(int(player.state.level)) if player.state.level<=10 else nav("levels"),true,30)
+	panel(Rect2(30,598,480,48),WOOD,12)
+	world3d.ui_icon("levels",Rect2(39,604,36,36),0.35)
+	label(Rect2(81,602,140,38),str(maxi(0,int(player.state.level)-1))+" / 10",20,GOLD)
+	world3d.workshop_progress(Rect2(230,613,263,18),maxi(0,int(player.state.level)-1),10)
+	home_tile(Rect2(25,660,155,98),"LEVELS","levels",COLS[0],func():nav("levels"))
+	home_tile(Rect2(192,660,155,98),"SHOP","shop",COLS[1],func():nav("shop"))
+	home_tile(Rect2(359,660,155,98),"DAILY","chest",COLS[3],func():nav("daily"))
+	home_tile(Rect2(25,769,155,98),"RANKING","ranking",COLS[3],func():nav("ranking"))
+	home_tile(Rect2(192,769,155,98),"ACHIEVEMENTS","ranking",COLS[1],func():nav("stats"))
+	home_tile(Rect2(359,769,155,98),"SETTINGS","settings",COLS[0],func():nav("settings"))
+	button(Rect2(30,882,480,46),"PROFILE  •  "+str(player.state.profile.nickname),WOOD,func():nav("profile"),true,19)
 	label(Rect2(20,934,500,20),"Version "+str(ProjectSettings.get_setting("application/config/version")),16)
 
 func levels():

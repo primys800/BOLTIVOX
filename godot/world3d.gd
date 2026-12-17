@@ -28,6 +28,7 @@ var material_cache: Dictionary = {}
 var thread_mesh: ArrayMesh
 var primitive_cache: Dictionary = {}
 var logo_meshes: Dictionary = {}
+var ornament_meshes: Dictionary = {}
 
 static func point(p: Vector2, z: float=0.0) -> Vector3:
 	return Vector3((p.x-270.0)*SCALE_PX,(480.0-p.y)*SCALE_PX,z)
@@ -404,9 +405,13 @@ func show_screen(page: String, colors: Array):
 		for x in range(55,500,40):
 			for y in range(320,720,40):
 				cylinder(decor,0.022,0.012,point(Vector2(x,y),-0.29),Color("#182830"))
+		for y in range(330,710,20):
+			for x in [42,498]:
+				box(decor,Vector3(0.09 if y%60==30 else 0.045,0.013,0.012),point(Vector2(x,y),-0.22),Color("#a38a63"))
 		return
 	if page=="home":
 		workshop_props()
+		workshop_detail()
 		# A raised demonstration jig in the center of the workshop.
 		var jig:=Node3D.new()
 		decor.add_child(jig)
@@ -528,28 +533,59 @@ func ui_icon(key: String, rect: Rect2, offset: float=0.31):
 				tooth.rotation.z=angle
 			cylinder(n,0.052,0.025,Vector3(0,0,0.18),brass,0.4)
 		"magnet":
-			var magnet:=TorusMesh.new()
-			magnet.inner_radius=0.09
-			magnet.outer_radius=0.17
-			var ring:=mesh(n,magnet,Color("#c8423e"),Vector3(0,0,0.15),0.2)
-			ring.rotation.x=PI/2
-			box(n,Vector3(0.15,0.12,0.06),Vector3(0,0.13,0.19),brass,0.5)
+			var tool:=Node3D.new()
+			n.add_child(tool)
+			tool.position=Vector3(0,-0.035,0.16)
+			tool.rotation.z=-0.40
+			var outline: Array=[]
+			# Horseshoe with open end, two metal pole shoes.
+			for i in range(17):
+				var angle:=PI+float(i)*PI/16
+				outline.append(Vector2(cos(angle)*19,sin(angle)*19))
+			outline.append_array([Vector2(19,12),Vector2(9,12)])
+			for i in range(16,-1,-1):
+				var angle:=PI+float(i)*PI/16
+				outline.append(Vector2(cos(angle)*9,sin(angle)*9))
+			outline.append_array([Vector2(-9,12),Vector2(-19,12)])
+			if not ornament_meshes.has("magnet"):ornament_meshes["magnet"]=BoltMetalwork.beveled(outline,[],0.095,1.0)
+			var body:=mesh(tool,ornament_meshes["magnet"],Color("#d63632"),Vector3.ZERO)
+			polish(body,Color("#d63632"),0.45,0.0)
+			for x in [-0.14,0.14]:
+				var tip:=box(tool,Vector3(0.10,0.09,0.10),Vector3(x,-0.105,0.004),steel,0.55)
+				polish(tip,steel,0.45,0.0)
 		"clear":
-			var eraser:=box(n,Vector3(0.29,0.15,0.10),Vector3(0,0,0.15),Color("#e48b9e"))
-			eraser.rotation.z=0.55
+			var eraser:=Node3D.new()
+			n.add_child(eraser)
+			eraser.position=Vector3(0,0,0.16)
+			eraser.rotation.z=0.58
+			var left:=mesh(eraser,rounded_mesh(20,18,3,0.10),Color("#e78eab"),Vector3(-0.065,0,0))
+			polish(left,Color("#e78eab"),0.32,0.0)
+			var right:=mesh(eraser,rounded_mesh(13,18,3,0.10),Color("#58acd7"),Vector3(0.095,0,0.003))
+			polish(right,Color("#58acd7"),0.35,0.0)
 		"hint":
 			var bulb:=SphereMesh.new()
-			bulb.radius=0.115
-			bulb.height=0.23
-			mesh(n,bulb,Color("#fff5aa"),Vector3(0,0.04,0.14),0.05)
-			box(n,Vector3(0.105,0.10,0.07),Vector3(0,-0.10,0.13),navy,0.3)
+			bulb.radius=0.125
+			bulb.height=0.27
+			var lamp:=mesh(n,bulb,Color("#ffd85a"),Vector3(0,0.045,0.15),0.05)
+			polish(lamp,Color("#ffd85a"),0.35,0.25)
+			for i in range(3):
+				var stripe:=box(n,Vector3(0.105,0.023,0.085),Vector3(0,-0.11-float(i)*0.026,0.15),steel,0.55)
+				polish(stripe,steel,0.12,0.0)
+			for angle in [0.25,1.0,2.15,2.9]:
+				var ray:=box(n,Vector3(0.035,0.012,0.02),Vector3(cos(angle)*0.185,sin(angle)*0.185+0.025,0.24),Color("#fff6b0"))
+				ray.rotation.z=angle
 		"hammer":
 			var tool:=Node3D.new()
 			n.add_child(tool)
 			tool.position=Vector3(0,0,0.15)
 			tool.rotation.z=-0.45
-			box(tool,Vector3(0.085,0.34,0.10),Vector3(0,-0.05,0),Color("#92512d"))
-			box(tool,Vector3(0.30,0.13,0.16),Vector3(0,0.12,0),steel,0.65)
+			var grip:=mesh(tool,rounded_mesh(8,34,3,0.10),Color("#96562d"),Vector3(0,-0.05,0))
+			wood_finish(grip,Color("#ac6931"))
+			var hammer_head:=mesh(tool,rounded_mesh(30,13,3,0.16),steel,Vector3(0,0.12,0),0.65)
+			polish(hammer_head,steel,0.45,0.0)
+			for x in [-0.12,0.12]:
+				var band:=box(tool,Vector3(0.026,0.14,0.17),Vector3(x,0.12,0),Color("#536877"),0.5)
+				polish(band,Color("#8193a1"),0.22,0.0)
 		"undo":
 			text_mesh(n,"↶",0.36,Vector3(0,-0.10,0.14),navy)
 		"shuffle":
@@ -887,3 +923,49 @@ func workshop_progress(rect: Rect2,done: int,total: int):
 	var fraction:=clampf(float(done)/maxf(1.0,float(total)),0.0,1.0)
 	if fraction>0.0:
 		ui_surface(Rect2(rect.position+Vector2(4,4),Vector2(maxf(8,(rect.size.x-8)*fraction),rect.size.y-8)),Color("#4ba93e"),5,0.22)
+
+# Mesh-only environment ornaments kept outside all board touch targets.
+func workshop_detail():
+	# Warm window panels visible beside the demonstration stand.
+	for x in [58,482]:
+		var window:=Node3D.new()
+		decor.add_child(window)
+		window.position=point(Vector2(x,230),-0.23)
+		var frame:=mesh(window,rounded_mesh(76,116,9,0.15),Color("#4f2d19"),Vector3.ZERO)
+		wood_finish(frame,Color("#825128"))
+		var glass:=mesh(window,rounded_mesh(60,100,5,0.05),Color("#64a9cb"),Vector3(0,0,0.09))
+		polish(glass,Color("#76b8d1"),0.30,0.0)
+		for dx in [-0.16,0.16]:
+			box(window,Vector3(0.026,0.96,0.05),Vector3(dx,0,0.13),Color("#b9884d"))
+		box(window,Vector3(0.60,0.045,0.06),Vector3(0,0,0.14),Color("#b9884d"))
+	# Small brass lanterns and tool jars at the sides.
+	for x in [29,511]:
+		var lantern:=Node3D.new()
+		decor.add_child(lantern)
+		lantern.position=point(Vector2(x,309),0.23)
+		var case:=mesh(lantern,rounded_mesh(30,50,5,0.16),Color("#a7722b"),Vector3.ZERO)
+		polish(case,Color("#a7722b"),0.25,0.75)
+		var glow:=mesh(lantern,rounded_mesh(21,35,4,0.05),Color("#ffcc64"),Vector3(0,0,0.10))
+		polish(glow,Color("#ffcc64"),0.30,0.0)
+		for dx in [-0.08,0.08]:
+			box(lantern,Vector3(0.018,0.39,0.03),Vector3(dx,0,0.135),Color("#754516"),0.4)
+	# Sculpted plant leaves at the workbench corners.
+	for x in [42,498]:
+		var plant:=Node3D.new()
+		decor.add_child(plant)
+		plant.position=point(Vector2(x,463),0.36)
+		var pot:=CylinderMesh.new()
+		pot.top_radius=0.14
+		pot.bottom_radius=0.10
+		pot.height=0.23
+		var pot_mesh:=mesh(plant,pot,Color("#a65c32"),Vector3.ZERO)
+		polish(pot_mesh,Color("#b96e40"),0.2,0.0)
+		for i in range(5):
+			var leaf:=SphereMesh.new()
+			leaf.radius=0.10
+			leaf.height=0.20
+			leaf.radial_segments=12
+			leaf.rings=6
+			var blade:=mesh(plant,leaf,Color("#64a544") if i%2==0 else Color("#35793a"),Vector3(float(i-2)*0.06,0.17+float(i%2)*0.08,0.04))
+			blade.scale=Vector3(0.65,1.30,0.40)
+			blade.rotation.z=float(2-i)*0.50

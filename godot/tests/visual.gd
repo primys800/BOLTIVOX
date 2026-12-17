@@ -33,6 +33,14 @@ func capture(scene: Node, name: String):
 		failed=true
 	print("VISUAL "+name+" colors="+str(colors.size()))
 
+func check_board(scene: Node):
+	var expected:=0
+	for b in scene.round.data.bolts:
+		if int(b.wave)==scene.round.wave() and not scene.round.removed.has(b.id):expected+=1
+	if scene.world3d.screw_by_id.size()!=expected or expected==0:
+		push_error("FAIL incomplete 3D board")
+		failed=true
+
 func run():
 	output=OS.get_environment("BOLTIVOX_VISUAL_DIR")
 	if output=="":
@@ -74,9 +82,11 @@ func run():
 	await capture(scene,"12-shop-uk")
 	scene.player.state.settings.language="en"
 	scene.start(1)
+	check_board(scene)
 	await capture(scene,"07-level-01")
 	scene.player.state.level=10
 	scene.start(10)
+	check_board(scene)
 	await capture(scene,"08-level-10")
 	# Render result dialogs separately; no persistent reward/economy mutations.
 	scene.round.status="won"

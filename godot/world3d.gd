@@ -48,6 +48,7 @@ func mesh(parent: Node3D, resource: Mesh, color: Color, pos: Vector3, metal: flo
 	var n := MeshInstance3D.new()
 	n.mesh=resource
 	n.material_override=mat(color,metal,rough)
+	n.set_meta("original_color",color)
 	parent.add_child(n)
 	n.position=pos
 	return n
@@ -310,9 +311,7 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 			var kind:=int(b.get("kind",0))
 			var n := screw(p,offset,b.letter,kind==BoltRound.ICE and not thawed.has(b.id),kind)
 			screw_meta[b.id]=b.duplicate(true)
-			for part in n.get_children():
-				if part is MeshInstance3D:
-					part.set_meta("original_color",part.material_override.albedo_color)
+
 			if kind==BoltRound.HIDDEN:n.visible=round.exposed(b.id)
 			var pin := PinJoint3D.new()
 			board.add_child(pin)
@@ -780,6 +779,7 @@ func polish(node: MeshInstance3D,color: Color,gleam: float=0.25,gold: float=0.0)
 	material.set_shader_parameter("gleam",gleam)
 	material.set_shader_parameter("gold",gold)
 	node.material_override=material
+	node.set_meta("original_color",color)
 
 func wood_finish(node: MeshInstance3D,color: Color):
 	var material:=ShaderMaterial.new()

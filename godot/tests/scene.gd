@@ -81,6 +81,14 @@ func run():
 			break
 		check(scene.world3d.camera is Camera3D,"3D camera")
 		check(scene.world3d.board is Node3D,"3D board")
+		var live_count:=0
+		for b in scene.round.data.bolts:
+			if int(b.wave)==scene.round.wave() and not scene.round.removed.has(b.id):live_count+=1
+		check(scene.world3d.screw_by_id.size()==live_count,"all wave screw meshes registered")
+		for screw_node in scene.world3d.screw_by_id.values():
+			for part in screw_node.get_children():
+				if part is MeshInstance3D:
+					check(part.has_meta("original_color"),"material-independent screw color metadata")
 		for body in scene.world3d.plate_by_id.values():
 			check(body is RigidBody3D,"3D rigid plate")
 		var counts: Dictionary = {}

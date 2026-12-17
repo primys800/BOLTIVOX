@@ -4,8 +4,6 @@ class_name BoltWorld3D
 const SCALE_PX = 0.01
 const POLISHED=preload("res://art/polished.gdshader")
 const WOOD_SHADER=preload("res://art/wood.gdshader")
-var heavy_font: FontVariation
-var logo_font: FontVariation
 var camera: Camera3D
 var stage: Node3D
 var board: Node3D
@@ -77,19 +75,12 @@ func cylinder(parent: Node3D,r: float,depth: float,pos: Vector3,color: Color,met
 func text_mesh(parent: Node3D, value: String, size: float, pos: Vector3, color: Color) -> MeshInstance3D:
 	var m := TextMesh.new()
 	m.text=value
-	if heavy_font!=null:m.font=heavy_font
 	m.font_size=64
 	m.pixel_size=size/64.0
 	m.depth=0.035
 	return mesh(parent,m,color,pos,0.15)
 
 func setup():
-	heavy_font=FontVariation.new()
-	heavy_font.base_font=ThemeDB.fallback_font
-	heavy_font.variation_embolden=0.65
-	logo_font=FontVariation.new()
-	logo_font.base_font=ThemeDB.fallback_font
-	logo_font.variation_embolden=1.25
 	thread_mesh=BoltMetalwork.thread()
 	camera=Camera3D.new()
 	add_child(camera)
@@ -783,7 +774,6 @@ func build_logo(parent: Node3D,pos: Vector3,factor: float=1.0) -> Node3D:
 		else:
 			var m:=TextMesh.new()
 			m.text=c
-			m.font=logo_font
 			m.font_size=64
 			m.pixel_size=0.73/64.0
 			m.depth=0.12
@@ -791,7 +781,9 @@ func build_logo(parent: Node3D,pos: Vector3,factor: float=1.0) -> Node3D:
 			var bounds:=m.get_aabb()
 			if bounds.size.x>0.49:letter.scale.x=0.49/bounds.size.x
 			letter.position.y-=bounds.get_center().y
-			polish(letter,Color("#ffd16b"),0.5,0.83)
+			var gold: StandardMaterial3D=letter.material_override
+			gold.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+			gold.albedo_color=Color("#ffe0a0")
 	var blue_rim:=mesh(sign,rounded_mesh(396,42,11,0.12),Color("#dba848"),Vector3(0,-0.59,0.34))
 	polish(blue_rim,Color("#dba848"),0.22,0.85)
 	var blue:=mesh(sign,rounded_mesh(381,32,9,0.10),Color("#124d8b"),Vector3(0,-0.59,0.43))

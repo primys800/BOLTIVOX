@@ -129,6 +129,8 @@ func _process(delta):
 	# Picking uses the current world-space projection only on a real input event.
 	# anchors are membership/snapshot data, not an every-frame projection cache.
 	# A hanging sheet can uncover a lower letter without a new input event.
+	if screen=="game" and round!=null and is_instance_valid(world3d):
+		world3d.keep_screw_letters_upright()
 	physical_access_clock+=delta
 	if physical_access_clock>=.12:
 		physical_access_clock=0.0

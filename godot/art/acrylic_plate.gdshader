@@ -30,5 +30,5 @@ void fragment(){
  ALBEDO=clamp(color,vec3(0.0),vec3(1.0));
  // The sheet transmits the lower letters, but the bright polished edge
  // remains easy to distinguish. Visual transparency never changes picking.
- ALPHA=mix(.58,.94,rim)*fade;
+ ALPHA=mix(.38,.91,rim)*fade;
 }

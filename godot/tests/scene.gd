@@ -202,6 +202,17 @@ func run():
 		var counts: Dictionary = {}
 		for b in scene.round.data.bolts:
 			counts[int(b.plate)] = int(counts.get(int(b.plate),0))+1
+		if i==1:
+			var id: String=scene.round.data.solution[0]
+			var body: RigidBody3D=scene.world3d.plate_by_id[id]
+			var screw_node: Node3D=scene.world3d.screw_by_id[id]
+			var original_angle: float=body.rotation.z
+			body.rotation.z+=0.45
+			scene.world3d.keep_screw_letters_upright()
+			var letter: MeshInstance3D=screw_node.get_node("Letter")
+			check(absf(wrapf(letter.global_rotation.z,-PI,PI))<0.001,"gear screw letter stays upright while plate turns")
+			body.rotation.z=original_angle
+			scene.world3d.keep_screw_letters_upright()
 		for descriptor in scene.round.data.plates:
 			var geometry := BoltShapes.geometry(descriptor.shape)
 			check(geometry.holes.size()==int(counts[int(descriptor.id)]),"shape hole count "+str(i)+":"+str(descriptor.id))

@@ -572,10 +572,11 @@ func release(id: String):
 			var local_material: ShaderMaterial=surface.material_override.duplicate()
 			surface.material_override=local_material
 			var disappear:=p.create_tween()
-			disappear.tween_method(func(a: float):local_material.set_shader_parameter("fade",a),1.0,0.0,.40)
+			disappear.tween_interval(.35)
+			disappear.tween_method(func(a: float):local_material.set_shader_parameter("fade",a),1.0,0.0,.50)
 		# Once unpinned, the falling plate cannot cover another selectable screw.
 		p.axis_lock_linear_z=false
-		p.linear_velocity.z=-4.5
+		p.linear_velocity.z=-0.35 if String(p.get_meta("plate_shape","")).begins_with("gear_bar_") else -4.5
 		if plate_modes.get(p,"normal")=="rail":
 			p.axis_lock_linear_y=true
 			p.axis_lock_angular_z=true
@@ -1185,6 +1186,22 @@ func pick_screw(pos: Vector2,round: BoltRound,allow_swing: bool=false) -> String
 			best_depth=z
 	return chosen
 
+# The surviving bolt belongs to the fixed peg, not the rotating sheet.
+# Keep its readable face upright during pendulum motion and after restoring a pose.
+func keep_screw_letters_upright():
+	for id in screw_by_id:
+		var n: Node3D=screw_by_id[id]
+		var p: RigidBody3D=plate_by_id[id]
+		if not is_instance_valid(n) or not is_instance_valid(p) or not String(p.get_meta("plate_shape","")).begins_with("gear_bar_"):continue
+		var face:=n.get_node_or_null("Letter") as MeshInstance3D
+		if not is_instance_valid(face):continue
+		var angle: float=-n.global_rotation.z
+		if is_equal_approx(face.rotation.z,angle):continue
+		face.rotation.z=angle
+		var center:=Basis(Vector3.BACK,angle)*face.mesh.get_aabb().get_center()
+		face.position.x=-center.x
+		face.position.y=-center.y
+
 func refresh_specials(round: BoltRound,allow_swing: bool=false):
 	for id in screw_by_id:
 		var n: Node3D=screw_by_id[id]
@@ -1199,7 +1216,8 @@ func refresh_specials(round: BoltRound,allow_swing: bool=false):
 			for part in n.get_children():
 				if part is MeshInstance3D and part.has_meta("original_color"):
 					var c: Color=part.get_meta("original_color")
-					var tint: Color=c if accessible else c.lerp(Color("#514b43"),0.52)
+					var shade:=0.18 if round.data.get("figure","")=="gear" else 0.52
+					var tint: Color=c if accessible or part.name=="Letter" else c.lerp(Color("#514b43"),shade)
 					# Cached base materials are immutable; only this screw gets a tinted copy.
 					if not part.has_meta("base_material"):
 						part.set_meta("base_material",part.material_override)

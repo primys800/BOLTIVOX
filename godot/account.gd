@@ -2,6 +2,10 @@ extends Node
 class_name BoltAccount
 
 var base_url := ""
+var spark_mode := false
+var project_id := ""
+var web_client_id := ""
+var spark_store: BoltSparkStore
 var api_key := ""
 var id_token := ""
 var refresh_token := ""
@@ -18,12 +22,18 @@ var status := "ONLINE SERVICE NOT CONNECTED"
 func configure():
 	var data=JSON.parse_string(FileAccess.get_file_as_string("res://online_config.json"))
 	if not data is Dictionary:return
+	spark_mode=String(data.get("mode",""))=="spark"
+	project_id=String(data.get("project_id",""))
+	web_client_id=String(data.get("web_client_id",""))
 	var url:String=String(data.get("base_url","")).trim_suffix("/")
 	var key:String=String(data.get("api_key",""))
 	if valid_config(url,key):
 		base_url=url
 		api_key=key
 		status="SIGN IN WITH GOOGLE"
+		if spark_mode and project_id==url.trim_prefix("https://").get_slice(".",0):
+			spark_store=BoltSparkStore.new(self,project_id)
+			status="GOOGLE ANDROID SETUP REQUIRED"
 
 static func valid_config(url: String,key: String) -> bool:
 	var pattern:=RegEx.new()
@@ -33,7 +43,7 @@ static func valid_config(url: String,key: String) -> bool:
 	return pattern.search(url)!=null and key_pattern.search(key)!=null
 
 func configured() -> bool:
-	return base_url!="" and api_key!=""
+	return base_url!="" and api_key!="" and (not spark_mode or (spark_store!=null and web_client_id!="" and Engine.has_singleton("BoltGoogleSignIn")))
 
 func signed_in() -> bool:
 	return uid!="" and refresh_token!=""
@@ -54,9 +64,10 @@ func request(url: String, method: int, data: Dictionary={}, token: String="") ->
 	request_node.queue_free()
 	var parsed=JSON.parse_string(response[3].get_string_from_utf8())
 	var result_code:=int(response[1])
-	return {"ok":response[0]==HTTPRequest.RESULT_SUCCESS and result_code>=200 and result_code<300 and parsed is Dictionary,"code":result_code,"data":parsed if parsed is Dictionary else {}}
+	return {"ok":response[0]==HTTPRequest.RESULT_SUCCESS and result_code>=200 and result_code<300 and (parsed is Dictionary or parsed is Array),"code":result_code,"data":parsed if parsed is Dictionary or parsed is Array else {}}
 
 func begin_pair() -> bool:
+	if spark_mode:return false
 	if not configured() or busy or signed_in():return false
 	busy=true
 	generation+=1
@@ -144,17 +155,44 @@ func refresh_session() -> bool:
 	expires_at=int(Time.get_unix_time_from_system())+int(parsed.get("expires_in",3600))-60
 	return id_token!=""
 
+# Native Android Google sign-in obtains an ID token from Credential Manager.
+# Exchange it only with Firebase Auth over HTTPS; never put tokens in Firestore.
+func sign_in_google_token(google_token: String) -> bool:
+	if not spark_mode or spark_store==null or google_token.is_empty():return false
+	var epoch:=generation
+	var result:=await request("https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key="+api_key,HTTPClient.METHOD_POST,{"postBody":"id_token="+google_token.uri_encode()+"&providerId=google.com","requestUri":base_url,"returnSecureToken":true,"returnIdpCredential":false})
+	if epoch!=generation or not result.ok or not result.data is Dictionary:return false
+	var value: Dictionary=result.data
+	if String(value.get("localId","")).is_empty() or String(value.get("idToken","")).is_empty() or String(value.get("refreshToken","")).is_empty():return false
+	id_token=String(value.idToken)
+	refresh_token=String(value.refreshToken)
+	uid=String(value.localId)
+	expires_at=int(Time.get_unix_time_from_system())+int(value.get("expiresIn",3600))-60
+	status="CONNECTED"
+	return true
+
 func api(route: String, method: int=HTTPClient.METHOD_GET, data: Dictionary={}, private_request: bool=true) -> Dictionary:
 	if not configured():return {"ok":false,"code":0,"data":{}}
 	var epoch:=generation
 	if private_request and not await refresh_session():return {"ok":false,"code":401,"data":{}}
 	if epoch!=generation:return {"ok":false,"code":0,"data":{}}
-	var result:=await request(base_url+route,method,data,id_token if private_request else "")
+	var result: Dictionary
+	if spark_mode:
+		if route=="/api/backup" and method==HTTPClient.METHOD_GET:result=await spark_store.read_cloud()
+		elif route=="/api/backup" and method==HTTPClient.METHOD_POST:result=await spark_store.write_cloud(data.get("state",{}),int(data.get("expectedRevision",-1)))
+		elif route=="/api/ranking" and method==HTTPClient.METHOD_GET:result=await spark_store.ranking()
+		elif route=="/api/profile" and method==HTTPClient.METHOD_POST:result=await spark_store.publish_score(data,int(data.get("level",0)))
+		elif route=="/api/profile" and method==HTTPClient.METHOD_GET:result={"ok":true,"code":200,"data":{"verifiedLevel":0}}
+		else:result={"ok":false,"code":403,"data":{}}
+	else:result=await request(base_url+route,method,data,id_token if private_request else "")
 	if epoch!=generation:return {"ok":false,"code":0,"data":{}}
 	return result
 
 func sign_out():
 	cancel_pair()
+	if spark_store!=null:
+		spark_store.backup_revision=-1
+		spark_store.backup_update_time=""
 	id_token=""
 	refresh_token=""
 	uid=""

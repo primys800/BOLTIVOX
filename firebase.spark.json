@@ -1,0 +1,14 @@
+{
+  "firestore": {
+    "rules": "server/firestore.spark.rules",
+    "indexes": "server/firestore.spark.indexes.json"
+  },
+  "hosting": {
+    "public": "server/spark-public",
+    "ignore": [
+      "firebase.spark.json",
+      "**/.*",
+      "**/node_modules/**"
+    ]
+  }
+}

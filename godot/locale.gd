@@ -11,6 +11,11 @@ const UK = {
   "ACHIEVEMENTS": "ДОСЯГНЕННЯ",
   "RANKED LOCKED": "ЗАБЛОКОВАНО",
   "NO RANKED LEVEL": "НЕМАЄ РІВНЯ ДЛЯ РЕЙТИНГУ",
+  "UNVERIFIED RANKING": "НЕПІДТВЕРДЖЕНИЙ РЕЙТИНГ",
+  "PUBLISH LOCAL SCORE": "ОПУБЛІКУВАТИ РЕЗУЛЬТАТ",
+  "VERIFICATION UNAVAILABLE": "ПЕРЕВІРКА НЕДОСТУПНА",
+  "NO PLAYERS": "НЕМАЄ ГРАВЦІВ",
+  "GOOGLE ANDROID SETUP REQUIRED": "ПОТРІБНЕ НАЛАШТУВАННЯ GOOGLE",
   "REPLAY LEVELS": "ПОВТОРИТИ РІВНІ",
   "WORKSHOP MAP": "КАРТА РІВНІВ",
   "HOME": "ГОЛОВНА",
@@ -164,7 +169,7 @@ static func ui(value: String, language: String) -> String:
 	if language!="uk":return value
 	if UK.has(value):return UK[value]
 	var result:=value
-	var pairs: Array=[["RANKED LEVEL ","РЕЙТИНГОВИЙ РІВЕНЬ "],["PLAY  LEVEL ","ГРАТИ РІВЕНЬ "],["WORD ","СЛОВО "],["LOCAL PROGRESS ","ЛОКАЛЬНИЙ ПРОГРЕС "],["LEVEL ","РІВЕНЬ "],["WORKSHOP ","МАЙСТЕРНЯ "],["COINS ","МОНЕТИ "],["WORDS ","СЛОВА "],["RESERVE ","РЕЗЕРВ "],["Extra word ","Додаткова рамка "],["+ WORD  ","+ СЛОВО "],["DAILY REWARD +","ЩОДЕННА НАГОРОДА +"],[" COINS"," МОНЕТ"],["DAY ","ДЕНЬ "],["STREAK ","СЕРІЯ "],["REWARD ","НАГОРОДА "],["Version ","Версія "],[" MIN"," ХВ"],[" PLAY"," ГРАТИ"],[" LOCK"," ЗАМОК"]]
+	var pairs: Array=[["UNVERIFIED RANK ","НЕПІДТВЕРДЖЕНЕ МІСЦЕ "],["RANKED LEVEL ","РЕЙТИНГОВИЙ РІВЕНЬ "],["PLAY  LEVEL ","ГРАТИ РІВЕНЬ "],["WORD ","СЛОВО "],["LOCAL PROGRESS ","ЛОКАЛЬНИЙ ПРОГРЕС "],["LEVEL ","РІВЕНЬ "],["WORKSHOP ","МАЙСТЕРНЯ "],["COINS ","МОНЕТИ "],["WORDS ","СЛОВА "],["RESERVE ","РЕЗЕРВ "],["Extra word ","Додаткова рамка "],["+ WORD  ","+ СЛОВО "],["DAILY REWARD +","ЩОДЕННА НАГОРОДА +"],[" COINS"," МОНЕТ"],["DAY ","ДЕНЬ "],["STREAK ","СЕРІЯ "],["REWARD ","НАГОРОДА "],["Version ","Версія "],[" MIN"," ХВ"],[" PLAY"," ГРАТИ"],[" LOCK"," ЗАМОК"]]
 	for pair in pairs:
 		if result.begins_with(pair[0]) or String(pair[0]).begins_with(" ") or result.contains(" •  "+String(pair[0])):
 			result=result.replace(pair[0],pair[1])

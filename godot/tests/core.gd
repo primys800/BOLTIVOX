@@ -212,4 +212,11 @@ func _initialize():
 	check(BoltLocale.ui("LEVEL 10","uk")=="РІВЕНЬ 10","numeric label localization")
 	check(BoltLocale.ui("CAT","uk")=="CAT","English word unchanged")
 	check(BoltLocale.ui("SHOP","en")=="SHOP","English UI retained")
+	var cloud_input: Dictionary={"campaign_revision":3,"level":5,"coins":800,"session":{"moves":["x"]},"rank_proofs":{"1":["x"]},"economy_history":[1]}
+	var cloud_fields:=BoltSparkStore.backup_fields(cloud_input,2)
+	var decoded:=BoltSparkStore.read_backup({"fields":cloud_fields})
+	check(decoded.revision==2 and decoded.state.level==5 and decoded.state.coins==800,"Spark backup roundtrip")
+	check(not decoded.state.has("rank_proofs") and not decoded.state.has("session") and not decoded.state.has("economy_history"),"Spark backup excludes private local evidence")
+	check(BoltSparkStore.read_backup({"fields":{"revision":{"integerValue":"0"},"payload":{"stringValue":"{}"}}}).is_empty(),"Spark invalid backup rejected")
+	check(BoltSparkStore.backup_fields({"large":"x".repeat(120001)},1).is_empty(),"Spark backup size bound")
 	quit(1 if failures>0 else 0)

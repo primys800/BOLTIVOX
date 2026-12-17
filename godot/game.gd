@@ -1051,7 +1051,9 @@ func publish_profile():
 	if account_busy or not account.signed_in():return
 	account_busy=true
 	render()
-	var result:=await account.api("/api/profile",HTTPClient.METHOD_POST,player.state.profile.duplicate())
+	var profile: Dictionary=player.state.profile.duplicate()
+	if account.spark_mode:profile.level=clampi(int(player.state.level)-1,0,10)
+	var result:=await account.api("/api/profile",HTTPClient.METHOD_POST,profile)
 	online_message="PROFILE PUBLISHED" if result.ok else "CONNECTION FAILED"
 	account_busy=false
 	if screen=="account":render()
@@ -1114,12 +1116,12 @@ func next_ranked_level() -> int:
 	return 0
 
 func start_ranked():
-	if screen!="account" or account_busy or not account.signed_in():return
+	if screen!="account" or account_busy or not account.signed_in() or account.spark_mode:return
 	var target:=next_ranked_level()
 	if target>0:start(target,-1,true)
 
 func submit_proofs():
-	if account_busy or not account.signed_in():return
+	if account_busy or not account.signed_in() or account.spark_mode:return
 	account_busy=true
 	render()
 	await refresh_account_data()
@@ -1149,16 +1151,16 @@ func account_screen():
 		label(Rect2(48,407,444,55),"GUEST MODE AVAILABLE",20)
 	elif account.signed_in():
 		label(Rect2(30,118,480,38),"CONNECTED",24,GOLD)
-		label(Rect2(30,162,480,36),"VERIFIED LEVEL "+str(verified_level),19)
-		button(Rect2(35,211,470,60),"PUBLISH PROFILE",COLS[0],publish_profile,not account_busy)
-		button(Rect2(35,287,470,60),"SUBMIT VERIFIED RESULTS",COLS[2],submit_proofs,not account_busy,19)
+		label(Rect2(30,162,480,36),"UNVERIFIED RANKING" if account.spark_mode else "VERIFIED LEVEL "+str(verified_level),19)
+		button(Rect2(35,211,470,60),"PUBLISH LOCAL SCORE" if account.spark_mode else "PUBLISH PROFILE",COLS[0],publish_profile,not account_busy)
+		button(Rect2(35,287,470,60),"VERIFICATION UNAVAILABLE" if account.spark_mode else "SUBMIT VERIFIED RESULTS",COLS[2],submit_proofs,not account_busy and not account.spark_mode,19)
 		button(Rect2(35,363,470,60),"REFRESH CLOUD",COLS[1],refresh_cloud,not account_busy)
 		label(Rect2(25,436,490,36),"CLOUD VERSION "+str(maxi(0,cloud_revision)),19,GOLD)
 		if not cloud_snapshot.is_empty():
 			label(Rect2(25,478,490,34),"CLOUD LEVEL "+str(int(cloud_snapshot.get("level",1))-1),18)
 		button(Rect2(35,525,470,60),"UPLOAD LOCAL SAVE",COLS[3],func():confirm_cloud("upload"),cloud_revision>=0 and not account_busy and cloud_pending=="",19)
 		button(Rect2(35,601,470,60),"RESTORE CLOUD SAVE",COLS[0],func():confirm_cloud("download"),not cloud_snapshot.is_empty() and not account_busy and cloud_pending=="",19)
-		var rank_target:=next_ranked_level()
+		var rank_target:=0 if account.spark_mode else next_ranked_level()
 		button(Rect2(35,665,470,48),"RANKED LEVEL "+str(rank_target) if rank_target>0 else "NO RANKED LEVEL",COLS[2],start_ranked,rank_target>0 and not account_busy,19)
 		button(Rect2(35,758,470,60),"SIGN OUT",WOOD,disconnect_account,not account_busy)
 		if cloud_pending!="":
@@ -1192,7 +1194,7 @@ func load_ranking():
 			if row is Dictionary and player.valid_nickname(String(row.get("nickname",""))) and int(row.get("level",0)) in range(1,11):
 				ranking_rows.append(row)
 		own_rank=int(result.data.get("ownRank",0))
-		verified_level=int(result.data.get("ownLevel",verified_level))
+		if not account.spark_mode:verified_level=int(result.data.get("ownLevel",verified_level))
 		ranking_loaded=true
 		ranking_page=0
 	else:
@@ -1206,7 +1208,7 @@ func turn_ranking(delta: int):
 	render()
 
 func ranking_screen():
-	header("LEADERBOARD")
+	header("UNVERIFIED RANKING" if account.spark_mode else "LEADERBOARD")
 	for j in range(3):
 		var index: int=[1,0,2][j]
 		var height: float=[91,139,68][j]
@@ -1239,7 +1241,7 @@ func ranking_screen():
 	elif ranking_rows.is_empty():
 		panel(Rect2(30,410,480,180),WOOD,18)
 		world3d.ui_icon("ranking",Rect2(235,418,70,70),0.36)
-		label(Rect2(35,491,470,42),"NO ONLINE DATA" if not ranking_loaded else "NO VERIFIED PLAYERS",22,GOLD)
+		label(Rect2(35,491,470,42),"NO ONLINE DATA" if not ranking_loaded else ("NO PLAYERS" if account.spark_mode else "NO VERIFIED PLAYERS"),22,GOLD)
 		label(Rect2(35,538,470,38),"ONLINE SERVICE NOT CONNECTED" if not account.configured() else "REFRESH RANKING",18)
 	button(Rect2(30,688,100,47),"<",WOOD,func():turn_ranking(-1),ranking_page>0 and not account_busy)
 	button(Rect2(140,688,260,47),"REFRESH RANKING",COLS[0],load_ranking,account.configured() and not account_busy,17)
@@ -1247,7 +1249,7 @@ func ranking_screen():
 	world3d.ui_surface(Rect2(28,748,484,92),Color("#93622c"),17)
 	world3d.avatar(int(player.state.profile.avatar),Rect2(38,757,74,74),COLS,0.40)
 	world3d.ui_text(Rect2(118,752,365,42),String(player.state.profile.nickname),24,GOLD,0.40)
-	label(Rect2(118,794,365,37),("RANK "+str(own_rank)+" • LEVEL "+str(verified_level)) if own_rank>0 else ("VERIFIED LEVEL "+str(verified_level) if account.signed_in() else "LOCAL PROGRESS "+str(maxi(0,int(player.state.level)-1))),17)
+	label(Rect2(118,794,365,37),("UNVERIFIED RANK "+str(own_rank)) if account.spark_mode and own_rank>0 else (("RANK "+str(own_rank)+" • LEVEL "+str(verified_level)) if own_rank>0 else ("VERIFIED LEVEL "+str(verified_level) if account.signed_in() else "LOCAL PROGRESS "+str(maxi(0,int(player.state.level)-1)))),17)
 	button(Rect2(30,850,480,70),"HOME",WOOD,func():nav("home"),not account_busy)
 
 func request_viewport_frame():

@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function owner(uid) {
+   return request.auth != null && request.auth.uid == uid
+      && request.auth.token.firebase.sign_in_provider == 'google.com';
+  }
+  function backupShape() {
+   return request.resource.data.keys().hasOnly(['revision','payload'])
+      && request.resource.data.keys().hasAll(['revision','payload'])
+      && request.resource.data.revision is int
+      && request.resource.data.revision >= 1
+      && request.resource.data.payload is string
+      && request.resource.data.payload.size() <= 120000;
+  }
+  match /sparkBackups/{uid} {
+   allow get: if owner(uid);
+   allow create: if owner(uid) && backupShape() && request.resource.data.revision == 1;
+   allow update: if owner(uid) && backupShape()
+       && request.resource.data.revision == resource.data.revision + 1;
+   allow list, delete: if false;
+  }
+  // Self-reported scores are explicitly NOT verified leaderboard evidence.
+  match /sparkScores/{uid} {
+   allow get: if owner(uid);
+   allow list: if request.query.limit != null && request.query.limit <= 100;
+   allow create, update: if owner(uid)
+      && request.resource.data.keys().hasOnly(['nickname','avatar','level'])
+      && request.resource.data.keys().hasAll(['nickname','avatar','level'])
+      && request.resource.data.nickname is string
+      && request.resource.data.nickname.size() >= 3
+      && request.resource.data.nickname.size() <= 16
+      && request.resource.data.nickname.matches('^[A-Za-z0-9 _А-Яа-яІіЇїЄєҐґ-]+$')
+      && request.resource.data.avatar is int
+      && request.resource.data.avatar >= 0 && request.resource.data.avatar <= 7
+      && request.resource.data.level is int
+      && request.resource.data.level >= 0 && request.resource.data.level <= 10;
+   allow delete: if owner(uid);
+  }
+  // Legacy server-owned scores, pairing data and all other documents stay closed.
+  match /{document=**} { allow read, write: if false; }
+ }
+}

@@ -48,8 +48,9 @@ jobs:
         env:
           BOLTIVOX_BASE_URL: ${{ vars.BOLTIVOX_BASE_URL }}
           BOLTIVOX_FIREBASE_API_KEY: ${{ vars.BOLTIVOX_FIREBASE_API_KEY }}
+          BOLTIVOX_GOOGLE_WEB_CLIENT_ID: ${{ vars.BOLTIVOX_GOOGLE_WEB_CLIENT_ID }}
         run: |
-          python3 -c 'import json,os; open("godot/online_config.json","w").write(json.dumps({"base_url":os.getenv("BOLTIVOX_BASE_URL",""),"api_key":os.getenv("BOLTIVOX_FIREBASE_API_KEY","")}))'
+          python3 -c 'import json,os; open("godot/online_config.json","w").write(json.dumps({"mode":"spark","project_id":"boltivox","base_url":os.getenv("BOLTIVOX_BASE_URL") or "https://boltivox.web.app","api_key":os.getenv("BOLTIVOX_FIREBASE_API_KEY",""),"web_client_id":os.getenv("BOLTIVOX_GOOGLE_WEB_CLIENT_ID","")}))'
       - name: Import and validate
         run: |
           python3 Tests/validate_levels.py

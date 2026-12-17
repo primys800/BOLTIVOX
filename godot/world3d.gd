@@ -17,6 +17,11 @@ const HUD_ICONS={
 	"shuffle":Rect2(708,968,146,106)
 }
 var rendered_hud_materials: Dictionary={}
+var workshop_art: Texture2D
+var logo_art: Texture2D
+var workshop_backdrop: MeshInstance3D
+const WORKSHOP_ART_PATH="res://art/hybrid/game_workshop.webp"
+const LOGO_ART_PATH="res://art/hybrid/game_logo.webp"
 var camera: Camera3D
 var stage: Node3D
 var board: Node3D
@@ -157,6 +162,16 @@ func setup():
 	stage=Node3D.new()
 	add_child(stage)
 	build_workshop_room()
+	if ResourceLoader.exists(WORKSHOP_ART_PATH):
+		workshop_art=load(WORKSHOP_ART_PATH) as Texture2D
+		# Scene art behind all 3D pieces, physics bodies, and HUD. Never a screen screenshot.
+		workshop_backdrop=rendered_hud_quad(stage,Rect2(0,0,540,960),workshop_art,Rect2(Vector2.ZERO,Vector2(workshop_art.get_size())),Color.WHITE,false,-0.76)
+		workshop_backdrop.name="RenderedWorkshopBackdrop"
+		# Hide the previous decorative room only, not the physical board or effects.
+		for item in stage.get_children():
+			if item!=workshop_backdrop and item is Node3D:item.hide()
+	if ResourceLoader.exists(LOGO_ART_PATH):
+		logo_art=load(LOGO_ART_PATH) as Texture2D
 
 	decor=Node3D.new()
 	add_child(decor)
@@ -708,9 +723,16 @@ func rendered_hud_quad(parent: Node3D,rect: Rect2,tex: Texture2D,region: Rect2,t
 	n.position=point(rect.get_center(),depth)
 	return n
 
+func rendered_game_logo(rect: Rect2):
+	if logo_art!=null:
+		var n:=rendered_hud_quad(panel_nodes,rect,logo_art,Rect2(Vector2.ZERO,Vector2(logo_art.get_size())),Color.WHITE,false,hud_depth+0.22)
+		n.name="RenderedGameLogo"
+		return n
+	return build_logo(panel_nodes,point(rect.get_center(),hud_depth-0.05),0.40)
+
 func ui_button_face(rect: Rect2,tint: Color,offset: float=0.10) -> Node3D:
 	# Leave tiny +/- and narrow utility buttons on their existing rounded geometry.
-	if rect.size.x<68 or rect.size.y<30:
+	if rect.size.x<52 or rect.size.y<28:
 		return ui_surface(rect,tint,17,offset)
 	var node:=Node3D.new()
 	node.name="RenderedButtonFace"
@@ -749,7 +771,10 @@ func ui_surface(rect: Rect2, color: Color, radius: float=15.0, depth_offset: flo
 	var rim:=mesh(n,rounded_mesh(width,height,radius,0.16),Color("#d9a34d"),Vector3(0,0,0.03),0.55)
 	polish(rim,Color("#e9b557"),0.55,0.95)
 	var cap:=mesh(n,rounded_mesh(maxf(2,width-10),maxf(2,height-10),maxf(1,radius-5),0.15),color,Vector3(0,0,0.12))
-	polish(cap,color,0.95 if color.v>0.25 else 0.20,0.0,0.86 if color.s>0.36 else 0.0)
+	if width>280 and height>90 and color.s>0.35 and color.v<0.70:
+		wood_finish(cap,color.lightened(0.09))
+	else:
+		polish(cap,color,0.95 if color.v>0.25 else 0.20,0.0,0.86 if color.s>0.36 else 0.0)
 	return n
 
 func ui_text(rect: Rect2, value: String, fs: int, color: Color, offset: float=0.29) -> MeshInstance3D:

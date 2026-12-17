@@ -9,6 +9,9 @@ runs:
         path: |
           godot/art/hybrid/home_workshop_clean.webp
           godot/art/hybrid/home_blender_hero.webp
+          godot/art/hybrid/game_workshop.webp
+          godot/art/hybrid/game_logo.webp
+          godot/art/hybrid/home_nav.webp
         key: blender-home-v1-${{ runner.os }}-${{ hashFiles('blender/build_home.py', 'blender/prepare_home.py', 'godot/art/hybrid/home_atlas.webp') }}
     - if: steps.home_cache.outputs.cache-hit != 'true'
       shell: bash
@@ -22,4 +25,7 @@ runs:
       run: |
         test -s godot/art/hybrid/home_workshop_clean.webp
         test -s godot/art/hybrid/home_blender_hero.webp
+        test -s godot/art/hybrid/game_workshop.webp
+        test -s godot/art/hybrid/game_logo.webp
+        test -s godot/art/hybrid/home_nav.webp
         echo BOLTIVOX_REQUIRE_BLENDER_HERO=1 >> "$GITHUB_ENV"

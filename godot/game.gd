@@ -812,7 +812,10 @@ func hybrid_home():
 	for i in range(3):
 		var key: String=["ranking","stats","profile"][i]
 		var r:=Rect2(20+i*170,750,160,43)
-		var p:=hybrid_plate(r,Color("#75462e"),GOLD,15)
+		var p: Control
+		if ResourceLoader.exists("res://art/hybrid/home_nav.webp"):
+			p=hybrid_rendered_asset(load("res://art/hybrid/home_nav.webp") as Texture2D,r,"HomeNav_"+key)
+		else:p=hybrid_plate(r,Color("#75462e"),GOLD,15)
 		hybrid_text(r,loc(["RANKING","ACHIEVEMENTS","PROFILE"][i]),15)
 		hybrid_click(r,func():nav(key),p)
 	var nickname: String="Google" if account.signed_in() and player.state.profile.nickname=="Guest" else str(player.state.profile.nickname)
@@ -998,8 +1001,8 @@ func shop():
 func frame(i: int,r: Rect2):
 	if i < round.active.size():
 		var a: Dictionary = round.active[i]
-		panel(r,COLS[i],14)
-		world3d.ui_surface(Rect2(r.position+Vector2(4,3),Vector2(r.size.x-8,27)),COLS[i].lightened(0.08),9,0.04)
+		world3d.ui_button_face(r,COLS[i],0.0)
+		# The raised colored frame remains independent of the live letter cells.
 		for x in [r.position.x+15,r.end.x-15]:
 			var rivet:=world3d.cylinder(world3d.panel_nodes,0.052,0.045,BoltWorld3D.point(Vector2(x,r.position.y+15),world3d.hud_depth+0.27),GOLD,0.6)
 			world3d.polish(rivet,GOLD,0.45,0.8)
@@ -1075,7 +1078,7 @@ func _unhandled_input(event: InputEvent):
 
 func game_screen():
 	# Compact logo and live counters, then the machined level plaque.
-	world3d.build_logo(world3d.panel_nodes,BoltWorld3D.point(Vector2(270,42),3.05),0.40)
+	world3d.rendered_game_logo(Rect2(169,1,202,77))
 	world3d.ui_surface(Rect2(12,18,146,46),Color("#6b3526"),21)
 	world3d.ui_icon("lives",Rect2(16,24,34,34),0.45)
 	timer_label=world3d.ui_text(Rect2(48,18,106,46),life_text(),19,CREAM,0.45)
@@ -1110,7 +1113,7 @@ func game_screen():
 		var r:=Rect2(12+i*74,826,68,64)
 		var tint: Color=[COLS[0],COLS[3],COLS[4],COLS[1],COLS[2],COLS[0],COLS[0]][i]
 		touch_target(r,func():use_booster(k),usable)
-		world3d.ui_surface(r,tint if usable else Color("#645344"),18,0.10)
+		world3d.ui_button_face(r,tint if usable else Color("#645344"),0.10)
 		world3d.ui_icon(k,Rect2(r.position+Vector2(7,4),Vector2(54,54)),0.43)
 		var counter:=Rect2(r.end-Vector2(28,23),Vector2(28,23))
 		world3d.ui_surface(counter,Color("#6a3b26"),11,0.48)

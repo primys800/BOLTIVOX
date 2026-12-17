@@ -24,3 +24,42 @@ hero.save(target/"home_blender_hero.webp",quality=88,method=6)
 assert (target/"home_blender_hero.webp").stat().st_size>1000
 assert (target/"home_workshop_clean.webp").stat().st_size>1000
 print("Separate Blender hero and workshop sprites generated")
+
+# A second independent backdrop for real 3D gameplay and secondary screens.
+# Remove the decorative home sign, not game state; keep the original room props.
+from PIL import ImageDraw, ImageOps
+logo_mask=Image.new("L",ref.size,0)
+ImageDraw.Draw(logo_mask).polygon([(94,71),(126,43),(185,31),(210,6),(329,6),(356,34),(421,44),(450,92),(444,164),(402,191),(141,197),(99,165)],fill=255)
+logo_alpha=logo_mask.filter(ImageFilter.GaussianBlur(1.4))
+logo=ref.convert("RGBA")
+logo.putalpha(logo_alpha)
+logo=logo.crop((88,0,456,202))
+logo.save(target/"game_logo.webp",quality=90,method=6)
+room_mask=np.array(logo_mask.filter(ImageFilter.MaxFilter(21)))
+room=Image.fromarray(cv2.inpaint(np.array(clean),room_mask,16,cv2.INPAINT_TELEA))
+room=Image.composite(room.filter(ImageFilter.GaussianBlur(9)),clean,Image.fromarray(room_mask).filter(ImageFilter.GaussianBlur(8)))
+room=room.resize((540,660),Image.Resampling.LANCZOS)
+# Extend the quiet warm center beneath the moving board with a mirrored wood-grain
+# strip from the art, blending the desk join rather than stretching the whole room.
+desk=ref.crop((120,385,420,439)).resize((540,110),Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(8))
+desk=ImageEnhance.Color(desk).enhance(.62)
+canvas=Image.new("RGB",(540,960),(92,52,29))
+canvas.paste(room,(0,0))
+for y in range(645,960,110):
+    tile=desk if ((y-645)//110)%2==0 else ImageOps.flip(desk)
+    canvas.paste(tile,(0,y))
+seam=Image.new("L",(540,65),0)
+draw=ImageDraw.Draw(seam)
+for y in range(65):draw.line((0,y,540,y),fill=int(255*y/64))
+canvas.paste(desk.crop((0,0,540,65)),(0,595),seam)
+canvas=ImageEnhance.Brightness(canvas).enhance(.83)
+canvas.save(target/"game_workshop.webp",quality=86,method=6)
+# Reuse the actual Blender button skin for smaller home navigation; keep labels live.
+control=Image.open(target/"home_controls.webp").crop((0,0,324,100)).convert("RGBA")
+px=np.array(control,dtype=np.float32)/255
+mask=np.clip((px[:,:,1]-px[:,:,0]-.04)/.16,0,1)*np.clip((px[:,:,1]-px[:,:,2]-.04)/.16,0,1)
+val=np.clip(px[:,:,1]/.8,0,1.24)
+brown=np.array([.47,.23,.105],dtype=np.float32)
+px[:,:,:3]=px[:,:,:3]*(1-mask[:,:,None])+np.clip(val[:,:,None]*brown,0,1)*mask[:,:,None]
+Image.fromarray(np.uint8(np.clip(px,0,1)*255),"RGBA").save(target/"home_nav.webp",quality=90,method=6)
+print("Shared game backdrop, isolated logo and live navigation skin generated")

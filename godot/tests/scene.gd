@@ -79,7 +79,7 @@ func run():
 		scene.end_attempt(false)
 		await process_frame
 	check(scene.player.state.level==11,"ten levels unlock sequentially")
-	for page in ["levels","shop","ranking","settings","home"]:
+	for page in ["levels","shop","ranking","settings","daily","stats","home"]:
 		scene.nav(page)
 		await process_frame
 		check(scene.ui.get_child_count()>0,"screen "+page)

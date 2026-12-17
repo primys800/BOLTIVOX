@@ -376,6 +376,14 @@ func ui_icon(key: String, rect: Rect2, offset: float=0.31):
 			handle.outer_radius=0.12
 			var ring:=mesh(n,handle,steel,Vector3(0,0.09,0.13),0.5)
 			ring.rotation.x=PI/2
+		"coin":
+			cylinder(n,0.16,0.065,Vector3(0,0,0.13),brass,0.65)
+			text_mesh(n,"B",0.24,Vector3(0,-0.08,0.18),navy)
+		"chest":
+			box(n,Vector3(0.34,0.23,0.13),Vector3(0,-0.045,0.12),Color("#87502a"),0.1)
+			box(n,Vector3(0.36,0.08,0.14),Vector3(0,0.105,0.13),brass,0.5)
+			for x in [-0.10,0.10]:
+				box(n,Vector3(0.05,0.23,0.025),Vector3(x,-0.04,0.20),brass,0.55)
 		"ranking":
 			cylinder(n,0.12,0.13,Vector3(0,0.06,0.12),Color("#fff0ad"),0.52)
 			box(n,Vector3(0.06,0.18,0.06),Vector3(0,-0.06,0.12),navy)

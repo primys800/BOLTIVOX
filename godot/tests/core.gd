@@ -68,4 +68,17 @@ func _initialize():
 			hammered=true
 			break
 	check(hammered,"at least one hammer target")
+	var daily:=BoltPlayer.new()
+	check(daily.claim_daily(86400),"first daily reward")
+	check(daily.state.coins==350,"daily day one 50 coins")
+	check(not daily.claim_daily(86410),"no duplicate daily")
+	check(daily.claim_daily(86400*4) and daily.state.coins==450,"missed days preserve cycle")
+	for d in range(5,10):check(daily.claim_daily(d*86400),"daily cycle")
+	check(daily.state.daily_index==7,"seven day cycle")
+	check(daily.daily_win(10) and not daily.daily_win(10),"daily puzzle reward once")
+	daily.record_result(true,10,20,true,true)
+	check(daily.state.wins==1 and daily.success_rate()==100,"stats")
+	var balance: int=daily.state.coins
+	daily.check_achievements()
+	check(daily.state.coins==balance,"achievement grants only once")
 	quit(1 if failures>0 else 0)

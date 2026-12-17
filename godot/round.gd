@@ -8,6 +8,7 @@ var removed: Dictionary = {}
 var slots: int = 2
 var capacity: int = 5
 var completed: int = 0
+var ever_reserved := false
 var next_word: int = 0
 var status: String = "playing"
 var by_id: Dictionary = {}
@@ -91,6 +92,7 @@ func collect(id: String) -> bool:
 	for c in String(by_id[id].letter):
 		if not put(c):
 			reserve.append(c)
+			ever_reserved=true
 		settle()
 	check()
 	return true
@@ -159,6 +161,7 @@ func clone_round() -> BoltRound:
 	copy.removed=removed.duplicate()
 	copy.capacity=capacity
 	copy.completed=completed
+	copy.ever_reserved=ever_reserved
 	copy.next_word=next_word
 	copy.status=status
 	return copy

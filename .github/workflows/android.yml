@@ -61,11 +61,11 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
           export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
           mkdir -p Builds
-          godot --headless --path godot --export-debug Android "$PWD/Builds/BOLTIVOX-0.10.0.apk"
-          test -s Builds/BOLTIVOX-0.10.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify Builds/BOLTIVOX-0.10.0.apk
+          godot --headless --path godot --export-debug Android "$PWD/Builds/BOLTIVOX-0.11.0.apk"
+          test -s Builds/BOLTIVOX-0.11.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify Builds/BOLTIVOX-0.11.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: BOLTIVOX-0.10.0-APK
+          name: BOLTIVOX-0.11.0-APK
           path: Builds/*.apk
           if-no-files-found: error

@@ -29,9 +29,20 @@ var more_boosters := false
 var hammer_mode := false
 var undo_state: Dictionary = {}
 var shop_page := 0
+var audio: BoltAudio
+var daily_date := -1
+var attempt_boosts := 0
+var result_recorded := false
+var stats_page := 0
+var save_clock := 0.0
+var play_clock := 0.0
 
 func _ready():
 	player.load_save()
+	audio=BoltAudio.new()
+	add_child(audio)
+	audio.setup()
+	audio.configure(player.state.settings)
 	viewport3d=SubViewport.new()
 	viewport3d.size=Vector2i(540,960)
 	viewport3d.own_world_3d=true
@@ -40,6 +51,7 @@ func _ready():
 	world3d=BoltWorld3D.new()
 	viewport3d.add_child(world3d)
 	world3d.setup()
+	apply_settings()
 	var display:=TextureRect.new()
 	display.texture=viewport3d.get_texture()
 	display.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -59,6 +71,15 @@ func _process(delta):
 			anchors[id]=world3d.pixel(id)
 			if hit_targets.has(id) and is_instance_valid(hit_targets[id]):
 				hit_targets[id].position=anchors[id]-Vector2(25,25)
+	if screen=="game" and round!=null and round.status=="playing" and not leave_confirm and not more_boosters:
+		play_clock+=minf(delta,0.25)
+		if play_clock>=1.0:
+			player.state.play_seconds+=int(play_clock)
+			play_clock-=int(play_clock)
+	save_clock+=minf(delta,0.25)
+	if save_clock>=20.0:
+		save_clock=0.0
+		save_game()
 	clock_acc += delta
 	if clock_acc >= 1.0:
 		clock_acc = 0
@@ -66,6 +87,19 @@ func _process(delta):
 		if is_instance_valid(timer_label):
 			world3d.set_ui_text(timer_label,life_text())
 
+
+func _notification(what):
+	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_WM_CLOSE_REQUEST:
+		if is_instance_valid(world3d) and is_instance_valid(audio):
+			save_game()
+			audio.music.stream_paused=true
+			if is_instance_valid(world3d.board):
+				world3d.board.process_mode=Node.PROCESS_MODE_DISABLED
+	elif what==NOTIFICATION_APPLICATION_RESUMED:
+		if is_instance_valid(audio):
+			audio.configure(player.state.settings)
+			if is_instance_valid(world3d.board):
+				world3d.board.process_mode=Node.PROCESS_MODE_INHERIT
 
 func life_text() -> String:
 	var t := player.now()
@@ -86,6 +120,9 @@ func restore_session():
 	var state: Dictionary = player.state.session
 	if state.is_empty() or int(state.get("revision",0)) != 3:
 		return
+	daily_date=int(state.get("daily_date",-1))
+	attempt_boosts=int(state.get("attempt_boosts",0))
+	result_recorded=false
 	var data := load_level(int(state.id))
 	if data.is_empty():
 		return
@@ -109,12 +146,15 @@ func restore_session():
 
 func save_game():
 	if round != null and screen == "game" and round.status != "won":
-		player.state.session = {"revision":3,"id":level_id,"slots":start_slots,"moves":journal,"thawed":thawed,"protection":protected_start,"undo":undo_state,"poses":world3d.capture_poses()}
+		player.state.session = {"revision":3,"id":level_id,"slots":start_slots,"moves":journal,"thawed":thawed,"protection":protected_start,"undo":undo_state,"poses":world3d.capture_poses(),"daily_date":daily_date,"attempt_boosts":attempt_boosts}
 	else:
 		player.state.session = {}
 	player.save()
 
-func start(id: int):
+func start(id: int, challenge_day: int=-1):
+	if id<1 or id>10:return
+	if challenge_day<0 and id>int(player.state.level):return
+	if challenge_day>=0 and challenge_day<=int(player.state.daily_won_day):return
 	player.refresh(player.now())
 	if player.state.lives <= 0 and not player.infinite(player.now()):
 		screen = "shop"
@@ -124,6 +164,9 @@ func start(id: int):
 	var data := load_level(id)
 	if data.is_empty():
 		return
+	daily_date=challenge_day
+	attempt_boosts=0
+	result_recorded=false
 	level_id = id
 	start_slots = int(player.state.slots)
 	round = BoltRound.new(data,start_slots)
@@ -151,7 +194,7 @@ func discard_board():
 func spawn_board(poses: Dictionary={}):
 	discard_board()
 	shown_wave=round.wave()
-	world3d.make_board(round,level_id,COLS,thawed,poses)
+	world3d.make_board(round,level_id if daily_date<0 else 1+posmod(daily_date+level_id*2,5),COLS,thawed,poses)
 	for id in world3d.screw_by_id:
 		anchors[id]=world3d.pixel(id)
 
@@ -166,9 +209,12 @@ func tap(id: String, magnet := false):
 	if not magnet and int(round.by_id[id].kind)==1 and not thawed.has(id):
 		thawed[id] = true
 		world3d.thaw(id)
+		audio.effect("ice")
+		audio.haptic()
 		save_game()
 		render()
 		return
+	var completed_before:=round.completed
 	var before:=snapshot_undo()
 	if not (round.magnet(id) if magnet else round.tap(id)):
 		return
@@ -178,13 +224,21 @@ func tap(id: String, magnet := false):
 	animate_letter(id)
 	if magnet:
 		player.state.magnet -= 1
+		boost_used()
+	audio.effect("word" if round.completed>completed_before else ("metal" if int(round.by_id[id].plate)%2==0 else "wood"))
+	audio.haptic(round.reserve.size()>=round.capacity-1)
 	world3d.release(id)
 	anchors.erase(id)
 	after_action()
 
 func after_action():
-	if round.status == "won":
-		credited = player.win(level_id,int(round.data.reward))
+	if round.status == "won" and not result_recorded:
+		credited=player.daily_win(daily_date) if daily_date>=0 else player.win(level_id,int(round.data.reward))
+		if credited and daily_date<0 and not round.ever_reserved:player.grant_coins(25)
+		player.record_result(true,round.completed,round.removed.size(),not round.ever_reserved,int(round.data.reward)>=150 and attempt_boosts==0)
+		result_recorded=true
+		audio.effect("win")
+	elif round.status=="lost":audio.effect("lose")
 	if round.status == "playing" and round.wave() != shown_wave:
 		busy = true
 		save_game()
@@ -197,15 +251,17 @@ func after_action():
 	render()
 
 func end_attempt(retry: bool):
-	if round.status != "won":
+	if round.status != "won" and not result_recorded:
 		player.lose(player.now(),protected_start)
+		player.record_result(false,round.completed,round.removed.size(),false,false)
+		result_recorded=true
 	player.state.session = {}
 	player.save()
 	discard_board()
 	round = null
 	screen = "home"
 	if retry:
-		start(level_id)
+		start(level_id,daily_date)
 	else:
 		render()
 
@@ -224,6 +280,7 @@ func use_booster(kind: String):
 				render()
 				return
 			player.state.hint-=1
+			boost_used()
 			hint_target=path[0]
 			notice="Highlighted move"
 			save_game()
@@ -242,6 +299,7 @@ func use_booster(kind: String):
 			undo_state=before
 			journal.append("@shuffle:"+JSON.stringify(plan))
 			player.state.shuffle-=1
+			boost_used()
 			hint_target=""
 			spawn_board(poses)
 		"hammer":
@@ -253,12 +311,14 @@ func use_booster(kind: String):
 			return
 		"extra":
 			if player.state.extra > 0 and round.expand_reserve():
-				player.state.extra -= 1
+				player.state.extra-=1
+				boost_used()
 				undo_state.clear()
 				journal.append("@slot")
 		"clear":
 			if player.state.clear > 0 and round.clear_reserve():
-				player.state.clear -= 1
+				player.state.clear-=1
+				boost_used()
 				undo_state.clear()
 				journal.append("@clear")
 		"magnet":
@@ -268,6 +328,11 @@ func use_booster(kind: String):
 					tap(b.id,true)
 					return
 	after_action()
+
+func boost_used():
+	attempt_boosts+=1
+	player.state.boosters_used+=1
+	audio.effect("booster")
 
 func snapshot_undo() -> Dictionary:
 	return {"length":journal.size(),"thawed":thawed.duplicate(),"poses":world3d.capture_poses()}
@@ -285,6 +350,7 @@ func use_undo():
 	journal.resize(length)
 	round=restored
 	player.state.undo-=1
+	boost_used()
 	undo_state.clear()
 	hint_target=""
 	hammer_mode=false
@@ -309,6 +375,7 @@ func use_hammer(id: String):
 	undo_state=before
 	journal.append("@hammer:"+str(plate))
 	player.state.hammer-=1
+	boost_used()
 	hammer_mode=false
 	hint_target=""
 	notice=""
@@ -322,6 +389,7 @@ func buy_word(in_game: bool):
 	if count >= 4 or not player.spend(2500 if count==2 else 5000):
 		return
 	player.state.slots += 1
+	player.check_achievements()
 	if in_game and round.expand_words():
 		undo_state.clear()
 		journal.append("@word")
@@ -333,7 +401,8 @@ func buy_word(in_game: bool):
 func rescue():
 	if round.status != "lost": return
 	if player.state.rescue > 0:
-		player.state.rescue -= 1
+		player.state.rescue-=1
+		boost_used()
 	elif not player.spend(250):
 		return
 	if round.rescue():
@@ -371,6 +440,7 @@ func button(r: Rect2,text: String,c: Color,callback: Callable,enabled: bool=true
 	var face:=world3d.ui_surface(r,c if enabled else DARK,17,0.10)
 	if text!="":world3d.ui_text(r,text,fs,CREAM if enabled else Color("#b4a69a"),0.40)
 	b.button_down.connect(func():
+		audio.effect("tap")
 		if is_instance_valid(face):face.position.z-=0.055)
 	b.button_up.connect(func():
 		if is_instance_valid(face):face.position.z+=0.055)
@@ -384,7 +454,7 @@ func icon_button(r: Rect2, title: String, key: String, c: Color, callback: Calla
 
 func animate_letter(id: String):
 	var target:=Vector2(270,180) if not round.reserve.has(round.by_id[id].letter) else Vector2(270,775)
-	world3d.fly_letter(id,round.by_id[id].letter,target)
+	if not bool(player.state.settings.reduced):world3d.fly_letter(id,round.by_id[id].letter,target)
 
 func header(title: String):
 	panel(Rect2(14,12,512,82),WOOD)
@@ -399,15 +469,26 @@ func home():
 	icon_button(Rect2(277,622,235,82),"SHOP","shop",COLS[1],func():nav("shop"))
 	icon_button(Rect2(28,717,235,82),"RANKING","ranking",COLS[3],func():nav("ranking"))
 	icon_button(Rect2(277,717,235,82),"SETTINGS","settings",COLS[0],func():nav("settings"))
-	panel(Rect2(70,820,400,56),WOOD)
-	label(Rect2(70,820,400,56),"WORKSHOP %d/10" % mini(10,int(player.state.level)-1),23,GOLD)
+	icon_button(Rect2(28,812,235,72),"DAILY","chest",COLS[3],func():nav("daily"))
+	icon_button(Rect2(277,812,235,72),"ACHIEVEMENTS","ranking",COLS[1],func():nav("stats"))
+	label(Rect2(30,886,480,22),"WORKSHOP %d/10" % mini(10,int(player.state.level)-1),16,GOLD)
 	label(Rect2(20,905,500,35),"Version "+str(ProjectSettings.get_setting("application/config/version")),16)
 
 func levels():
-	header("LEVELS")
-	for i in range(1,11):
-		var id: int = i
-		button(Rect2(40+((i-1)%3)*155,130+((i-1)/3)*135,143,110),"LEVEL %d"%i if i<=player.state.level else "LOCKED",COLS[(i-1)%6],func():start(id),i<=player.state.level)
+	header("WORKSHOP MAP")
+	var route: Array=[]
+	for i in range(10):
+		route.append(Vector2(270+sin(float(i)*1.38)*150,150+i*68))
+	for i in range(9):
+		var from: Vector2=route[i]
+		var to: Vector2=route[i+1]
+		var beam:=world3d.box(world3d.panel_nodes,Vector3(from.distance_to(to)*0.01,0.10,0.12),BoltWorld3D.point((from+to)/2,3.0),Color("#a16c39"),0.35)
+		beam.rotation.z=-from.angle_to_point(to)
+	for i in range(10):
+		var id:=i+1
+		var c: Vector2=route[i]
+		var unlocked: bool=id<=int(player.state.level)
+		button(Rect2(c-Vector2(65,29),Vector2(130,58)),str(id)+(" ✓" if id<int(player.state.level) else (" PLAY" if unlocked else " LOCK")),COLS[i%6],func():start(id),unlocked,22)
 	button(Rect2(30,855,480,70),"HOME",WOOD,func():nav("home"))
 
 func buy(k: String,price: int,hours: int=0):
@@ -423,6 +504,7 @@ func buy(k: String,price: int,hours: int=0):
 	elif player.spend(price):
 		player.state[k]+=1
 	player.save()
+	audio.effect("coin")
 	render()
 
 func select_shop(index: int):
@@ -504,7 +586,7 @@ func confirm_leave():
 	end_attempt(false)
 
 func game_screen():
-	header("LEVEL "+str(level_id))
+	header("DAILY PUZZLE" if daily_date>=0 else "LEVEL "+str(level_id))
 	label(Rect2(20,100,500,30),"WORDS %d / %d  •  RESERVE %d/%d" %[round.completed,round.data.words.size(),round.reserve.size(),round.capacity],19,GOLD)
 	for i in range(4):
 		frame(i,Rect2(22+(i%2)*250,136+(i/2)*78,245,73))
@@ -550,8 +632,8 @@ func game_screen():
 		world3d.hud_depth=4.4
 		panel(Rect2(45,325,450,310),WOOD)
 		label(Rect2(45,340,450,70),"LEVEL COMPLETE!",32,GOLD)
-		label(Rect2(45,415,450,48),"+"+str(int(round.data.reward))+" COINS" if credited else "REPLAY COMPLETE",24)
-		button(Rect2(75,475,390,65),"NEXT LEVEL" if level_id<10 else "HOME",COLS[2],func():start(level_id+1) if level_id<10 and level_id+1<=player.state.level else end_attempt(false))
+		label(Rect2(45,415,450,48),("DAILY REWARD +" +str(100+posmod(daily_date,5)*50) if daily_date>=0 else "+"+str(int(round.data.reward)+(0 if round.ever_reserved else 25))+" COINS") if credited else "REPLAY COMPLETE",24)
+		button(Rect2(75,475,390,65),"NEXT LEVEL" if daily_date<0 and level_id<10 else "HOME",COLS[2],func():start(level_id+1) if daily_date<0 and level_id<10 and level_id+1<=player.state.level else end_attempt(false))
 		button(Rect2(75,550,390,60),"HOME",COLS[0],func():end_attempt(false))
 	elif round.status=="lost":
 		world3d.hud_depth=4.4
@@ -560,6 +642,91 @@ func game_screen():
 		button(Rect2(75,400,390,65),"SECOND CHANCE" if player.state.rescue>0 else "RESCUE 250 COINS",COLS[3],rescue,player.state.rescue>0 or player.state.coins>=250)
 		button(Rect2(75,480,390,65),"TRY AGAIN",COLS[2],func():end_attempt(true))
 		button(Rect2(75,560,390,54),"UNDO" if player.state.undo>0 and not undo_state.is_empty() else "HOME",COLS[0],use_undo if player.state.undo>0 and not undo_state.is_empty() else func():end_attempt(false))
+
+func claim_bonus():
+	if player.claim_daily(player.now()):
+		audio.effect("chest")
+		player.save()
+		notice="Reward collected"
+		render()
+
+func daily():
+	header("DAILY WORKSHOP")
+	var rewards: Array=["50 COINS","100 COINS","HINT","150 COINS","2 TOOLS","250 COINS","CHEST"]
+	for i in range(7):
+		var pos:=Vector2(30+(i%3)*165,120+(i/3)*115)
+		var claimed:=i<int(player.state.daily_index)%7
+		panel(Rect2(pos,Vector2(155,102)),COLS[2] if claimed else WOOD)
+		label(Rect2(pos,Vector2(155,35)),"DAY "+str(i+1),19,GOLD)
+		world3d.ui_icon("chest" if i==6 else ("hint" if i==2 or i==4 else "coin"),Rect2(pos+Vector2(51,34),Vector2(50,50)))
+		label(Rect2(pos+Vector2(0,78),Vector2(155,22)),("CLAIMED" if claimed else rewards[i]),15)
+	button(Rect2(30,477,480,68),"CLAIM REWARD" if player.daily_available(player.now()) else "REWARD CLAIMED",COLS[2],claim_bonus,player.daily_available(player.now()))
+	var today:=player.day(player.now())
+	panel(Rect2(30,570,480,205),WOOD)
+	label(Rect2(35,580,470,48),"DAILY PUZZLE",27,GOLD)
+	label(Rect2(35,630,470,42),"STREAK "+str(int(player.state.daily_streak))+"  •  REWARD "+str(100+posmod(today,5)*50),19)
+	button(Rect2(55,690,430,65),"PLAY DAILY" if today>int(player.state.daily_won_day) else "COMPLETED TODAY",COLS[0],func():start(player.daily_level(today),today),today>int(player.state.daily_won_day))
+	button(Rect2(30,850,480,75),"HOME",WOOD,func():nav("home"))
+
+func stats():
+	header("ACHIEVEMENTS")
+	button(Rect2(22,108,245,50),"ACHIEVEMENTS",COLS[2] if stats_page==0 else WOOD,func():switch_stats(0),true,19)
+	button(Rect2(273,108,245,50),"STATISTICS",COLS[2] if stats_page==1 else WOOD,func():switch_stats(1),true,19)
+	if stats_page==0:
+		var goals: Array=[["first","FIRST LEVEL"],["ten","10 LEVELS"],["fifty","50 LEVELS"],["hundred","100 LEVELS"],["fivehundred","500 LEVELS"],["words","100 WORDS"],["bolts","1000 SCREWS"],["streak","10 WIN STREAK"],["hard","HARD / NO TOOLS"],["clean","NO RESERVE"],["four","4 WORD FRAMES"],["daily","7 DAILY PUZZLES"]]
+		for i in range(goals.size()):
+			var row: Array=goals[i]
+			var pos:=Vector2(25+(i%2)*250,172+(i/2)*108)
+			var unlocked: bool=player.state.achievements.has(row[0])
+			panel(Rect2(pos,Vector2(240,98)),COLS[2] if unlocked else WOOD)
+			world3d.ui_icon("ranking",Rect2(pos+Vector2(90,8),Vector2(56,56)))
+			label(Rect2(pos+Vector2(0,62),Vector2(240,34)),row[1]+(" ✓" if unlocked else " •"),17,GOLD if unlocked else CREAM)
+	else:
+		var vals: Array=[["LEVELS",int(player.state.level)-1],["WINS",int(player.state.wins)],["LOSSES",int(player.state.losses)],["SUCCESS",str(player.success_rate())+"%"],["WORDS",int(player.state.words_total)],["SCREWS",int(player.state.bolts_total)],["COINS EARNED",int(player.state.earned)],["TOOLS USED",int(player.state.boosters_used)],["BEST STREAK",int(player.state.best_streak)],["PLAY TIME",str(int(player.state.play_seconds)/60)+" MIN"]]
+		for i in range(vals.size()):
+			var y:=175+i*62
+			panel(Rect2(30,y,480,55),WOOD)
+			label(Rect2(35,y,270,55),str(vals[i][0]),19)
+			label(Rect2(310,y,185,55),str(vals[i][1]),23,GOLD)
+	button(Rect2(30,850,480,75),"HOME",WOOD,func():nav("home"))
+
+func switch_stats(index: int):
+	stats_page=index
+	render()
+
+func apply_settings():
+	var high: bool=player.state.settings.quality=="HIGH"
+	viewport3d.msaa_3d=Viewport.MSAA_2X if high else Viewport.MSAA_DISABLED
+	for child in world3d.get_children():
+		if child is DirectionalLight3D:child.shadow_enabled=high and child.light_energy>1.0
+	audio.configure(player.state.settings)
+
+func cycle_setting(key: String):
+	var value=player.state.settings[key]
+	match key:
+		"music","sfx":value=posmod(int(value)+20,120)
+		"quality":value="LOW" if value=="HIGH" else "HIGH"
+		"vibration","reduced":value=not bool(value)
+	player.set_setting(key,value)
+	player.save()
+	apply_settings()
+	render()
+
+func settings_screen():
+	header("SETTINGS")
+	var items: Array=[["MUSIC","music"],["SOUND EFFECTS","sfx"],["VIBRATION","vibration"],["GRAPHICS","quality"],["REDUCED MOTION","reduced"]]
+	for i in range(items.size()):
+		var item: Array=items[i]
+		var key: String=item[1]
+		var value=player.state.settings[key]
+		var display: String=("ON" if value else "OFF") if value is bool else str(value)+("%" if value is int or value is float else "")
+		var y:=135+i*94
+		panel(Rect2(30,y,480,82),WOOD)
+		label(Rect2(35,y,285,82),item[0],22)
+		button(Rect2(320,y+7,180,68),display,COLS[i],func():cycle_setting(key))
+	label(Rect2(30,625,480,45),"Version "+str(ProjectSettings.get_setting("application/config/version")),25,GOLD)
+	label(Rect2(30,690,480,55),"Guest • local save",20)
+	button(Rect2(30,850,480,75),"HOME",WOOD,func():nav("home"))
 
 func render():
 	hit_targets.clear()
@@ -576,14 +743,13 @@ func render():
 		"levels":levels()
 		"shop":shop()
 		"game":game_screen()
+		"daily":daily()
+		"stats":stats()
 		"ranking":
 			header("LEADERBOARD")
 			label(Rect2(30,350,480,80),"ONLINE SERVICE NOT CONNECTED",20)
 			button(Rect2(30,850,480,70),"HOME",WOOD,func():nav("home"))
-		"settings":
-			header("SETTINGS")
-			label(Rect2(30,300,480,80),"Version "+str(ProjectSettings.get_setting("application/config/version")),25)
-			button(Rect2(30,850,480,70),"HOME",WOOD,func():nav("home"))
+		"settings":settings_screen()
 	if notice!="":
 		label(Rect2(25,705,490,30),notice,18,GOLD)
 

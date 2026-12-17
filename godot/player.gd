@@ -1,7 +1,7 @@
 extends RefCounted
 class_name BoltPlayer
 const PATH = "user://player.json"
-var state: Dictionary = {"lives":5,"coins":300,"level":1,"slots":2,"hint":3,"undo":0,"shuffle":0,"hammer":0,"extra":1,"magnet":2,"clear":1,"rescue":0,"next_life":0,"infinite_until":0,"last_seen":0,"session":{},"campaign_revision":3,"legacy_level":1}
+var state: Dictionary = {"lives":5,"coins":300,"level":1,"slots":2,"hint":3,"undo":0,"shuffle":0,"hammer":0,"extra":1,"magnet":2,"clear":1,"rescue":0,"next_life":0,"infinite_until":0,"last_seen":0,"session":{},"campaign_revision":3,"legacy_level":1,"schema_version":4,"daily_day":-1,"daily_index":0,"daily_won_day":-1,"daily_streak":0,"daily_total":0,"wins":0,"losses":0,"words_total":0,"bolts_total":0,"earned":0,"boosters_used":0,"streak":0,"best_streak":0,"play_seconds":0,"achievements":{},"clean_wins":0,"hard_clean":0,"settings":{"music":60,"sfx":80,"vibration":true,"quality":"HIGH","reduced":false},"profile":{"nickname":"Guest","avatar":0}}
 
 func now() -> int:
 	return maxi(int(Time.get_unix_time_from_system()),int(state.last_seen))
@@ -50,6 +50,7 @@ func win(level: int, reward: int) -> bool:
 	if level != int(state.level):
 		return false
 	state.coins += reward
+	state.earned += reward
 	state.level += 1
 	return true
 
@@ -76,3 +77,75 @@ func save():
 	file.flush()
 	file.close()
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(PATH+".tmp"),ProjectSettings.globalize_path(PATH))
+
+# Calendar is UTC, shared across devices. Offline timestamps are not trusted server time.
+func day(t: int) -> int:
+	return int(floor(float(maxi(t,int(state.last_seen)))/86400.0))
+
+func daily_available(t: int) -> bool:
+	return day(t)>int(state.daily_day)
+
+func grant_coins(amount: int):
+	state.coins+=amount
+	state.earned+=amount
+
+func claim_daily(t: int) -> bool:
+	if not daily_available(t):return false
+	var index:=int(state.daily_index)%7
+	match index:
+		0:grant_coins(50)
+		1:grant_coins(100)
+		2:state.hint+=1
+		3:grant_coins(150)
+		4:
+			state.undo+=1
+			state.shuffle+=1
+		5:grant_coins(250)
+		6:
+			grant_coins(300)
+			state.magnet+=1
+			state.hammer+=1
+	state.daily_index=int(state.daily_index)+1
+	state.daily_day=day(t)
+	return true
+
+func daily_level(d: int) -> int:
+	return posmod(d,10)+1
+
+func daily_win(d: int) -> bool:
+	if d<=int(state.daily_won_day):return false
+	state.daily_streak=int(state.daily_streak)+1 if d==int(state.daily_won_day)+1 else 1
+	state.daily_won_day=d
+	state.daily_total+=1
+	grant_coins(100+posmod(d,5)*50)
+	return true
+
+func record_result(won: bool, words: int, bolts: int, clean: bool, hard: bool):
+	state.words_total+=maxi(0,words)
+	state.bolts_total+=maxi(0,bolts)
+	if won:
+		state.wins+=1
+		state.streak+=1
+		state.best_streak=maxi(int(state.best_streak),int(state.streak))
+		if clean:state.clean_wins+=1
+		if hard:state.hard_clean+=1
+	else:
+		state.losses+=1
+		state.streak=0
+	check_achievements()
+
+func check_achievements():
+	var goals: Dictionary={"first":state.level>=2,"ten":state.level>=11,"fifty":state.level>=51,"hundred":state.level>=101,"fivehundred":state.level>=501,"words":state.words_total>=100,"bolts":state.bolts_total>=1000,"streak":state.best_streak>=10,"hard":state.hard_clean>0,"clean":state.clean_wins>0,"four":state.slots==4,"daily":state.daily_total>=7}
+	var awards: Dictionary={"first":25,"ten":100,"fifty":250,"hundred":500,"fivehundred":1000,"words":75,"bolts":150,"streak":150,"hard":100,"clean":25,"four":100,"daily":150}
+	for k in goals:
+		if goals[k] and not state.achievements.has(k):
+			state.achievements[k]=true
+			grant_coins(int(awards[k]))
+
+func set_setting(key: String, value):
+	if state.settings.has(key):
+		state.settings[key]=value
+
+func success_rate() -> int:
+	var total:=int(state.wins)+int(state.losses)
+	return int(round(100.0*float(state.wins)/float(total))) if total>0 else 0

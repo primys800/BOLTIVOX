@@ -19,6 +19,23 @@ func run():
 		push_error("FAIL main scene initialization")
 		quit(1)
 		return
+	for key in BoltShapes.DATA:
+		var model:=scene.world3d.plate_geometry(key) as ArrayMesh
+		check(model.get_surface_count()==1 and model.get_aabb().size.z>0.20,"solid perforated plate "+key)
+		check(model==scene.world3d.plate_geometry(key),"cached plate "+key)
+		var vertices: PackedVector3Array=model.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array=model.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+		var geo:=BoltShapes.geometry(key)
+		# No triangle on a flat face may cover the center of a through-hole.
+		var covered:=false
+		for k in range(0,vertices.size()-2,3):
+			if absf(normals[k].z)<0.99:continue
+			if absf(absf(vertices[k].z)-0.105)>0.0001:continue
+			var triangle:=PackedVector2Array()
+			for j in range(3):triangle.append(Vector2(vertices[k+j].x,-vertices[k+j].y)*100.0)
+			for hole in geo.holes:
+				if Geometry2D.is_point_in_polygon(hole,triangle):covered=true
+		check(not covered,"open screw holes "+key)
 	scene.player.state.level = 1
 	scene.player.state.lives = 5
 	scene.player.state.slots = 2

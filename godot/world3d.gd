@@ -20,17 +20,23 @@ var hud_depth: float = 3.1
 var hinted: Node3D
 var decor_page := ""
 var hud_mesh_cache: Dictionary = {}
+var plate_mesh_cache: Dictionary = {}
+var material_cache: Dictionary = {}
+var thread_mesh: ArrayMesh
 
 static func point(p: Vector2, z: float=0.0) -> Vector3:
 	return Vector3((p.x-270.0)*SCALE_PX,(480.0-p.y)*SCALE_PX,z)
 
 func mat(color: Color, metal: float=0.0, rough: float=0.32) -> StandardMaterial3D:
+	var cache_key: String=str(color)+":"+str(metal)+":"+str(rough)
+	if material_cache.has(cache_key):return material_cache[cache_key].duplicate()
 	var m := StandardMaterial3D.new()
 	m.albedo_color=color
 	m.metallic=metal
 	m.roughness=rough
 	m.cull_mode=BaseMaterial3D.CULL_DISABLED
-	return m
+	material_cache[cache_key]=m
+	return m.duplicate()
 
 func mesh(parent: Node3D, resource: Mesh, color: Color, pos: Vector3, metal: float=0.0, rough: float=0.32) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
@@ -64,6 +70,7 @@ func text_mesh(parent: Node3D, value: String, size: float, pos: Vector3, color: 
 	return mesh(parent,m,color,pos,0.15)
 
 func setup():
+	thread_mesh=BoltMetalwork.thread()
 	camera=Camera3D.new()
 	add_child(camera)
 	camera.position=Vector3(0,0,18)
@@ -94,7 +101,12 @@ func setup():
 	add_child(stage)
 	box(stage,Vector3(5.45,9.65,0.32),Vector3(0,0,-1.1),Color("#754829"))
 	for i in range(13):
-		box(stage,Vector3(5.4,0.018,0.02),point(Vector2(270,30+i*75),-0.92),Color("#42271c"))
+		var shade:=Color("#875432").lightened(float(i%3)*0.035)
+		box(stage,Vector3(5.38,0.72,0.12),point(Vector2(270,30+i*75),-0.90),shade)
+		for j in range(3):
+			box(stage,Vector3(2.6+float(j%2),0.009,0.008),point(Vector2(235+float((i+j)%3)*20,12+i*75+j*17),-0.832),shade.darkened(0.24))
+		for x in [18,522]:
+			cylinder(stage,0.047,0.035,point(Vector2(x,30+i*75),-0.80),Color("#b18a57"),0.5)
 	for x in [-2.55,2.55]:
 		box(stage,Vector3(0.13,9.6,0.22),Vector3(x,0,-0.79),Color("#bd894e"),0.35)
 	decor=Node3D.new()
@@ -151,6 +163,12 @@ func solid(outline: Array, depth: float=0.18) -> ArrayMesh:
 	st.generate_normals()
 	return st.commit()
 
+func plate_geometry(key: String) -> ArrayMesh:
+	if not plate_mesh_cache.has(key):
+		var geo:=BoltShapes.geometry(key)
+		plate_mesh_cache[key]=BoltMetalwork.plate(geo.outline,geo.holes)
+	return plate_mesh_cache[key]
+
 func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool, kind: int=0) -> Node3D:
 	var n := Node3D.new()
 	parent.add_child(n)
@@ -162,6 +180,12 @@ func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool, kind: int
 		var angle := float(i)*TAU/6
 		var notch := box(n,Vector3(0.027,0.043,0.015),Vector3(cos(angle)*0.206,sin(angle)*0.206,0.117),Color("#75644e"),0.3)
 		notch.rotation.z=angle-PI/2
+	var shaft:=Node3D.new()
+	n.add_child(shaft)
+	shaft.name="ThreadedShaft"
+	cylinder(shaft,0.095,0.27,Vector3(0,0,-0.12),Color("#a9b5bd"),0.76)
+	mesh(shaft,thread_mesh,Color("#dbe2e5"),Vector3.ZERO,0.68,0.25)
+	shaft.visible=false
 	var glyph: String="★" if kind==BoltRound.JOKER else letter
 	var size:=0.18 if glyph.length()>1 else 0.245
 	var face:=text_mesh(n,glyph,size,Vector3(0,-size*0.31,0.15),Color("#38291e"))
@@ -227,7 +251,8 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 		plate_by_index[str(key)]=p
 		plate_modes[p]=mode
 		var color: Color=colors[(int(key)+level)%colors.size()]
-		var surface:=mesh(p,solid(geometry.outline),color,Vector3.ZERO,0.32,0.24)
+		var surface:=mesh(p,plate_geometry(descriptor.shape),color,Vector3.ZERO,0.30,0.23)
+		surface.name="MachinedPlate"
 		if mode=="glass":
 			var glass: StandardMaterial3D=surface.material_override
 			glass.albedo_color=Color(color.r,color.g,color.b,0.36)
@@ -254,7 +279,6 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 			var b: Dictionary=bolts[i]
 			var v: Vector2=geometry.holes[i]
 			var offset := Vector3(v.x*SCALE_PX,-v.y*SCALE_PX,0.105)
-			cylinder(p,0.19,0.012,offset,Color("#38241d"),0.05)
 			if round.removed.has(b.id):continue
 			var kind:=int(b.get("kind",0))
 			var n := screw(p,offset,b.letter,kind==BoltRound.ICE and not thawed.has(b.id),kind)
@@ -329,6 +353,11 @@ func show_screen(page: String, colors: Array):
 	clear_node(decor)
 	if page=="game":
 		box(decor,Vector3(5.12,4.37,0.22),point(Vector2(270,514),-0.55),Color("#9a6038"))
+		for x in [25,515]:
+			box(decor,Vector3(0.055,4.20,0.08),point(Vector2(x,514),-0.40),Color("#d1a36a"),0.25)
+		for x in range(55,500,40):
+			for y in range(320,720,40):
+				cylinder(decor,0.027,0.012,point(Vector2(x,y),-0.43),Color("#754629"))
 		return
 	if page=="home":
 		# A wooden sign with a separate brass surround and raised letter meshes.
@@ -360,7 +389,7 @@ func show_screen(page: String, colors: Array):
 			n.position=point(Vector2(270,326+i*49),0.5+i*0.20)
 			n.rotation.z=deg_to_rad(float([-16,13,-5][i]))
 			var geo:=BoltShapes.geometry(["cross","diamond","zigzag"][i])
-			mesh(n,solid(geo.outline),colors[i],Vector3.ZERO,0.32)
+			mesh(n,plate_geometry(["cross","diamond","zigzag"][i]),colors[i],Vector3.ZERO,0.32)
 			for j in range(geo.holes.size()):
 				var v: Vector2=geo.holes[j]
 				screw(n,Vector3(v.x*SCALE_PX,-v.y*SCALE_PX,0.13),"BOLTIV".substr(j,1),false)
@@ -489,10 +518,11 @@ func fly_letter(id: String, letter: String, to: Vector2):
 	if not screw_by_id.has(id):return
 	var original: Node3D=screw_by_id[id]
 	var copy:=screw(effects,original.global_position,letter,false)
+	copy.get_node("ThreadedShaft").visible=true
 	var tween:=copy.create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(copy,"position",point(to,4.8),0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tween.tween_property(copy,"rotation:z",TAU,0.42)
+	tween.tween_property(copy,"rotation",Vector3(-0.25,0.55,TAU),0.42)
 	tween.tween_property(copy,"scale",Vector3.ONE*0.55,0.42)
 	tween.chain().tween_callback(copy.queue_free)
 

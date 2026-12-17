@@ -612,7 +612,7 @@ func animate_letter(id: String,frames_before: Array,reserve_before: Array):
 func header(title: String):
 	panel(Rect2(14,12,512,82),WOOD,24)
 	world3d.ui_surface(Rect2(104,16,332,37),Color("#d4aa65"),12,0.10)
-	label(Rect2(108,15,324,40),title,27,Color("#392a20"))
+	world3d.ui_text(Rect2(108,15,324,40),loc(title),27,Color("#392a20"),0.43)
 	world3d.ui_surface(Rect2(25,55,225,32),Color("#552a28"),11,0.17)
 	world3d.ui_surface(Rect2(285,55,230,32),Color("#302c22"),11,0.17)
 	timer_label=world3d.ui_text(Rect2(28,55,220,32),life_text(),20,CREAM,0.45)
@@ -673,20 +673,45 @@ func home():
 
 func levels():
 	header("WORKSHOP MAP")
+	# A recessed physical board and serpentine brass route, not floating buttons.
+	var backing:=world3d.mesh(world3d.panel_nodes,world3d.rounded_mesh(494,718,27,0.24),Color("#80512c"),BoltWorld3D.point(Vector2(270,459),2.55))
+	world3d.wood_finish(backing,Color("#80512c"))
+	var rim:=world3d.mesh(world3d.panel_nodes,world3d.rounded_mesh(480,704,24,0.10),Color("#bc914f"),BoltWorld3D.point(Vector2(270,459),2.70))
+	world3d.polish(rim,Color("#bc914f"),0.25,0.75)
+	var inset:=world3d.mesh(world3d.panel_nodes,world3d.rounded_mesh(465,689,22,0.12),Color("#6c452c"),BoltWorld3D.point(Vector2(270,459),2.80))
+	world3d.wood_finish(inset,Color("#755031"))
 	var route: Array=[]
 	for i in range(10):
-		route.append(Vector2(270+sin(float(i)*1.38)*150,150+i*68))
+		var row:=i/2
+		var left: bool=(i%2==0)==(row%2==0)
+		route.append(Vector2(141 if left else 399,166+row*146))
+	var current:=int(player.state.level)
 	for i in range(9):
 		var from: Vector2=route[i]
 		var to: Vector2=route[i+1]
-		var beam:=world3d.box(world3d.panel_nodes,Vector3(from.distance_to(to)*0.01,0.10,0.12),BoltWorld3D.point((from+to)/2,3.0),Color("#a16c39"),0.35)
-		beam.rotation.z=-from.angle_to_point(to)
+		var length:=from.distance_to(to)
+		var reached:=i+2<=current
+		var tint:=Color("#efc46e") if reached else Color("#a88a61")
+		var rail:=world3d.mesh(world3d.panel_nodes,world3d.rounded_mesh(length,15,7,0.09),Color("#432d20"),BoltWorld3D.point((from+to)/2,2.98))
+		world3d.polish(rail,Color("#432d20"),0.12)
+		rail.rotation.z=-from.angle_to_point(to)
+		var beam:=world3d.mesh(world3d.panel_nodes,world3d.rounded_mesh(length-4,7,3,0.06),tint,BoltWorld3D.point((from+to)/2,3.06))
+		world3d.polish(beam,tint,0.32,0.7 if reached else 0.0)
+		beam.rotation.z=rail.rotation.z
 	for i in range(10):
 		var id:=i+1
 		var c: Vector2=route[i]
-		var unlocked: bool=id<=int(player.state.level)
-		button(Rect2(c-Vector2(65,29),Vector2(130,58)),str(id)+(" ✓" if id<int(player.state.level) else (" PLAY" if unlocked else " LOCK")),COLS[i%6],func():start(id),unlocked,22)
-	world3d.workshop_progress(Rect2(70,834,400,12),maxi(0,int(player.state.level)-1),10)
+		var unlocked: bool=id<=current
+		var complete: bool=id<current
+		var r:=Rect2(c-Vector2(88,39),Vector2(176,78))
+		var tint:=Color("#4e883a") if complete else (COLS[0] if unlocked else Color("#634c3c"))
+		touch_target(r,func():start(id),unlocked)
+		world3d.ui_surface(r,tint,24,0.10)
+		var medallion:=Rect2(r.position+Vector2(10,10),Vector2(58,58))
+		world3d.ui_surface(medallion,Color("#f0cf8c") if unlocked else Color("#9a8467"),29,0.29)
+		world3d.ui_text(medallion,str(id),29,DARK,0.60)
+		world3d.ui_text(Rect2(r.position+Vector2(70,0),Vector2(98,78)),loc("PLAY" if unlocked else "LOCK") if not complete else "✓",23,CREAM if unlocked else Color("#e2c9a5"),0.44)
+	world3d.workshop_progress(Rect2(70,834,400,12),maxi(0,current-1),10)
 	button(Rect2(30,855,480,70),"HOME",WOOD,func():nav("home"))
 
 func buy(k: String,price: int,hours: int=0):

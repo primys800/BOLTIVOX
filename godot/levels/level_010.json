@@ -385,47 +385,124 @@
   "plates": [
     {
       "id": 0,
-      "shape": "capsule"
+      "shape": "gear_bar_2",
+      "pose": [
+        265,
+        505,
+        1.98,
+        -84
+      ],
+      "color": "#9954EB"
     },
     {
       "id": 1,
-      "shape": "cross"
+      "shape": "gear_bar_5",
+      "pose": [
+        330,
+        455,
+        1.74,
+        -23
+      ],
+      "color": "#4CCB2A"
     },
     {
       "id": 2,
-      "shape": "triangle"
+      "shape": "gear_bar_3",
+      "pose": [
+        235,
+        575,
+        1.5,
+        33
+      ],
+      "color": "#04BFF0"
     },
     {
       "id": 3,
-      "shape": "capsule"
+      "shape": "gear_bar_2",
+      "pose": [
+        280,
+        535,
+        1.26,
+        -65
+      ],
+      "color": "#A52BE8"
     },
     {
       "id": 4,
-      "shape": "capsule"
+      "shape": "gear_bar_2",
+      "pose": [
+        300,
+        460,
+        1.02,
+        -28
+      ],
+      "color": "#9BDF16"
     },
     {
       "id": 5,
-      "shape": "diamond"
+      "shape": "gear_bar_4",
+      "pose": [
+        230,
+        560,
+        0.78,
+        28
+      ],
+      "color": "#FFAA05"
     },
     {
       "id": 6,
-      "shape": "cross"
+      "shape": "gear_bar_5",
+      "pose": [
+        240,
+        500,
+        0.54,
+        -45
+      ],
+      "color": "#EC279C"
     },
     {
       "id": 7,
-      "shape": "zigzag"
+      "shape": "gear_bar_5",
+      "pose": [
+        330,
+        500,
+        0.3,
+        -45
+      ],
+      "color": "#FFCC1B"
     },
     {
       "id": 8,
-      "shape": "capsule"
+      "shape": "gear_bar_2",
+      "pose": [
+        180,
+        585,
+        0.06,
+        45
+      ],
+      "color": "#2758EE"
     },
     {
       "id": 9,
-      "shape": "elbow"
+      "shape": "gear_bar_3",
+      "pose": [
+        270,
+        505,
+        -0.18,
+        -45
+      ],
+      "color": "#00C3B7"
     },
     {
       "id": 10,
-      "shape": "ring"
+      "shape": "gear_bar_1",
+      "pose": [
+        270,
+        450,
+        -0.42,
+        45
+      ],
+      "color": "#F97518"
     }
   ],
   "solution": [
@@ -470,5 +547,6 @@
     "random_wins": 0,
     "solution_peak_reserve": 4
   },
-  "layout_revision": 2
+  "layout_revision": 3,
+  "figure": "gear"
 }

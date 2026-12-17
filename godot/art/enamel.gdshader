@@ -56,6 +56,13 @@ void fragment() {
  if(figure_style==5){detail=exp(-pow((p.y+.75)*35.0,2.0))*(1.0-smoothstep(.49,.62,abs(p.x)));}
  if(figure_style==6){detail=exp(-pow((p.y+.75)*30.0,2.0));}
  if(figure_style>6){detail=exp(-pow((p.y-.65)*35.0,2.0));}
+ if(figure_style==10){
+  float facets=abs(fract((local_pos.x+local_pos.y)*5.8)-.5)+abs(fract((local_pos.x-local_pos.y)*5.8)-.5);
+  col=mix(col,pigment*1.32,facets*.22*face);
+  float edge_light=exp(-pow((abs(p.y)-.81)*15.0,2.0));
+  col=mix(col,vec3(.8,.94,1.0),edge_light*.33*face);
+  detail=0.0;
+ }
  col=mix(col,pigment*.43,detail*safe_mask*face*.65);
  col=mix(col,vec3(.72,.82,.92),annulus*face*.67);
  ALBEDO=clamp(col,vec3(0.0),vec3(0.96));

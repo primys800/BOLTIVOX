@@ -221,27 +221,69 @@
   "plates": [
     {
       "id": 0,
-      "shape": "square"
+      "shape": "gear_bar_4",
+      "pose": [
+        265,
+        470,
+        1.98,
+        43
+      ],
+      "color": "#FFAA05"
     },
     {
       "id": 1,
-      "shape": "diamond"
+      "shape": "gear_bar_4",
+      "pose": [
+        325,
+        580,
+        1.74,
+        -88
+      ],
+      "color": "#EC279C"
     },
     {
       "id": 2,
-      "shape": "capsule"
+      "shape": "gear_bar_2",
+      "pose": [
+        200,
+        535,
+        1.5,
+        -43
+      ],
+      "color": "#FFCC1B"
     },
     {
       "id": 3,
-      "shape": "cross"
+      "shape": "gear_bar_5",
+      "pose": [
+        260,
+        475,
+        1.26,
+        45
+      ],
+      "color": "#2758EE"
     },
     {
       "id": 4,
-      "shape": "diamond"
+      "shape": "gear_bar_4",
+      "pose": [
+        320,
+        570,
+        1.02,
+        -90
+      ],
+      "color": "#00C3B7"
     },
     {
       "id": 5,
-      "shape": "ring"
+      "shape": "gear_bar_1",
+      "pose": [
+        250,
+        550,
+        0.78,
+        -28
+      ],
+      "color": "#F97518"
     }
   ],
   "solution": [
@@ -272,5 +314,6 @@
     "random_wins": 11,
     "solution_peak_reserve": 3
   },
-  "layout_revision": 2
+  "layout_revision": 3,
+  "figure": "gear"
 }

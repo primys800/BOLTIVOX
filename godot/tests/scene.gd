@@ -59,7 +59,7 @@ func run():
 	var pegs: MultiMeshInstance3D=scene.world3d.decor.get_node("PegHoleBatch")
 	check(pegs.multimesh.instance_count==120,"peg holes use one instanced mesh")
 	check(scene.viewport3d.render_target_update_mode==SubViewport.UPDATE_ALWAYS,"physical game continuously renders")
-	check(scene.round.data.figure=="rocket" and int(scene.round.data.layout_revision)==2,"authored rocket level revision")
+	check(scene.round.data.figure=="gear" and int(scene.round.data.layout_revision)==3,"authored gear level revision")
 	for part in scene.round.data.plates:
 		var body: RigidBody3D=scene.world3d.plate_by_index[str(int(part.id))]
 		var expected:=BoltWorld3D.point(Vector2(part.pose[0],part.pose[1]),part.pose[2])
@@ -183,7 +183,7 @@ func run():
 		check(scene.world3d.camera is Camera3D,"3D camera")
 		check(scene.world3d.board is Node3D,"3D board")
 		if i==2:
-			check(scene.round.data.figure=="robot" and int(scene.round.data.layout_revision)==2,"authored robot level revision")
+			check(scene.round.data.figure=="gear" and int(scene.round.data.layout_revision)==3,"authored second gear level revision")
 			for part in scene.round.data.plates:
 				var robot_body: RigidBody3D=scene.world3d.plate_by_index[str(int(part.id))]
 				var expected_pose:=BoltWorld3D.point(Vector2(part.pose[0],part.pose[1]),part.pose[2])

@@ -109,6 +109,10 @@ func glyph_mesh(value: String, size: float) -> TextMesh:
 	if not text_mesh_cache.has(key):
 		var m:=TextMesh.new()
 		m.text=value
+		var heavy:=FontVariation.new()
+		heavy.base_font=ThemeDB.fallback_font
+		heavy.variation_embolden=0.55
+		m.font=heavy
 		m.font_size=64
 		m.pixel_size=size/64.0
 		m.depth=0.035
@@ -169,7 +173,7 @@ func setup():
 	if ResourceLoader.exists(WORKSHOP_ART_PATH):
 		workshop_art=load(WORKSHOP_ART_PATH) as Texture2D
 		# Scene art behind all 3D pieces, physics bodies, and HUD. Never a screen screenshot.
-		workshop_backdrop=rendered_hud_quad(stage,Rect2(0,0,540,960),workshop_art,Rect2(Vector2.ZERO,Vector2(workshop_art.get_size())),Color.WHITE,false,-0.76)
+		workshop_backdrop=rendered_hud_quad(stage,Rect2(0,0,540,960),workshop_art,Rect2(Vector2.ZERO,Vector2(workshop_art.get_size())),Color.WHITE,false,-1.60)
 		workshop_backdrop.name="RenderedWorkshopBackdrop"
 		# Hide the previous decorative room only, not the physical board or effects.
 		for item in stage.get_children():
@@ -393,7 +397,7 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 	board.add_child(pin_body)
 	# A dark shaped recess remains in the wooden board after parts are removed.
 	for part in round.data.plates:
-		if part.has("pose"):figure_recess(part)
+		if part.has("pose") and round.data.get("figure","")!="gear":figure_recess(part)
 	var groups: Dictionary={}
 	for b in round.data.bolts:
 		if int(b.wave)==round.wave():
@@ -580,8 +584,26 @@ func show_screen(page: String, colors: Array):
 			teeth.append(Vector2(cos(angle)*radius,sin(angle)*radius))
 		if not ornament_meshes.has("workshop_gear"):
 			ornament_meshes["workshop_gear"]=BoltMetalwork.beveled(teeth,[],0.22,3.0)
-		var gear:=mesh(decor,ornament_meshes["workshop_gear"],Color("#b87839"),point(Vector2(270,515),-0.54))
-		wood_finish(gear,Color("#ba7a40"))
+		var gear:=mesh(decor,ornament_meshes["workshop_gear"],Color("#b87839"),point(Vector2(270,515),-0.91))
+		gear.name="WoodenGearBackplate"
+		wood_finish(gear,Color("#c6843c"))
+		var ring_back:=cylinder(decor,1.73,0.11,point(Vector2(270,515),-0.745),Color("#69401e"),0.10)
+		wood_finish(ring_back,Color("#67401e"))
+		var ring_edge:=TorusMesh.new()
+		ring_edge.inner_radius=1.72
+		ring_edge.outer_radius=1.81
+		ring_edge.rings=72
+		ring_edge.ring_segments=12
+		var border_ring:=mesh(decor,ring_edge,Color("#e3a652"),point(Vector2(270,515),-0.69),0.42)
+		border_ring.rotation.x=PI/2
+		polish(border_ring,Color("#e3a652"),0.40,0.65)
+		for a in [0.0,PI/2,PI,PI*1.5]:
+			var center:=Vector2(270,515)+Vector2(cos(a),sin(a))*191.0
+			var head:=cylinder(decor,0.115,0.07,point(center,-0.68),Color("#d5dce5"),0.55)
+			polish(head,Color("#c7d3df"),0.60)
+			for turn in [0.0,PI/2]:
+				var slot:=box(decor,Vector3(0.12,0.026,0.018),point(center,-0.633),Color("#4c4542"))
+				slot.rotation.z=turn
 		var tray:=mesh(decor,rounded_mesh(514,439,30,0.32),Color("#59301b"),point(Vector2(270,514),-0.55))
 		wood_finish(tray,Color("#754527"))
 		tray.visible=false
@@ -1425,6 +1447,7 @@ func enamel(node: MeshInstance3D,color: Color,shape: String=""):
 		material.set_shader_parameter("half_size",half)
 		var figure_shapes: Array=["rocket_nose","rocket_body","rocket_fins","robot_head","robot_arms","robot_legs","robot_antenna","robot_chest","robot_hip"]
 		var shape_id: int=figure_shapes.find(shape)
+		if shape.begins_with("gear_bar_"):shape_id=9
 		material.set_shader_parameter("figure_style",shape_id+1)
 		var holes:=PackedVector2Array()
 		if shape_id>=0:

@@ -46,6 +46,8 @@ var clock_acc := 0.0
 var hint_target := ""
 var leave_confirm := false
 var more_boosters := false
+var game_settings_open:=false
+var game_store_open:=false
 var hammer_mode := false
 var undo_state: Dictionary = {}
 var shop_page := 0
@@ -125,7 +127,7 @@ func _ready():
 func _process(delta):
 	# Picking uses the current world-space projection only on a real input event.
 	# anchors are membership/snapshot data, not an every-frame projection cache.
-	if screen=="game" and round!=null and round.status=="playing" and not leave_confirm and not more_boosters:
+	if screen=="game" and round!=null and round.status=="playing" and not leave_confirm and not more_boosters and not game_settings_open and not game_store_open:
 		play_clock+=minf(delta,0.25)
 		if play_clock>=1.0:
 			player.state.play_seconds+=int(play_clock)
@@ -226,6 +228,8 @@ func restore_session():
 	busy=false
 	leave_confirm=false
 	more_boosters=false
+	game_settings_open=false
+	game_store_open=false
 	hammer_mode=false
 	hint_target=""
 	credited=false
@@ -269,6 +273,8 @@ func start(id: int, challenge_day: int=-1, ranked: bool=false):
 	credited = false
 	leave_confirm = false
 	more_boosters = false
+	game_settings_open=false
+	game_store_open=false
 	hammer_mode = false
 	undo_state.clear()
 	hint_target = ""
@@ -293,7 +299,7 @@ func spawn_board(poses: Dictionary={}):
 		anchors[id]=world3d.pixel(id)
 
 func tap(id: String, magnet := false):
-	if round==null or screen!="game" or busy or leave_confirm or more_boosters:return
+	if round==null or screen!="game" or busy or leave_confirm or more_boosters or game_settings_open or game_store_open:return
 	if magnet and (ranked_attempt or player.state.magnet<=0):return
 	if hammer_mode and not magnet:
 		use_hammer(id)
@@ -620,12 +626,12 @@ func icon_button(r: Rect2, title: String, key: String, c: Color, callback: Calla
 	return b
 
 func word_frame_rect(i: int) -> Rect2:
-	return Rect2(22+(i%2)*250,124+(i/2)*68,245,64)
+	return Rect2(94+i*107,137,105,105)
 
 func word_cell_rect(r: Rect2,n: int,j: int) -> Rect2:
-	var cell:=minf(45.0,(r.size.x-12)/maxi(1,n))
+	var cell:=minf(27.0,(r.size.x-10)/maxi(1,n))
 	var x:=r.get_center().x-cell*n/2.0
-	return Rect2(x+j*cell+2,r.position.y+28,cell-4,32)
+	return Rect2(x+j*cell+1,r.position.y+50,cell-2,34)
 
 func reserve_cell_rect(capacity: int,i: int) -> Rect2:
 	var spacing:=61.0
@@ -922,7 +928,9 @@ func levels():
 	button(Rect2(30,855,480,70),"HOME",WOOD,func():nav("home"))
 
 func buy(k: String,price: int,hours: int=0):
-	if screen!="shop":return
+	var in_game_store:=screen=="game" and game_store_open and not ranked_attempt and round!=null and round.status=="playing"
+	if screen!="shop" and not in_game_store:return
+	if in_game_store and not BoltPlayer.ITEM_PRICES.has(k):return
 	if k=="word":
 		if price!=player.word_price():return
 		buy_word(false)
@@ -1003,21 +1011,21 @@ func frame(i: int,r: Rect2):
 		var a: Dictionary = round.active[i]
 		world3d.ui_button_face(r,COLS[i],0.0)
 		# The raised colored frame remains independent of the live letter cells.
-		for x in [r.position.x+15,r.end.x-15]:
+		for x in [r.position.x+9,r.end.x-9]:
 			var rivet:=world3d.cylinder(world3d.panel_nodes,0.052,0.045,BoltWorld3D.point(Vector2(x,r.position.y+15),world3d.hud_depth+0.27),GOLD,0.6)
 			world3d.polish(rivet,GOLD,0.45,0.8)
-		world3d.ui_text(Rect2(r.position+Vector2(23,1),Vector2(r.size.x-46,30)),a.word,23,CREAM,0.42)
+		world3d.ui_text(Rect2(r.position+Vector2(11,8),Vector2(r.size.x-22,36)),a.word,20,CREAM,0.42)
 		var n: int = a.word.length()
 		for j in range(n):
 			var q:=word_cell_rect(r,n,j)
 			socket(q,true)
-			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "_",22,DARK,0.49)
+			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "_",18,DARK,0.49)
 	elif i>=round.slots and ranked_attempt:
 		panel(r,DARK)
 		label(r,"RANKED LOCKED",18,GOLD)
 	elif i>=round.slots:
 		var price := 2500 if round.slots==2 else 5000
-		button(r,"+ WORD  "+str(price),WOOD,func():buy_word(true),i==round.slots and player.state.coins>=price and round.status=="playing" and not busy and not leave_confirm and not more_boosters,20)
+		button(r,"+ WORD  "+str(price),WOOD,func():buy_word(true),i==round.slots and player.state.coins>=price and round.status=="playing" and not busy and not leave_confirm and not more_boosters and not game_settings_open and not game_store_open,16)
 	else:
 		panel(r,DARK)
 		label(r,"COMPLETE",18,GOLD)
@@ -1059,7 +1067,7 @@ func confirm_leave():
 # Real pointer input is resolved against current projected 3D screw centers,
 # rather than overlapping rectangular buttons with arbitrary draw-order priority.
 func _unhandled_input(event: InputEvent):
-	if screen!="game" or round==null or busy or leave_confirm or more_boosters or round.status!="playing":return
+	if screen!="game" or round==null or busy or leave_confirm or more_boosters or game_settings_open or game_store_open or round.status!="playing":return
 	var pos:=Vector2.ZERO
 	if event is InputEventScreenTouch:
 		if not event.pressed:return
@@ -1077,23 +1085,36 @@ func _unhandled_input(event: InputEvent):
 		tap(id)
 
 func game_screen():
-	# Compact logo and live counters, then the machined level plaque.
-	world3d.rendered_game_logo(Rect2(169,1,202,77))
-	world3d.ui_surface(Rect2(12,18,146,46),Color("#6b3526"),21)
-	world3d.ui_icon("lives",Rect2(16,24,34,34),0.45)
-	timer_label=world3d.ui_text(Rect2(48,18,106,46),life_text(),19,CREAM,0.45)
-	world3d.ui_surface(Rect2(382,18,146,46),Color("#69431f"),21)
-	world3d.ui_icon("coin",Rect2(386,24,34,34),0.45)
-	world3d.ui_text(Rect2(420,18,103,46),str(int(player.state.coins)),22,GOLD,0.45)
+	var play:=round.status=="playing" and not busy and not leave_confirm and not more_boosters and not game_settings_open and not game_store_open
+	world3d.rendered_game_logo(Rect2(173,1,194,77))
+	button(Rect2(8,15,46,48),"Ⅱ",COLS[0],show_leave,play,26)
+	world3d.ui_surface(Rect2(57,22,113,39),Color("#6b3526"),19)
+	world3d.ui_icon("lives",Rect2(59,26,30,30),0.45)
+	timer_label=world3d.ui_text(Rect2(88,22,81,39),life_text(),17,CREAM,0.45)
+	world3d.ui_surface(Rect2(370,22,115,39),Color("#69431f"),19)
+	world3d.ui_icon("coin",Rect2(371,26,30,30),0.45)
+	world3d.ui_text(Rect2(400,22,85,39),str(int(player.state.coins)),19,GOLD,0.45)
+	button(Rect2(486,15,46,48),"",COLS[0],func():
+		game_settings_open=true
+		render(),play)
+	world3d.ui_icon("settings",Rect2(491,21,36,36),0.43)
 	world3d.ui_surface(Rect2(112,78,316,39),Color("#d9dee3"),13,0.02)
 	world3d.ui_text(Rect2(117,78,306,39),loc("RANKED LEVEL "+str(level_id) if ranked_attempt else ("DAILY PUZZLE" if daily_date>=0 else "LEVEL "+str(level_id))),25,DARK,0.42)
-	world3d.ui_surface(Rect2(13,119,514,170),Color("#6b4228"),22,-0.30)
+	world3d.ui_surface(Rect2(10,119,520,158),Color("#6b4228"),22,-0.30)
+	world3d.ui_surface(Rect2(18,137,70,105),Color("#e8b76a"),14,0.0)
+	world3d.ui_icon("levels",Rect2(32,141,42,34),0.43)
+	world3d.ui_text(Rect2(20,178,66,22),loc("WORDS"),13,DARK,0.42)
+	world3d.ui_text(Rect2(20,201,66,32),str(round.completed)+"/"+str(round.data.words.size()),22,DARK,0.42)
 	for i in range(4):
 		frame(i,word_frame_rect(i))
+	for i in range(round.data.words.size()):
+		var px:=270.0+(float(i)-(float(round.data.words.size())-1.0)/2.0)*13.0
+		var dot:=world3d.cylinder(world3d.panel_nodes,0.039,0.035,BoltWorld3D.point(Vector2(px,256),world3d.hud_depth+0.17),GOLD if i<round.completed else Color("#a2937d"),0.35)
+		world3d.polish(dot,GOLD if i<round.completed else Color("#a2937d"),0.4,0.6 if i<round.completed else 0.0)
 
 	world3d.mark_hint(hint_target if round.status=="playing" else "",bool(player.state.settings.reduced))
 
-	world3d.ui_surface(Rect2(45,737,450,80),Color("#a56b38"),24)
+	world3d.ui_surface(Rect2(45,737,450,80),Color("#8c4c26"),24)
 	world3d.ui_text(Rect2(62,739,416,23),loc("WORDS %d / %d  •  RESERVE %d/%d" %[round.completed,round.data.words.size(),round.reserve.size(),round.capacity]),17,CREAM,0.42)
 	for i in range(round.capacity):
 		var r:=reserve_cell_rect(round.capacity,i)
@@ -1101,17 +1122,24 @@ func game_screen():
 		var danger: bool=i==round.capacity-1
 		socket(r,filled,danger)
 		world3d.ui_text(r,round.reserve[i] if filled else ("!" if danger else "·"),23,DARK if filled and not danger else CREAM,0.49)
-	var play := round.status=="playing" and not busy and not leave_confirm and not more_boosters
-	# Seven real booster controls in the reference's compact glossy toolbar.
+	# Shop and the five direct tools plus reserve expansion.
 	for i in range(7):
-		var k: String=["undo","hint","hammer","magnet","shuffle","clear","extra"][i]
+		var k: String=["shop","undo","hint","hammer","magnet","shuffle","extra"][i]
+		if k=="shop":
+			var shop_rect:=Rect2(12,826,68,64)
+			button(shop_rect,"",COLS[0],func():
+				game_store_open=true
+				render(),play and not ranked_attempt)
+			world3d.ui_icon("shop",Rect2(20,830,52,48),0.43)
+			world3d.ui_text(Rect2(12,868,68,18),loc("SHOP"),12,CREAM,0.48)
+			continue
 		var usable: bool=play and not ranked_attempt and player.state[k]>0
 		if k=="extra":usable=usable and round.capacity<6
 		if k=="clear":usable=usable and not round.reserve.is_empty()
 		if k=="hint":usable=usable and (hint_target=="" or not round.available(hint_target))
 		if k=="undo":usable=usable and not undo_state.is_empty()
 		var r:=Rect2(12+i*74,826,68,64)
-		var tint: Color=[COLS[0],COLS[3],COLS[4],COLS[1],COLS[2],COLS[0],COLS[0]][i]
+		var tint: Color=[COLS[0],COLS[0],COLS[3],COLS[4],COLS[1],COLS[2],COLS[0]][i]
 		touch_target(r,func():use_booster(k),usable)
 		world3d.ui_button_face(r,tint if usable else Color("#645344"),0.10)
 		world3d.ui_icon(k,Rect2(r.position+Vector2(7,4),Vector2(54,54)),0.43)
@@ -1125,10 +1153,42 @@ func game_screen():
 		world3d.hud_depth=4.4
 		dialog_shell(Rect2(45,318,450,350),Color("#385e79"))
 		label(Rect2(60,331,420,48),"WORKSHOP TOOLS",27,CREAM)
-		for i in range(3):
-			var key: String=["undo","shuffle","hammer"][i]
-			button(Rect2(72,385+i*64,396,56),key.to_upper()+"  ×"+str(int(player.state[key])),COLS[i],func():choose_tool(key),player.state[key]>0 and (key!="undo" or not undo_state.is_empty()),20)
+		for i in range(4):
+			var key: String=["undo","shuffle","hammer","clear"][i]
+			button(Rect2(72,380+i*50,396,44),key.to_upper()+"  ×"+str(int(player.state[key])),COLS[i],func():choose_tool(key),player.state[key]>0 and (key!="undo" or not undo_state.is_empty()) and (key!="clear" or not round.reserve.is_empty()),18)
 		button(Rect2(72,589,396,55),"BACK",WOOD,hide_more)
+	if game_settings_open and round.status=="playing":
+		world3d.hud_depth=4.4
+		dialog_shell(Rect2(35,270,470,420),Color("#385e79"))
+		label(Rect2(48,282,444,45),"SETTINGS",25)
+		var keys: Array=["music","sfx","vibration","quality","language"]
+		for i in range(keys.size()):
+			var key: String=keys[i]
+			var value=player.state.settings[key]
+			var title: String=loc(["MUSIC","SOUND EFFECTS","VIBRATION","GRAPHICS","LANGUAGE"][i])
+			var shown: String=loc("ON" if value else "OFF") if value is bool else str(int(value))+"%" if value is float or value is int else loc(str(value))
+			if key=="language":shown="УКРАЇНСЬКА" if value=="uk" else "ENGLISH"
+			label(Rect2(50,340+i*50,222,43),title,18)
+			button(Rect2(278,340+i*50,210,43),shown,COLS[i],func():cycle_setting(key),true,17)
+		button(Rect2(65,615,410,55),"KEEP PLAYING",COLS[2],func():
+			game_settings_open=false
+			render())
+	if game_store_open and round.status=="playing":
+		world3d.hud_depth=4.4
+		dialog_shell(Rect2(25,260,490,450),Color("#385e79"))
+		label(Rect2(40,273,460,44),"SHOP",25)
+		var keys: Array=["hint","undo","hammer","magnet","shuffle","clear","extra","rescue"]
+		for i in range(keys.size()):
+			var key: String=keys[i]
+			var price: int=BoltPlayer.ITEM_PRICES[key]
+			var r:=Rect2(40+(i%2)*232,329+(i/2)*76,224,69)
+			panel(r,Color("#e5bf83"),12)
+			world3d.ui_icon(key,Rect2(r.position+Vector2(7,9),Vector2(48,48)),0.43)
+			label(Rect2(r.position+Vector2(56,2),Vector2(164,26)),key.to_upper()+" ×"+str(int(player.state[key])),14,DARK)
+			button(Rect2(r.position+Vector2(61,32),Vector2(153,33)),str(price),COLS[2],func():buy(key,price),player.state.coins>=price,16)
+		button(Rect2(65,645,410,50),"KEEP PLAYING",COLS[2],func():
+			game_store_open=false
+			render())
 	if leave_confirm and round.status=="playing":
 		world3d.hud_depth=4.4
 		dialog_shell(Rect2(45,325,450,300),Color("#96543a"))

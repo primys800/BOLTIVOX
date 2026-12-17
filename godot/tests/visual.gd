@@ -133,6 +133,9 @@ func run():
 	scene.round.status="lost"
 	scene.render()
 	await capture(scene,"14-loss-dialog")
+	scene.discard_board()
+	scene.round=null
+	scene.screen="home"
 	scene.nav("account")
 	await capture(scene,"15-account")
 	scene.queue_free()

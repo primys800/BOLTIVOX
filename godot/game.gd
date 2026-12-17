@@ -51,6 +51,7 @@ var result_recorded := false
 var stats_page := 0
 var save_clock := 0.0
 var play_clock := 0.0
+var attempt_generation := 0
 
 func _ready():
 	player.load_save()
@@ -133,8 +134,17 @@ func load_level(id: int) -> Dictionary:
 	return parsed if parsed is Dictionary else {}
 
 func restore_session():
-	var state: Dictionary = player.state.session
-	if state.is_empty() or int(state.get("revision",0)) != 3:
+	var raw=player.state.get("session",{})
+	if not raw is Dictionary:
+		player.state.session={}
+		return
+	var state: Dictionary=raw
+	if state.is_empty():return
+	if int(state.get("revision",0))!=3 or not state.get("moves") is Array or not state.get("thawed",{}) is Dictionary or not state.get("poses",{}) is Dictionary or not state.get("undo",{}) is Dictionary:
+		player.state.session={}
+		return
+	if int(state.get("id",0)) not in range(1,11) or int(state.get("slots",0)) not in range(2,5) or state.moves.size()>512:
+		player.state.session={}
 		return
 	daily_date=int(state.get("daily_date",-1))
 	attempt_boosts=int(state.get("attempt_boosts",0))
@@ -144,12 +154,13 @@ func restore_session():
 		return
 	var candidate := BoltRound.new(data,int(state.slots))
 	for action in state.moves:
-		if not candidate.apply(action):
+		if not action is String or not candidate.apply(action):
 			player.state.session = {}
 			return
-	if candidate.status == "won":
+	if not candidate.letter_balance_ok() or candidate.status == "won":
 		player.state.session = {}
 		return
+	attempt_generation+=1
 	round = candidate
 	level_id = int(state.id)
 	start_slots = int(state.slots)
@@ -162,7 +173,7 @@ func restore_session():
 
 func save_game():
 	if round != null and screen == "game" and round.status != "won":
-		player.state.session = {"revision":3,"id":level_id,"slots":start_slots,"moves":journal,"thawed":thawed,"protection":protected_start,"undo":undo_state,"poses":world3d.capture_poses(),"daily_date":daily_date,"attempt_boosts":attempt_boosts}
+		player.state.session = {"revision":3,"id":level_id,"slots":start_slots,"moves":journal.duplicate(),"thawed":thawed.duplicate(),"protection":protected_start,"undo":undo_state.duplicate(true),"poses":world3d.capture_poses(),"daily_date":daily_date,"attempt_boosts":attempt_boosts}
 	else:
 		player.state.session = {}
 	player.save()
@@ -180,6 +191,7 @@ func start(id: int, challenge_day: int=-1):
 	var data := load_level(id)
 	if data.is_empty():
 		return
+	attempt_generation+=1
 	daily_date=challenge_day
 	attempt_boosts=0
 	result_recorded=false
@@ -216,6 +228,8 @@ func spawn_board(poses: Dictionary={}):
 		anchors[id]=world3d.pixel(id)
 
 func tap(id: String, magnet := false):
+	if round==null or screen!="game" or busy or leave_confirm or more_boosters:return
+	if magnet and player.state.magnet<=0:return
 	if hammer_mode and not magnet:
 		use_hammer(id)
 		return
@@ -251,6 +265,8 @@ func tap(id: String, magnet := false):
 	after_action()
 
 func after_action():
+	if round==null or screen!="game":return
+	var generation:=attempt_generation
 	world3d.refresh_specials(round)
 	if round.status == "won" and not result_recorded:
 		credited=player.daily_win(daily_date) if daily_date>=0 else player.win(level_id,int(round.data.reward))
@@ -267,13 +283,15 @@ func after_action():
 		save_game()
 		render()
 		await get_tree().create_timer(0.65).timeout
-		if screen == "game":
-			spawn_board()
+		if generation!=attempt_generation or screen!="game" or round==null:return
+		spawn_board()
 		busy = false
 	save_game()
 	render()
 
 func end_attempt(retry: bool):
+	if round==null or screen!="game" or busy:return
+	attempt_generation+=1
 	if round.status != "won" and not result_recorded:
 		player.lose(player.now(),protected_start)
 		player.record_result(false,round.completed,round.removed.size(),false,false)
@@ -292,7 +310,7 @@ func use_booster(kind: String):
 	if kind=="undo":
 		use_undo()
 		return
-	if busy or round.status != "playing":
+	if busy or round==null or screen!="game" or round.status != "playing" or leave_confirm:
 		return
 	match kind:
 		"hint":
@@ -361,7 +379,7 @@ func snapshot_undo() -> Dictionary:
 	return {"length":journal.size(),"thawed":thawed.duplicate(),"poses":world3d.capture_poses()}
 
 func use_undo():
-	if busy or round==null or round.status=="won" or player.state.undo<=0 or undo_state.is_empty():return
+	if screen!="game" or busy or round==null or round.status=="won" or player.state.undo<=0 or undo_state.is_empty():return
 	var length:=int(undo_state.get("length",-1))
 	if length<0 or length!=journal.size()-1:return
 	var restored:=BoltRound.new(load_level(level_id),start_slots)
@@ -384,7 +402,7 @@ func use_undo():
 	render()
 
 func use_hammer(id: String):
-	if not hammer_mode or busy or not round.available(id) or player.state.hammer<=0:return
+	if screen!="game" or round==null or leave_confirm or more_boosters or not hammer_mode or busy or not round.available(id) or player.state.hammer<=0:return
 	var plate:=int(round.by_id[id].plate)
 	if not round.safe_hammer(plate):
 		notice="Choose another plate"
@@ -408,12 +426,18 @@ func use_hammer(id: String):
 	after_action()
 
 func buy_word(in_game: bool):
-	var count := int(player.state.slots)
-	if count >= 4 or not player.spend(2500 if count==2 else 5000):
-		return
-	player.state.slots += 1
+	var count:=int(player.state.slots)
+	var price:=2500 if count==2 else 5000
+	if count>=4 or count<2 or int(player.state.coins)<price:return
+	if in_game:
+		if round==null or screen!="game" or busy or leave_confirm or more_boosters or round.status!="playing" or round.slots!=count:return
+		if not round.expand_words():return
+	elif screen!="shop":return
+	player.spend(price)
+	player.state.slots=count+1
 	player.check_achievements()
-	if in_game and round.expand_words():
+	if in_game:
+		boost_used()
 		undo_state.clear()
 		journal.append("@word")
 		after_action()
@@ -422,18 +446,24 @@ func buy_word(in_game: bool):
 		render()
 
 func rescue():
-	if round.status != "lost": return
-	if player.state.rescue > 0:
-		player.state.rescue-=1
-		boost_used()
-	elif not player.spend(250):
-		return
-	if round.rescue():
-		undo_state.clear()
-		journal.append("@rescue")
-		after_action()
+	if busy or round==null or screen!="game" or round.status!="lost":return
+	var use_item: bool=player.state.rescue>0
+	if not use_item and player.state.coins<250:return
+	if not round.rescue():return
+	if use_item:player.state.rescue-=1
+	else:player.spend(250)
+	boost_used()
+	undo_state.clear()
+	journal.append("@rescue")
+	after_action()
 
 func nav(to: String):
+	if screen=="game" and round!=null and to!="game":
+		if round.status=="won":end_attempt(false)
+		elif busy:return
+		else:
+			show_leave()
+			return
 	edit_name=false
 	name_error=""
 	screen = to
@@ -564,16 +594,21 @@ func levels():
 	button(Rect2(30,855,480,70),"HOME",WOOD,func():nav("home"))
 
 func buy(k: String,price: int,hours: int=0):
+	if screen!="shop":return
+	var costs: Dictionary={"hint":50,"undo":75,"shuffle":120,"magnet":150,"clear":150,"hammer":200,"extra":300,"rescue":250,"lives":300}
+	if k!="word" and k!="infinite" and (not costs.has(k) or int(costs[k])!=price):return
 	if k == "word":
 		buy_word(false)
 		return
 	if k == "infinite":
-		player.buy_infinite(hours,player.now())
+		if not player.buy_infinite(hours,player.now()):return
 	elif k == "lives":
-		if player.state.lives < 5 and player.spend(price):
-			player.state.lives=5
-			player.state.next_life=0
-	elif player.spend(price):
+		player.refresh(player.now())
+		if player.state.lives>=5 or not player.spend(price):return
+		player.state.lives=5
+		player.state.next_life=0
+	else:
+		if not player.spend(price):return
 		player.state[k]+=1
 	player.save()
 	audio.effect("coin")

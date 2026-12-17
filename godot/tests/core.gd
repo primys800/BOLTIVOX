@@ -15,6 +15,29 @@ func _initialize():
 				if not r.tap(id):
 					break
 			check(r.status=="won" and r.reserve.is_empty(),"level %d / %d slots"%[i,slots])
+			check(r.letter_balance_ok(),"letter conservation at win %d / %d"%[i,slots])
+		# Random legal play, including losing runs, must conserve every letter.
+		var rng:=RandomNumberGenerator.new()
+		rng.seed=600+i
+		for trial in range(32):
+			var sim:=BoltRound.new(data,2+trial%3)
+			if trial%4==0:sim.expand_reserve()
+			var invariant:=true
+			while sim.status=="playing":
+				var opts: Array=[]
+				for b in sim.data.bolts:
+					if sim.available(b.id):opts.append(b.id)
+				if opts.is_empty():
+					invariant=false
+					break
+				sim.tap(opts[rng.randi_range(0,opts.size()-1)])
+				if not sim.letter_balance_ok():
+					invariant=false
+					break
+				if sim.status=="lost" and trial%2==0:
+					invariant=invariant and sim.rescue() and sim.letter_balance_ok()
+				elif sim.status=="playing" and trial%5==0:sim.clear_reserve()
+			check(invariant and sim.letter_balance_ok(),"random conservation %d / %d"%[i,trial])
 	var data := {"words":["CAT","DOG","FISHES"],"bolts":[]}
 	var letters := "CATDOGFISHES"
 	for i in range(letters.length()):
@@ -24,7 +47,9 @@ func _initialize():
 	check(r.reserve.size()==4 and r.status=="playing","four reserve letters safe")
 	r.tap("b10")
 	check(r.status=="lost","fifth letter loses")
-	check(r.rescue() and r.reserve.is_empty(),"second chance")
+	check(not r.tap("b0") and not r.collect("b6") and r.letter_balance_ok(),"failed round rejects repeated collection")
+	check(r.rescue() and r.reserve.is_empty() and r.letter_balance_ok(),"second chance")
+	check(not r.rescue(),"second chance cannot be applied twice")
 	for i in [0,1,2,3,4,5,11]:r.tap("b"+str(i))
 	check(r.status=="won","rescue preserves letters")
 	r = BoltRound.new(data)
@@ -47,6 +72,12 @@ func _initialize():
 	check(p.buy_infinite(24,101800),"24h infinite")
 	p.lose(101800,false)
 	check(p.state.lives==5,"infinite protection")
+	p.lose(int(p.state.infinite_until)+1,true)
+	check(p.state.lives==5,"attempt started with infinite lives protected after expiry")
+	p.lose(int(p.state.infinite_until)+2,false)
+	check(p.state.lives==4,"new attempt after infinite expires costs life")
+	p.refresh(int(p.state.last_seen)+3600)
+	check(p.state.lives==5,"offline life catchup")
 	# Booster actions preserve every letter and retain a verified winning continuation.
 	var sample=JSON.parse_string(FileAccess.get_file_as_string("res://levels/level_001.json"))
 	var puzzle:=BoltRound.new(sample,2)

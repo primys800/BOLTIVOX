@@ -140,6 +140,7 @@ func helps(id: String) -> bool:
 	return false
 
 func collect(id: String, protected: bool=false) -> bool:
+	if status!="playing" or not by_id.has(id) or removed.has(id):return false
 	var letters:=resolve_letters(id)
 	removed[id]=true
 	# Both letters on a double screw form one transaction; check loss only at end.
@@ -177,7 +178,7 @@ func clear_reserve() -> bool:
 	return true
 
 func rescue() -> bool:
-	if status != "lost":
+	if status != "lost" or reserve.size()<capacity:
 		return false
 	status = "playing"
 	return clear_reserve()
@@ -208,7 +209,8 @@ func apply(action: String) -> bool:
 		var plan=JSON.parse_string(action.substr(9))
 		return apply_shuffle(plan) if plan is Dictionary else false
 	if action.begins_with("@hammer:"):
-		return hammer(int(action.substr(8)))
+		var index:=action.substr(8)
+		return hammer(int(index)) if index.is_valid_int() and int(index)>=0 else false
 	return tap(action)
 
 # A copy of the exact logical state, used for bounded solution checks. No player inventory is copied.
@@ -325,3 +327,22 @@ func safe_hammer(plate: int) -> bool:
 	var sim:=clone_round()
 	if not sim.hammer(plate):return false
 	return sim.status=="won" or not sim.continuation(24).is_empty()
+
+# Mechanical integrity: all unfilled words must be represented exactly by
+# uncollected screws and the two letter pools. Useful across random play and replay.
+func letter_balance_ok() -> bool:
+	var missing: Dictionary={}
+	for frame in active:
+		for i in range(frame.word.length()):
+			if not frame.filled[i]:
+				var c: String=frame.word.substr(i,1)
+				missing[c]=int(missing.get(c,0))+1
+	for i in range(next_word,data.words.size()):
+		for c in String(data.words[i]):missing[c]=int(missing.get(c,0))+1
+	var present: Dictionary={}
+	for b in data.bolts:
+		if not removed.has(b.id):
+			for c in String(b.letter):present[c]=int(present.get(c,0))+1
+	for pool in [reserve,protected_letters]:
+		for c in pool:present[c]=int(present.get(c,0))+1
+	return present==missing and completed+active.size()==next_word and next_word<=data.words.size()

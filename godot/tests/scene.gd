@@ -51,6 +51,12 @@ func run():
 	var target: Vector2=scene.flight_target("A",[{"word":"CAT","filled":[false,false,false]}],[])
 	check(target.distance_to(scene.word_cell_rect(scene.word_frame_rect(0),3,1).get_center())<0.01,"letter animation aims at matching word cell")
 	check(scene.flight_target("Z",[],["X"]).distance_to(scene.reserve_cell_rect(5,1).get_center())<0.01,"letter animation aims at next reserve cell")
+	scene.player.state.magnet=0
+	scene.tap(first,true)
+	check(scene.round.removed.size()==initial_size,"empty magnet cannot collect")
+	scene.nav("home")
+	check(scene.screen=="game" and scene.leave_confirm,"active attempt cannot bypass leave confirmation")
+	scene.hide_leave()
 	scene.player.state.undo=1
 	var pose_before: Dictionary=scene.world3d.capture_poses()
 	if int(scene.round.by_id[first].kind)==1:scene.tap(first)
@@ -61,6 +67,11 @@ func run():
 	check(scene.round.removed.size()==initial_size,"undo restores removed screw")
 	check(scene.round.available(first),"undo restores availability")
 	check(scene.player.state.undo==0,"undo debits exactly one booster")
+	var original_coins: int=scene.player.state.coins
+	scene.busy=true
+	scene.buy_word(true)
+	scene.busy=false
+	check(scene.player.state.coins==original_coins and scene.player.state.slots==2,"invalid in-game upgrade is not charged")
 	var pose_after: Dictionary=scene.world3d.capture_poses()
 	for key in pose_before:
 		if pose_after.has(key):
@@ -78,6 +89,8 @@ func run():
 	scene.buy("hammer",200)
 	check(scene.player.state.coins==0 and scene.player.state.hammer==0,"insufficient coins cannot grant item")
 	scene.player.state.coins=300
+	scene.buy("hint",0)
+	check(scene.player.state.coins==300,"wrong shop price rejected")
 	scene.nav("home")
 	for i in range(1,11):
 		scene.start(i)

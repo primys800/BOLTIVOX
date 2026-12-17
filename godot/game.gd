@@ -468,7 +468,7 @@ func frame(i: int,r: Rect2):
 			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "_",22,DARK,0.49)
 	elif i>=round.slots:
 		var price := 2500 if round.slots==2 else 5000
-		button(r,"+ WORD  "+str(price),WOOD,func():buy_word(true),i==round.slots and player.state.coins>=price and round.status=="playing" and not busy and not leave_confirm,20)
+		button(r,"+ WORD  "+str(price),WOOD,func():buy_word(true),i==round.slots and player.state.coins>=price and round.status=="playing" and not busy and not leave_confirm and not more_boosters,20)
 	else:
 		panel(r,DARK)
 		label(r,"COMPLETE",18,GOLD)
@@ -484,7 +484,7 @@ func hide_more():
 func choose_tool(key: String):
 	more_boosters=false
 	use_booster(key)
-	render()
+	if key=="undo" and undo_state.is_empty():render()
 
 func cancel_hammer():
 	hammer_mode=false

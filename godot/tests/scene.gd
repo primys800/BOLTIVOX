@@ -16,6 +16,39 @@ func run():
 	scene.player.state.lives = 5
 	scene.player.state.slots = 2
 	scene.player.state.session = {}
+	# Exercise actual scene controls, pose restoration and inventory transactions.
+	scene.start(1)
+	await process_frame
+	var first: String=scene.round.data.solution[0]
+	var initial_size: int=scene.round.removed.size()
+	scene.player.state.undo=1
+	var pose_before: Dictionary=scene.world3d.capture_poses()
+	if int(scene.round.by_id[first].kind)==1:scene.tap(first)
+	scene.tap(first)
+	await process_frame
+	check(scene.round.removed.size()==initial_size+1,"scene removes screw")
+	scene.use_undo()
+	check(scene.round.removed.size()==initial_size,"undo restores removed screw")
+	check(scene.round.available(first),"undo restores availability")
+	check(scene.player.state.undo==0,"undo debits exactly one booster")
+	var pose_after: Dictionary=scene.world3d.capture_poses()
+	for key in pose_before:
+		if pose_after.has(key):
+			check(Vector3(pose_before[key][0],pose_before[key][1],pose_before[key][2]).distance_to(Vector3(pose_after[key][0],pose_after[key][1],pose_after[key][2]))<0.05,"undo restores 3D position")
+	scene.discard_board()
+	scene.round=null
+	scene.screen="home"
+	scene.player.state.session={}
+	scene.render()
+	var money: int=scene.player.state.coins
+	scene.nav("shop")
+	scene.buy("undo",75)
+	check(scene.player.state.coins==money-75 and scene.player.state.undo==1,"shop purchase atomically debits coins and gives booster")
+	scene.player.state.coins=0
+	scene.buy("hammer",200)
+	check(scene.player.state.coins==0 and scene.player.state.hammer==0,"insufficient coins cannot grant item")
+	scene.player.state.coins=300
+	scene.nav("home")
 	for i in range(1,11):
 		scene.start(i)
 		await process_frame

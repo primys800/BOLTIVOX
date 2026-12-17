@@ -16,6 +16,8 @@ var panel_nodes: Node3D
 var effects: Node3D
 var hud_depth: float = 3.1
 var hinted: Node3D
+var decor_page := ""
+var hud_mesh_cache: Dictionary = {}
 
 static func point(p: Vector2, z: float=0.0) -> Vector3:
 	return Vector3((p.x-270.0)*SCALE_PX,(480.0-p.y)*SCALE_PX,z)
@@ -262,9 +264,11 @@ func thaw(id: String):
 		cap.material_override=mat(Color("#dde5e8"),0.48)
 
 func show_screen(page: String, colors: Array):
-	clear_node(decor)
 	clear_node(panel_nodes)
 	hud_depth=3.1
+	if decor_page==page:return
+	decor_page=page
+	clear_node(decor)
 	if page=="game":
 		box(decor,Vector3(5.12,4.37,0.22),point(Vector2(270,514),-0.55),Color("#9a6038"))
 		return
@@ -315,15 +319,20 @@ func rounded_outline(width: float, height: float, radius: float) -> Array:
 			pts.append(center+Vector2(cos(angle),sin(angle))*r)
 	return pts
 
+func rounded_mesh(width: float,height: float,radius: float,depth: float) -> ArrayMesh:
+	var key: String="%.3f:%.3f:%.3f:%.3f"%[width,height,radius,depth]
+	if not hud_mesh_cache.has(key):hud_mesh_cache[key]=solid(rounded_outline(width,height,radius),depth)
+	return hud_mesh_cache[key]
+
 func ui_surface(rect: Rect2, color: Color, radius: float=15.0, depth_offset: float=0.0) -> Node3D:
 	var n:=Node3D.new()
 	panel_nodes.add_child(n)
 	n.position=point(rect.get_center(),hud_depth+depth_offset)
 	var width:=rect.size.x
 	var height:=rect.size.y
-	mesh(n,solid(rounded_outline(width,height,radius),0.14),color.darkened(0.50),Vector3(0,-0.035,-0.03),0.15)
-	mesh(n,solid(rounded_outline(width,height,radius),0.10),Color("#d9a34d"),Vector3(0,0,0.06),0.55)
-	mesh(n,solid(rounded_outline(maxf(2,width-5),maxf(2,height-5),maxf(1,radius-2)),0.12),color,Vector3(0,0,0.13),0.16,0.27)
+	mesh(n,rounded_mesh(width,height,radius,0.14),color.darkened(0.50),Vector3(0,-0.035,-0.03),0.15)
+	mesh(n,rounded_mesh(width,height,radius,0.10),Color("#d9a34d"),Vector3(0,0,0.06),0.55)
+	mesh(n,rounded_mesh(maxf(2,width-5),maxf(2,height-5),maxf(1,radius-2),0.12),color,Vector3(0,0,0.13),0.16,0.27)
 	return n
 
 func ui_text(rect: Rect2, value: String, fs: int, color: Color, offset: float=0.29) -> MeshInstance3D:
@@ -414,7 +423,7 @@ func fly_letter(id: String, letter: String, to: Vector2):
 	if not screw_by_id.has(id):return
 	var original: Node3D=screw_by_id[id]
 	var copy:=screw(effects,original.global_position,letter,false)
-	var tween:=create_tween()
+	var tween:=copy.create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(copy,"position",point(to,4.8),0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(copy,"rotation:z",TAU,0.42)
@@ -424,7 +433,7 @@ func fly_letter(id: String, letter: String, to: Vector2):
 func capture_poses() -> Dictionary:
 	var poses: Dictionary={}
 	for key in plate_by_index:
-		var p: RigidBody3D=plate_by_index[key]
+		var p=plate_by_index[key]
 		if is_instance_valid(p) and int(remaining.get(p,0))>0:
 			poses[key]=[p.position.x,p.position.y,p.position.z,p.rotation.z]
 	return poses

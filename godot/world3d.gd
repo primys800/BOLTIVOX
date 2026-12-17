@@ -106,6 +106,10 @@ func replace_glyph(n: MeshInstance3D, value: String):
 	var old: TextMesh=n.mesh
 	if old.text==value:return
 	n.mesh=glyph_mesh(value,old.pixel_size*64.0)
+	if n.name=="Letter":
+		var center:=n.mesh.get_aabb().get_center()
+		n.position.x=-center.x
+		n.position.y=-center.y
 	if n.has_meta("fit_width"):
 		var width: float=n.mesh.get_aabb().size.x
 		var fit: float=n.get_meta("fit_width")

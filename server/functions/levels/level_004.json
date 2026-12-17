@@ -11,7 +11,7 @@
   "bolts": [
     {
       "id": "b1",
-      "letter": "D",
+      "letter": "R",
       "blockedBy": [],
       "plate": 0,
       "wave": 0,
@@ -182,7 +182,7 @@
     },
     {
       "id": "b18",
-      "letter": "R",
+      "letter": "D",
       "blockedBy": [
         "b5",
         "b6",
@@ -271,5 +271,6 @@
     "random_trials": 1000,
     "random_wins": 11,
     "solution_peak_reserve": 3
-  }
+  },
+  "layout_revision": 2
 }

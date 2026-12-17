@@ -47,7 +47,7 @@ func configured() -> bool:
 	return base_url!="" and api_key!="" and (not spark_mode or (spark_store!=null and web_client_id!="" and Engine.has_singleton("BoltGoogleSignIn")))
 
 func signed_in() -> bool:
-	return uid!="" and refresh_token!=""
+	return uid!="" and refresh_token!="" and id_token!=""
 
 func request(url: String, method: int, data: Dictionary={}, token: String="") -> Dictionary:
 	var request_node:=HTTPRequest.new()

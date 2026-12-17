@@ -44,6 +44,22 @@ jobs:
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           EOF
+      - name: Configure optional owner-managed persistent signing
+        env:
+          SIGNING_FILE: ${{ secrets.BOLTIVOX_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.BOLTIVOX_KEYSTORE_PASSWORD }}
+          SIGNING_ALIAS: ${{ vars.BOLTIVOX_KEYSTORE_ALIAS }}
+        run: |
+          set -eu
+          if [ -n "$SIGNING_FILE" ] || [ -n "$SIGNING_PASSWORD" ] || [ -n "$SIGNING_ALIAS" ]; then
+            test -n "$SIGNING_FILE" && test -n "$SIGNING_PASSWORD" && test -n "$SIGNING_ALIAS"
+            umask 077
+            printf '%s' "$SIGNING_FILE" | base64 --decode > "$RUNNER_TEMP/boltivox.jks"
+            keytool -list -keystore "$RUNNER_TEMP/boltivox.jks" -storepass:env SIGNING_PASSWORD -alias "$SIGNING_ALIAS" >/dev/null
+            printf 'BOLTIVOX_STABLE_SIGNING=true\n' >> "$GITHUB_ENV"
+          else
+            printf 'BOLTIVOX_STABLE_SIGNING=false\n' >> "$GITHUB_ENV"
+          fi
       - name: Build Android Google bridge and install Gradle template
         run: |
           set -eu
@@ -60,7 +76,19 @@ jobs:
           BOLTIVOX_FIREBASE_API_KEY: ${{ vars.BOLTIVOX_FIREBASE_API_KEY }}
           BOLTIVOX_GOOGLE_WEB_CLIENT_ID: ${{ vars.BOLTIVOX_GOOGLE_WEB_CLIENT_ID }}
         run: |
-          python3 -c 'import json,os; open("godot/online_config.json","w").write(json.dumps({"mode":"spark","project_id":"boltivox","base_url":os.getenv("BOLTIVOX_BASE_URL") or "https://boltivox.web.app","api_key":os.getenv("BOLTIVOX_FIREBASE_API_KEY",""),"web_client_id":os.getenv("BOLTIVOX_GOOGLE_WEB_CLIENT_ID","")}))'
+          python3 - <<'PY'
+          import json, os, re
+          stable = os.getenv("BOLTIVOX_STABLE_SIGNING") == "true"
+          key = os.getenv("BOLTIVOX_FIREBASE_API_KEY", "")
+          client = os.getenv("BOLTIVOX_GOOGLE_WEB_CLIENT_ID", "")
+          if stable and (key or client):
+              assert re.fullmatch(r"[A-Za-z0-9_-]{20,128}", key), "Invalid Firebase public API key"
+              assert re.fullmatch(r"[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com", client), "Invalid Google web OAuth client ID"
+          else:
+              key, client = "", ""
+          open("godot/online_config.json","w").write(json.dumps({"mode":"spark","project_id":"boltivox","base_url":"https://boltivox.web.app","api_key":key,"web_client_id":client}))
+          print("Spark client configuration:", "ready for device testing" if key and client else "offline build")
+          PY
       - name: Import and validate
         run: |
           python3 Tests/validate_levels.py
@@ -86,16 +114,30 @@ jobs:
           test -s "$BOLTIVOX_ICON_PATH"
           sed -i 's|launcher_icons/main_192x192="res://icon.svg"|launcher_icons/main_192x192="res://icon-rendered.png"|' godot/export_presets.cfg
           godot --headless --path godot --editor --import
-      - name: Export debug APK
+      - name: Export signed APK
+        env:
+          SIGNING_PASSWORD: ${{ secrets.BOLTIVOX_KEYSTORE_PASSWORD }}
+          SIGNING_ALIAS: ${{ vars.BOLTIVOX_KEYSTORE_ALIAS }}
         run: |
-          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore"
-          export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
-          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+          set -euo pipefail
+          if [ "$BOLTIVOX_STABLE_SIGNING" = true ]; then
+            export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$RUNNER_TEMP/boltivox.jks"
+            export GODOT_ANDROID_KEYSTORE_DEBUG_USER="$SIGNING_ALIAS"
+            export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="$SIGNING_PASSWORD"
+          else
+            export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore"
+            export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
+            export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+          fi
           mkdir -p Builds
           godot --headless --path godot --export-debug Android "$PWD/Builds/BOLTIVOX-0.30.0.apk"
           test -s Builds/BOLTIVOX-0.30.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs Builds/BOLTIVOX-0.30.0.apk | tee Builds/signing-fingerprints.txt
+          printf 'Persistent owner-managed signing: %s\n' "$BOLTIVOX_STABLE_SIGNING" > Builds/signing-fingerprints.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs Builds/BOLTIVOX-0.30.0.apk | tee -a Builds/signing-fingerprints.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree Builds/BOLTIVOX-0.30.0.apk AndroidManifest.xml | grep -F "org.godotengine.plugin.v2.BoltGoogleSignIn"
+      - name: Remove temporary owner signing file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/boltivox.jks"
       - uses: actions/upload-artifact@v4
         with:
           name: BOLTIVOX-0.30.0-APK

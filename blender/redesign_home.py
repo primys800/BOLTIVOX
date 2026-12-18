@@ -13,7 +13,7 @@ def rounded_points(w,h,r):
     return pts
 
 def domed(name,w,h,r,z,depth,material,xy=(0,0)):
-    rings=[(0,.055),(.12,0),(.50,0),(.78,.025),(1,.085)]
+    rings=[(0,.065),(.10,.025),(.24,0),(.53,0),(.76,.020),(.90,.050),(1,.10)]
     verts=[]
     for fraction,inset in rings:
         k=min(inset,min(w,h)*.15)
@@ -76,7 +76,7 @@ def premium_hero(build_only=False):
     ramp.color_ramp.elements[1].color=(.90,.40,.055,1)
     purple=mat("Deep amethyst",(.23,.003,.57),.13,.15,.85)
     gold=mat("Metallic gold",(.95,.37,.012),.56,.19,.55)
-    steel=mat("Brushed stainless",(.57,.65,.75),.87,.24,.28)
+    steel=mat("Brushed stainless",(.43,.50,.58),.83,.31,.13)
     ink=mat("Engraved dark letters",(.006,.009,.018),.04,.31)
     brushed=steel.node_tree.nodes;links=steel.node_tree.links
     noise=brushed.new("ShaderNodeTexNoise");noise.inputs["Scale"].default_value=160
@@ -133,7 +133,7 @@ def premium_room():
     ramp.color_ramp.elements[1].color=(.36,.11,.019,1)
     dark=mat("Old walnut",(.045,.018,.008),0,.46)
     warm=mat("Golden timber",(.38,.13,.022),0,.36,.22)
-    blue=mat("Sky outside",(.08,.34,.68),0,.8)
+    blue=mat("Sky outside",(.10,.25,.40),0,.8)
     green=mat("Deep olive leaves",(.021,.13,.007),0,.38,.25)
     green2=mat("Sunlit leaves",(.11,.29,.014),0,.42,.18)
     brass=mat("Antique brass",(.52,.26,.035),.72,.30,.2)
@@ -152,14 +152,17 @@ def premium_room():
     slab("Blue daylight window",(-1.38,3.22,3.65),(3.62,.10,4.6),blue,.04)
     sky_shader=blue.node_tree.nodes.get("Principled BSDF")
     if sky_shader.inputs.get("Emission Color"):
-        sky_shader.inputs["Emission Color"].default_value=(.11,.38,.82,1);sky_shader.inputs["Emission Strength"].default_value=.55
+        sky_shader.inputs["Emission Color"].default_value=(.17,.31,.49,1);sky_shader.inputs["Emission Strength"].default_value=.22
     # Soft foliage behind the window, with overlapping irregular clusters.
-    for i in range(150):
-        x=-3.15+(i%12)*.31+.14*math.sin(i*3.17);z=1.27+(i//12)*.34
-        curved_leaf("Distant garden leaf",(x,3.13-.03*(i%4),z),.30+.14*math.sin(i*2.3),.11+.035*math.cos(i),.9*math.sin(i*2.7),green if i%3 else green2)
+    # Window shows soft irregular tree crowns, not evenly spaced leaves on glass.
+    for i in range(68):
+        x=-2.95+(i%9)*.41+.25*math.sin(i*5.3)
+        z=1.42+.22*(i//9)+.38*math.sin(i*2.13)+.15*math.cos(i*.3)
+        sphere("Soft distant garden crown",(x,3.12-.025*(i%4),z),(.28+.12*math.cos(i),.048,.32+.12*math.sin(i)),green if i%4 else green2)
     for x in [-3.23,-1.40,.45]:slab("Window mullion",(x,2.99,3.65),(.16,.25,4.78),warm,.04)
     for z in [1.25,3.55,6.05]:slab("Window crossbeam",(-1.39,2.99,z),(3.82,.25,.18),warm,.035)
-    # Chalkboard leans on an actual easel, rather than lying in the UI plane.
+    # Chalkboard is framed away from the brand, and shows a proper assembly diagram.
+    board_before=set(bpy.context.scene.objects)
     frame=slab("Easel frame",(2.15,1.91,2.16),(2.25,.24,2.95),warm,.11);frame.rotation_euler.x=.10
     board=slab("Slate panel",(2.15,1.75,2.18),(1.98,.13,2.65),slate,.055);board.rotation_euler.x=.10
     for x in [1.34,2.94]:
@@ -169,13 +172,21 @@ def premium_room():
         x=1.65+(i%2)*.82;z=2.85-(i//2)*.76
         mark=torus("Chalk circle",(x,1.60,z),.15,.013,chalk);mark.rotation_euler.x=math.pi/2
         label=glyph("WORD"[i],(x,1.58,z),.19,chalk);label.rotation_euler.x=math.pi/2
+    for x in [1.65,2.47]:
+        slab("Chalk diagram vertical connection",(x,1.56,2.46),(.022,.018,.43),chalk,.004)
+    for z in [2.85,2.09]:
+        slab("Chalk diagram horizontal connection",(2.06,1.56,z),(.50,.018,.021),chalk,.004)
+    board_root=bpy.data.objects.new("Framed easel composition",None);bpy.context.collection.objects.link(board_root)
+    for ob in list(bpy.context.scene.objects):
+        if ob not in board_before and ob!=board_root:ob.parent=board_root
+    board_root.scale=(.78,.78,.78);board_root.location=(-.06,0,.25)
     # Lathed metal lamp shade and an emitting bulb.
     shade=mat("Dark blue painted metal",(.027,.047,.073),.60,.25,.28)
     pts=[]
     profile=[(.14,.68),(.15,.58),(.30,.47),(.48,.22),(.67,.02),(.68,-.03),(.64,-.06),(.61,.03),(.44,.23),(.26,.49),(.12,.56)]
     for r,z in profile:
         for i in range(64):
-            a=math.tau*i/64;pts.append((-2.06+r*math.cos(a),.65+r*math.sin(a),4.85+z))
+            a=math.tau*i/64;pts.append((-1.70+r*math.cos(a),.65+r*math.sin(a),3.95+z))
     faces=[]
     for j in range(len(profile)):
         for i in range(64):faces.append((j*64+i,j*64+(i+1)%64,((j+1)%len(profile))*64+(i+1)%64,((j+1)%len(profile))*64+i))
@@ -184,8 +195,8 @@ def premium_room():
     bulb=mat("Warm filament",(.95,.54,.10),0,.24)
     ps=bulb.node_tree.nodes.get("Principled BSDF")
     ps.inputs["Emission Color"].default_value=(1,.50,.10,1);ps.inputs["Emission Strength"].default_value=3
-    sphere("Warm bulb",(-2.06,.65,4.89),(.27,.27,.16),bulb)
-    cyl("Hanging cord",(-2.06,.65,5.88),.035,1.10,dark,.005)
+    sphere("Warm bulb",(-1.70,.65,3.99),(.27,.27,.16),bulb)
+    cyl("Hanging cord",(-1.70,.65,5.08),.035,1.10,dark,.005)
     # Open tool holder with wood slats, threaded shafts and distinct handles.
     cup=(-2.37,-.05,.55)
     for i in range(22):
@@ -204,14 +215,14 @@ def premium_room():
     # More natural perspective and selective focus in the physical workshop.
     premium_studio((720,1600),(0,-10.6,6.2),(0,.1,1.38),11.3,40)
     scene=bpy.context.scene
-    scene.camera.data.type="PERSP";scene.camera.data.sensor_fit="VERTICAL";scene.camera.data.lens=32
-    scene.camera.data.dof.use_dof=True;scene.camera.data.dof.focus_distance=10.5;scene.camera.data.dof.aperture_fstop=3.8
+    scene.camera.data.type="PERSP";scene.camera.data.sensor_fit="VERTICAL";scene.camera.data.lens=29
+    scene.camera.data.dof.use_dof=True;scene.camera.data.dof.focus_distance=10.5;scene.camera.data.dof.aperture_fstop=2.2
     for ob in list(scene.objects):
         if ob.type=="LIGHT":bpy.data.objects.remove(ob,do_unlink=True)
-    light("Sunlit window",(-2.1,2.1,5.2),760,(.76,.87,1),2.3,(0,-1,.5))
-    light("Warm studio bounce",(-3,-4,6),440,(1,.83,.62),3.4,(0,0,1))
+    light("Sunlit window",(-2.1,2.1,5.2),530,(.83,.91,1),2.3,(0,-1,.5))
+    light("Warm studio bounce",(-3,-4,6),275,(1,.86,.69),3.4,(0,0,1))
     light("Subtle cool fill",(4,-2,4),90,(.65,.79,1),4,(0,0,1))
-    bpy.ops.object.light_add(type="POINT",location=(-2.06,.65,4.65));ob=bpy.context.object;ob.data.energy=70;ob.data.color=(1,.47,.10);ob.data.shadow_soft_size=.35
+    bpy.ops.object.light_add(type="POINT",location=(-1.70,.65,3.75));ob=bpy.context.object;ob.data.energy=70;ob.data.color=(1,.47,.10);ob.data.shadow_soft_size=.35
     scene.render.film_transparent=False
     # The decorative puzzle now belongs to the same physical room, receiving
     # contact shadows and reflected window light. No UI is baked into the scene.
@@ -229,7 +240,7 @@ def premium_room():
                 corners.extend(world_to_camera_view(scene,cam,item.matrix_world@Vector(c)) for c in item.bound_box)
         return min(c.x for c in corners),max(c.x for c in corners),min(c.y for c in corners),max(c.y for c in corners)
     # Frame separate aspect ratios so that the artwork cannot drift under UI.
-    for name,rx,ry,bottom in [("premium_workshop_16",720,1280,.535),("premium_workshop",720,1600,.435)]:
+    for name,rx,ry,bottom in [("premium_workshop_16",720,1280,.550),("premium_workshop",720,1600,.435)]:
         scene.render.resolution_x=rx;scene.render.resolution_y=ry
         cam.data.shift_y=0
         root.scale=(.85,.85,.85)
@@ -246,16 +257,10 @@ def premium_room():
         if name=="premium_workshop":bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"premium_workshop.blend"))
         render(name)
 
+exec(compile(Path(__file__).with_name("premium_controls.py").read_text(),"premium_controls.py","exec"))
+
 def premium_tile(key,pigment):
-    icon(key,False)
-    for ob in list(bpy.context.scene.objects):
-        if ob.type=="MESH":
-            ob.location=ob.location*.73+Vector((0,.30,.56))
-            ob.scale*=.73
-    brass,ivory=premium_base(key,2.06,1.95,.40,pigment)
-    domed("Blank ivory nameplate",1.87,.48,.23,.57,.19,ivory,(0,-.62))
-    premium_studio((360,340),(0,-.95,9),(0,0,.27),2.17,64)
-    render("premium_tile_"+key)
+    reference_tile(key,pigment)
 
 def signature_launcher():
     reset()
@@ -288,15 +293,19 @@ def render_premium_home():
     premium_hero()
     for name,w,h,r,pigment in [
         ("play",4.8,1.35,.64,(.025,.33,.001)),
-        ("counter",4.1,1.10,.49,(.15,.045,.012)),
+        ("counter",4.1,1.10,.49,(.075,.025,.012)),
         ("plus",1.05,1.05,.48,(.13,.57,.005)),
         ("progress",5.6,1.04,.27,(.72,.42,.16)),
         ("track",5.4,.42,.19,(.095,.026,.007)),
         ("fill",5.4,.42,.19,(.14,.60,.006)),
-        ("nav",3.8,1.02,.27,(.20,.065,.018)),
+        ("nav",3.8,1.02,.27,(.105,.045,.022)),
         ("boosters",4.6,1.18,.38,(.038,.019,.055))]:
         premium_skin(name,w,h,r,pigment)
-    for key,color in [("levels",(.004,.20,.72)),("shop",(.29,.007,.58)),("gift",(.88,.30,.004)),("settings",(.004,.23,.74)),("magnet",(.88,.46,.10)),("hammer",(.88,.46,.10)),("shuffle",(.88,.46,.10))]:
+    for key,color in [("levels",(.006,.12,.42)),("shop",(.14,.012,.35)),("gift",(.54,.19,.006)),("settings",(.008,.15,.43)),("magnet",(.62,.38,.14)),("hammer",(.62,.38,.14)),("shuffle",(.62,.38,.14))]:
         premium_tile(key,color)
-    icon("chest")
-    icon("gift")
+    reference_panel("progress")
+    reference_panel("boosters")
+    reference_panel("badge")
+    reference_icon("chest")
+    reference_icon("gift")
+    reference_icon("lives")

@@ -7,9 +7,10 @@ def cinematic_studio(res,eye,at,scale,samples=64):
     scene.cycles.adaptive_threshold=.025
     scene.cycles.max_bounces=8
     scene.cycles.glossy_bounces=4
-    scene.view_settings.view_transform="Standard"
-    scene.view_settings.look="None"
-    scene.view_settings.exposure=-.55
+    scene.view_settings.view_transform="AgX"
+    try:scene.view_settings.look="AgX - Medium High Contrast"
+    except (TypeError,ValueError):pass
+    scene.view_settings.exposure=-.20
     scene.world.node_tree.nodes["Background"].inputs[0].default_value=(.16,.19,.26,1)
     scene.world.node_tree.nodes["Background"].inputs[1].default_value=.14
     for ob in list(scene.objects):
@@ -18,8 +19,8 @@ def cinematic_studio(res,eye,at,scale,samples=64):
         light(name,loc,power,color,width,at)
         ob=bpy.context.object
         ob.data.shape="RECTANGLE";ob.data.size=width;ob.data.size_y=height
-    strip("Warm rectangular key",(-3,-3.5,6),420,(1,.86,.72),3.6,2.0)
-    strip("Long softbox edge",(4,1,5),610,(.78,.90,1),1.0,3.5)
+    strip("Warm rectangular key",(-3,-3.5,6),360,(1,.90,.79),3.6,2.0)
+    strip("Long softbox edge",(4,1,5),440,(.82,.92,1),.8,3.5)
     strip("Gold rim",(-.4,4,3.8),370,(1,.64,.27),2.4,.85)
     strip("Small reflected highlight",(0,-5,5),75,(1,1,1),3.5,2.5)
     # All meshes retain native physical geometry; no highlights baked in source images.

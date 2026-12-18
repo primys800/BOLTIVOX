@@ -394,6 +394,7 @@ def home_surfaces():
 
 exec(compile(Path(__file__).with_name("redesign_home.py").read_text(), "redesign_home.py", "exec"))
 hero();play();coin();gear_backplate();gameplay_surfaces();puzzle_showpiece();puzzle_showpiece(True);home_surfaces();render_premium_home()
-for key in ICON_KEYS:icon(key)
-premium_files=["premium_workshop_16.png","premium_workshop.png","premium_workshop.blend","premium_hero.png","premium_hero.blend","premium_hero.glb","hud_chest.png","hud_gift.png"]+["premium_"+k+".png" for k in ["play","counter","plus","progress","track","fill","nav","boosters"]]+["premium_tile_"+k+".png" for k in ["levels","shop","gift","settings","magnet","hammer","shuffle"]]
+for key in ICON_KEYS:
+    if key!="lives":icon(key)
+premium_files=["premium_badge.png","premium_workshop_16.png","premium_workshop.png","premium_workshop.blend","premium_hero.png","premium_hero.blend","premium_hero.glb","hud_chest.png","hud_gift.png"]+["premium_"+k+".png" for k in ["play","counter","plus","progress","track","fill","nav","boosters"]]+["premium_tile_"+k+".png" for k in ["levels","shop","gift","settings","magnet","hammer","shuffle"]]+["control_"+k+".blend" for k in ["levels","shop","gift","settings","magnet","hammer","shuffle"]]
 (OUT/"manifest.json").write_text(json.dumps({"assets":premium_files+["home_hero.blend","home_hero.glb","home_hero.png","home_play_blank.png","home_coin.png","game_gear.png","game_screw_blank.png"]+["game_toolbar_"+str(i)+".png" for i in range(7)]+["hud_"+key+".png" for key in ICON_KEYS]+["home_puzzle.png","home_puzzle.blend","home_puzzle.glb","launcher.png","launcher.blend"]+["home_skin_"+key+".png" for key in ["counter","green","nav","cream","well","fill","booster_panel","booster_tile"]],"source":"build_home.py","scope":"home only","approval":"pending visual review"},indent=2))

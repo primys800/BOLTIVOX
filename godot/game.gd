@@ -851,7 +851,7 @@ func premium_home():
 	var bg:=premium_art(room_key,Rect2(Vector2.ZERO,Vector2(display_size)),"Premium_workshop")
 	bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	# Keep the approved brand artwork unchanged. The room and object are separate.
-	var logo:=hybrid_rendered_asset(world3d.logo_art,Rect2(x+67,42+extra*.035,406,184),"Approved_logo")
+	var logo:=hybrid_rendered_asset(world3d.logo_art,Rect2(x+59,40+extra*.035,422,189),"Approved_logo")
 	logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	# The puzzle is physically modeled and lit together with the room.
 	# Only interactive artwork and state are drawn above the scene.
@@ -878,13 +878,13 @@ func premium_home():
 		var page: String=pages[i]
 		var r:=Rect2(x+14+i*130,535+extra,122,106)
 		var tile:=premium_art(["tile_levels","tile_shop","tile_gift","tile_settings"][i],r)
-		hybrid_text(Rect2(r.position+Vector2(4,73),Vector2(114,28)),loc(names[i]),14,DARK,false)
+		hybrid_text(Rect2(r.position+Vector2(5,74),Vector2(112,26)),loc(names[i]),14,DARK,false)
 		hybrid_click(r,func():nav(page),tile)
 	premium_art("progress",Rect2(x+16,647+extra,508,86))
 	hybrid_sprite("progress_art",Rect2(x+22,649+extra,83,78))
 	premium_art("chest",Rect2(x+442,651+extra,70,70))
 	var done:=clampi(int(player.state.level)-1,0,10)
-	hybrid_text(Rect2(x+95,650+extra,348,38),str(done)+" / 10",25,DARK,false)
+	hybrid_text(Rect2(x+95,653+extra,348,35),str(done)+" / 10",24,DARK,false)
 	premium_art("track",Rect2(x+100,695+extra,338,24))
 	if done>0:premium_art("fill",Rect2(x+104,698+extra,330*float(done)/10.0,18))
 	for i in range(3):
@@ -895,15 +895,16 @@ func premium_home():
 		hybrid_click(r,func():nav(page),tile)
 	var nickname: String="Google" if account.signed_in() and player.state.profile.nickname=="Guest" else str(player.state.profile.nickname)
 	hybrid_text(Rect2(x+20,784+extra,500,23),loc(nickname),15)
-	premium_art("boosters",Rect2(x+26,810+extra,488,120))
-	hybrid_text(Rect2(x+26,805+extra,488,24),loc("BOOSTERS"),18)
+	premium_art("boosters",Rect2(x+26,805+extra,488,129))
+	premium_art("nav",Rect2(x+171,799+extra,198,27))
+	hybrid_text(Rect2(x+171,799+extra,198,27),loc("BOOSTERS"),17)
 	for i in range(3):
 		var key: String=["magnet","hammer","shuffle"][i]
-		var r:=Rect2(x+41+i*156,833+extra,146,89)
+		var r:=Rect2(x+41+i*156,830+extra,146,88)
 		var tile:=premium_art("tile_"+key,r)
-		hybrid_text(Rect2(r.position+Vector2(4,59),Vector2(138,25)),loc(key.to_upper()),14,DARK,false)
-		premium_art("plus",Rect2(r.end.x-29,r.position.y+3,27,27))
-		hybrid_text(Rect2(r.end.x-29,r.position.y+3,27,27),str(int(player.state[key])),15)
+		hybrid_text(Rect2(r.position+Vector2(4,55),Vector2(138,22)),loc(key.to_upper()),14,DARK,false)
+		premium_art("badge",Rect2(r.get_center().x-13,r.end.y-10,26,26))
+		hybrid_text(Rect2(r.get_center().x-13,r.end.y-10,26,26),str(int(player.state[key])),15)
 		hybrid_click(r,func():
 			shop_page=0
 			nav("shop"),tile)

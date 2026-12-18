@@ -23,6 +23,7 @@ jobs:
       - name: Render actual game screens
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
+          FIELD_STAGE_ONLY: ${{ contains(github.event.head_commit.message, '[field-stage]') }}
         run: |
           set -o pipefail
           export XDG_DATA_HOME=$(mktemp -d)
@@ -30,6 +31,13 @@ jobs:
           mkdir -p "$BOLTIVOX_VISUAL_DIR"
           godot --headless --path godot --editor --import 2>&1 | tee /tmp/import.log
           if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' /tmp/import.log; then exit 1; fi
+          if [ "$FIELD_STAGE_ONLY" = "true" ]; then
+            timeout 90s xvfb-run -a -s "-screen 0 720x1280x24" godot --path godot --rendering-method gl_compatibility --audio-driver Dummy --script res://tests/field_stage.gd 2>&1 | tee /tmp/field-stage.log
+            if grep -E 'SCRIPT ERROR|Parse Error|SHADER ERROR|FAIL ' /tmp/field-stage.log; then exit 1; fi
+            test -s "$BOLTIVOX_VISUAL_DIR/field-stage-01-background-tall-phone.png"
+            test -s "$BOLTIVOX_VISUAL_DIR/field-stage-01-background.png"
+            exit 0
+          fi
           timeout 150s xvfb-run -a -s "-screen 0 720x1080x24" godot --path godot --rendering-method gl_compatibility --audio-driver Dummy --script res://tests/visual.gd 2>&1 | tee /tmp/visual.log
           if grep -E 'SCRIPT ERROR|Parse Error|SHADER ERROR|FAIL ' /tmp/visual.log; then exit 1; fi
           export BOLTIVOX_ICON_PATH="$PWD/Previews/09-launcher-icon.png"

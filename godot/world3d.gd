@@ -629,7 +629,10 @@ func configure_display(size: Vector2i):
 		var cover:=maxf(float(size.x)/540.0,float(size.y)/960.0)
 		workshop_backdrop.scale=Vector3(cover,cover,1.0)
 	if is_instance_valid(game_model_backdrop):
-		game_model_backdrop.scale=Vector3(float(size.x)/540.0,float(size.y)/960.0,1.0)
+		# Stage 1: preserve the supplied workshop's original aspect ratio.
+		# Cover the portrait canvas edge to edge, cropping sides on tall phones.
+		var field_cover:=maxf(float(size.x)/540.0,float(size.y)/960.0)
+		game_model_backdrop.scale=Vector3(field_cover,field_cover,1.0)
 
 func layout_offset(page: String,y: float,modal: bool=false) -> Vector2:
 	var fraction:=.5

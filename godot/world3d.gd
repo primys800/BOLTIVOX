@@ -46,6 +46,7 @@ var remaining: Dictionary = {}
 var panel_nodes: Node3D
 var effects: Node3D
 var hud_depth: float = 3.1
+var display_extra:=Vector2.ZERO
 var hinted: Node3D
 var decor_page := ""
 var hud_mesh_cache: Dictionary = {}
@@ -528,10 +529,44 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 			plate_by_id[b.id]=p
 			remaining[p]+=1
 
+func configure_display(size: Vector2i):
+	display_extra=Vector2(size-Vector2i(540,960))
+	camera.keep_aspect=Camera3D.KEEP_HEIGHT
+	camera.size=float(size.y)*SCALE_PX
+	if is_instance_valid(workshop_backdrop):
+		var cover:=maxf(float(size.x)/540.0,float(size.y)/960.0)
+		workshop_backdrop.scale=Vector3(cover,cover,1.0)
+
+func layout_offset(page: String,y: float,modal: bool=false) -> Vector2:
+	var fraction:=.5
+	if page=="game" and not modal:
+		fraction=0.0 if y<290.0 else (1.0 if y>=736.0 else .5)
+	elif page=="home":
+		if y<455.0:fraction=0.0
+		elif y<535.0:fraction=.25
+		elif y<645.0:fraction=.43
+		elif y<745.0:fraction=.61
+		elif y<817.0:fraction=.79
+		elif y<935.0:fraction=.95
+		else:fraction=1.0
+	return Vector2(display_extra.x*.5,display_extra.y*fraction)
+
+func hud_shift(page: String,original: Vector3) -> Vector3:
+	var offset:=layout_offset(page,480.0-original.y/SCALE_PX,original.z>=4.2)-display_extra*.5
+	return Vector3(offset.x*SCALE_PX,-offset.y*SCALE_PX,0)
+
+func layout_hud(page: String):
+	for child in panel_nodes.get_children():
+		if child is Node3D:
+			child.position+=hud_shift(page,child.position)
+
+func board_position(display_point: Vector2) -> Vector2:
+	return display_point-display_extra*.5
+
 func pixel(id: String) -> Vector2:
 	if not screw_by_id.has(id):return Vector2.ZERO
 	var n: Node3D=screw_by_id[id]
-	return camera.unproject_position(n.global_position+Vector3(0,0,0.15))
+	return board_position(camera.unproject_position(n.global_position+Vector3(0,0,0.15)))
 
 func release(id: String):
 	if not screw_by_id.has(id):return
@@ -1112,7 +1147,8 @@ func fly_letter(id: String, letter: String, to: Vector2):
 	copy.get_node("ThreadedShaft").visible=true
 	var start_pos:=copy.position
 	var lifted:=start_pos+Vector3(0,0,0.58)
-	var landing:=point(to,4.85)
+	var destination:=to+layout_offset("game",to.y)-display_extra*.5
+	var landing:=point(destination,4.85)
 	# Lift and rotate out of the machined hole first, then arc into the word tray.
 	var tween:=copy.create_tween().set_parallel(true)
 	tween.tween_property(copy,"position",lifted,0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

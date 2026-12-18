@@ -15,5 +15,5 @@ for name in sorted(expected):
     assert len(head)==24 and head[12:16]==b"IHDR", name
     width,height=struct.unpack(">II",head[16:24])
     assert width>0 and height>0, name
-    if name!="09-launcher-icon.png": assert (width,height)==(540,960),name
+    if name!="09-launcher-icon.png": assert (width,height)==(540,1200 if "tall-phone" in name else 960),name
 print(f"PASS complete set of {len(expected)} actual PNG previews")

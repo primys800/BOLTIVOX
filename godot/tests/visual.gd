@@ -13,15 +13,15 @@ func capture(scene: Node, name: String):
 		await process_frame
 		await RenderingServer.frame_post_draw
 	var image: Image=scene.viewport3d.get_texture().get_image()
-	if image==null or image.get_width()!=540 or image.get_height()!=960:
+	if image==null or image.get_size()!=scene.viewport3d.size:
 		push_error("FAIL visual image "+name)
 		failed=true
 		return
 	var colors: Dictionary={}
 	var clipped:=0
 	var count:=0
-	for x in range(0,540,18):
-		for y in range(0,960,18):
+	for x in range(0,image.get_width(),18):
+		for y in range(0,image.get_height(),18):
 			var c:=image.get_pixel(x,y)
 			count+=1
 			if c.r>0.98 and c.g>0.98 and c.b>0.98:clipped+=1
@@ -66,6 +66,9 @@ func run():
 	scene.apply_settings()
 	scene.nav("home")
 	await capture(scene,"01-home")
+	scene.set_display_size(Vector2i(540,1200))
+	await capture(scene,"27-home-tall-phone")
+	scene.set_display_size(Vector2i(540,960))
 	scene.player.state.settings.language="uk"
 	scene.nav("home")
 	await capture(scene,"18-home-uk")
@@ -112,6 +115,9 @@ func run():
 	scene.start(1)
 	check_board(scene)
 	await capture(scene,"07-level-01")
+	scene.set_display_size(Vector2i(540,1200))
+	await capture(scene,"26-game-tall-phone")
+	scene.set_display_size(Vector2i(540,960))
 	var screw_id: String=scene.round.data.solution[0]
 	scene.world3d.mark_hint(screw_id,true)
 	await capture(scene,"16-hint-ring")

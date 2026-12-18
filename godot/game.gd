@@ -10,6 +10,8 @@ var screen := "home"
 var ui: Control
 var world3d: BoltWorld3D
 var viewport3d: SubViewport
+var display_rect: TextureRect
+var display_size:=Vector2i(540,960)
 var anchors: Dictionary = {}
 var hit_targets: Dictionary = {}
 var thawed: Dictionary = {}
@@ -111,19 +113,52 @@ func _ready():
 		blender_hero=load(BLENDER_HERO_PATH) as Texture2D
 		blender_workshop=load(BLENDER_WORKSHOP_PATH) as Texture2D
 	apply_settings()
-	var display:=TextureRect.new()
-	display.texture=viewport3d.get_texture()
-	display.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	display.size=Vector2(540,960)
-	display.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	add_child(display)
+	display_rect=TextureRect.new()
+	display_rect.texture=viewport3d.get_texture()
+	display_rect.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	display_rect.size=Vector2(540,960)
+	display_rect.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(display_rect)
 	ui = Control.new()
 	add_child(ui)
 	ui.size = Vector2(540,960)
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if OS.has_feature("mobile"):
+		get_viewport().size_changed.connect(sync_display_size)
+		sync_display_size(false)
 	restore_session()
 	render()
 	if account.signed_in():call_deferred("restore_online_account")
+
+# Expand the visible portrait canvas without stretching any playable piece.
+func sync_display_size(redraw: bool=true):
+	var visible:=get_viewport().get_visible_rect().size
+	var target:=Vector2i(maxi(540,roundi(visible.x)),maxi(960,roundi(visible.y)))
+	if target==display_size:return
+	set_display_size(target,redraw)
+
+func set_display_size(target: Vector2i,redraw: bool=true):
+	display_size=Vector2i(maxi(540,target.x),maxi(960,target.y))
+	viewport3d.size=display_size
+	display_rect.size=Vector2(display_size)
+	ui.size=Vector2(display_size)
+	hybrid_ui.size=Vector2(display_size)
+	world3d.configure_display(display_size)
+	if redraw:render()
+
+func layout_content():
+	var extra:=Vector2(display_size-Vector2i(540,960))
+	if extra==Vector2.ZERO:return
+	for child in ui.get_children():
+		if child is Control:
+			child.position+=world3d.layout_offset(screen,child.position.y+child.size.y*.5,bool(child.get_meta("layout_modal",false)))
+	for child in hybrid_ui.get_children():
+		if child is Control:
+			if child.position.is_equal_approx(Vector2.ZERO) and child.size.is_equal_approx(Vector2(540,960)):
+				child.size=Vector2(display_size)
+			else:
+				child.position+=world3d.layout_offset(screen,child.position.y+child.size.y*.5)
+	world3d.layout_hud(screen)
 
 func _process(delta):
 	# Picking uses the current world-space projection only on a real input event.
@@ -605,6 +640,7 @@ func touch_target(r: Rect2, callback: Callable, enabled: bool=true) -> Button:
 	ui.add_child(b)
 	b.position=r.position
 	b.size=r.size
+	b.set_meta("layout_modal",world3d.hud_depth>=4.2)
 	b.focus_mode=Control.FOCUS_NONE
 	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	for key in ["normal","hover","pressed","disabled","focus"]:
@@ -623,13 +659,13 @@ func button(r: Rect2,text: String,c: Color,callback: Callable,enabled: bool=true
 	b.button_down.connect(func():
 		audio.effect("tap")
 		if is_instance_valid(face):
-			face.position=resting-Vector3(0,0.025,0.060)
+			face.position=resting+world3d.hud_shift(screen,resting)-Vector3(0,0.025,0.060)
 		if is_instance_valid(title_mesh):
-			title_mesh.position=title_rest-Vector3(0,0.025,0.060)
+			title_mesh.position=title_rest+world3d.hud_shift(screen,title_rest)-Vector3(0,0.025,0.060)
 		request_viewport_frame())
 	b.button_up.connect(func():
-		if is_instance_valid(face):face.position=resting
-		if is_instance_valid(title_mesh):title_mesh.position=title_rest
+		if is_instance_valid(face):face.position=resting+world3d.hud_shift(screen,resting)
+		if is_instance_valid(title_mesh):title_mesh.position=title_rest+world3d.hud_shift(screen,title_rest)
 		request_viewport_frame())
 	return b
 
@@ -1123,7 +1159,7 @@ func _unhandled_input(event: InputEvent):
 		pos=event.position
 	else:return
 	var logical: Vector2=get_global_transform_with_canvas().affine_inverse()*pos
-	var id:=world3d.pick_screw(logical,round,not ranked_attempt)
+	var id:=world3d.pick_screw(world3d.board_position(logical),round,not ranked_attempt)
 	if id!="":
 		get_viewport().set_input_as_handled()
 		tap(id)
@@ -1740,5 +1776,6 @@ func render():
 		"settings":settings_screen()
 	if notice!="" and screen!="profile":
 		label(Rect2(25,705,490,30),notice,18,GOLD)
+	layout_content()
 	request_viewport_frame()
 

@@ -59,6 +59,16 @@ func run():
 	var pegs: MultiMeshInstance3D=scene.world3d.decor.get_node("PegHoleBatch")
 	check(pegs.multimesh.instance_count==120,"peg holes use one instanced mesh")
 	check(scene.viewport3d.render_target_update_mode==SubViewport.UPDATE_ALWAYS,"physical game continuously renders")
+	var test_id: String=scene.round.data.solution[0]
+	var original_pixel: Vector2=scene.world3d.pixel(test_id)
+	scene.set_display_size(Vector2i(540,1200))
+	check(scene.viewport3d.size==Vector2i(540,1200) and scene.display_rect.size==Vector2(540,1200),"expanded phone canvas fills the portrait screen")
+	check(absf(scene.world3d.camera.size-12.0)<.001,"camera preserves world scale")
+	check(scene.world3d.pixel(test_id).distance_to(original_pixel)<.1,"physical coordinates unchanged on tall screen")
+	check(scene.world3d.board_position(original_pixel+Vector2(0,120)).distance_to(original_pixel)<.1,"tall-screen input maps to same screw")
+	check(scene.world3d.layout_offset("game",850.0)==Vector2(0,240),"bottom toolbar anchored to phone edge")
+	check(scene.world3d.layout_offset("game",180.0)==Vector2.ZERO,"top word tray anchored to phone edge")
+	scene.set_display_size(Vector2i(540,960))
 	check(scene.round.data.figure=="gear" and int(scene.round.data.layout_revision)==3,"authored gear level revision")
 	for part in scene.round.data.plates:
 		var body: RigidBody3D=scene.world3d.plate_by_index[str(int(part.id))]

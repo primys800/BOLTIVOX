@@ -27,6 +27,36 @@ var timer_label: MeshInstance3D
 var hybrid_ui: Control
 var hybrid_timer: Label
 var hybrid_atlas: Texture2D
+var lower_menu_atlas: Texture2D
+var lower_daily_plain: Texture2D
+const LOWER_MENU_PATH="res://art/hybrid/approved_lower_050.webp"
+const LOWER_MENU_REGIONS={
+	"wood":Rect2i(0,0,540,650),
+	"boosters_blank":Rect2i(0,654,711,234),
+	"tile_levels":Rect2i(715,654,180,180),
+	"tile_shop":Rect2i(0,892,180,180),
+	"tile_daily":Rect2i(184,892,180,180),
+	"tile_settings":Rect2i(368,892,180,180),
+	"booster_card":Rect2i(552,892,213,159),
+	"progress":Rect2i(0,1076,765,149),
+	"play":Rect2i(0,1229,429,143),
+	"chapter":Rect2i(433,1229,131,137),
+	"chest":Rect2i(568,1229,137,119),
+	"levels":Rect2i(709,1229,102,111),
+	"shop":Rect2i(815,1229,113,111),
+	"settings":Rect2i(0,1376,109,111),
+	"daily":Rect2i(113,1376,114,110),
+	"magnet":Rect2i(231,1376,103,98),
+	"hammer":Rect2i(338,1376,88,98),
+	"shuffle":Rect2i(430,1376,97,98),
+	"play_arrow":Rect2i(531,1376,63,74),
+	"nav":Rect2i(598,1376,249,54),
+	"badge":Rect2i(851,1376,39,39),
+	"star_gold":Rect2i(894,1376,39,38),
+	"star_silver":Rect2i(937,1376,39,37),
+	"track":Rect2i(0,1491,435,36),
+	"fill":Rect2i(439,1491,330,24)
+}
 var approved_menu_atlas: Texture2D
 var approved_daily_plain: Texture2D
 var blender_controls: Texture2D
@@ -944,6 +974,7 @@ func load_approved_menu():
 			daily.set_pixel(x,y,daily.get_pixel(116,y))
 	approved_daily_plain=ImageTexture.create_from_image(daily)
 	approved_menu_atlas=ImageTexture.create_from_image(pixels)
+	load_lower_menu()
 
 func home_life_text() -> String:
 	return life_text().trim_prefix("♥ ") if screen=="home" and approved_menu_atlas!=null else life_text()
@@ -959,7 +990,109 @@ func approved_art(key: String,r: Rect2,node_name: String="") -> TextureRect:
 	tex.filter_clip=true
 	return hybrid_rendered_asset(tex,r,node_name if node_name!="" else "Approved_"+key)
 
+func load_lower_menu():
+	if not ResourceLoader.exists(LOWER_MENU_PATH):return
+	var source:=load(LOWER_MENU_PATH) as Texture2D
+	var pixels:=source.get_image()
+	if pixels.is_compressed() and pixels.decompress()!=OK:return
+	pixels.convert(Image.FORMAT_RGBA8)
+	lower_menu_atlas=ImageTexture.create_from_image(pixels)
+	var daily:=pixels.get_region(LOWER_MENU_REGIONS["daily"])
+	# Remove the notification badge once the daily reward has been claimed.
+	for y in range(0,30):
+		for x in range(85,114):
+			daily.set_pixel(x,y,daily.get_pixel(104-x,y) if x<=104 else Color(0,0,0,0))
+	lower_daily_plain=ImageTexture.create_from_image(daily)
+
+func lower_art(key: String,r: Rect2,node_name: String="",fit: bool=false) -> TextureRect:
+	var tex:=AtlasTexture.new()
+	tex.atlas=lower_menu_atlas
+	tex.region=Rect2(LOWER_MENU_REGIONS[key])
+	tex.filter_clip=true
+	var art:=hybrid_rendered_asset(tex,r,node_name if node_name!="" else "Lower_"+key)
+	if fit:art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	return art
+
+func approved_lower_home():
+	var extra:=maxf(0.0,float(display_size.y)-960.0)
+	var x:=maxf(0.0,(float(display_size.x)-540.0)*.5)
+	var top_y:=440+extra*.46
+	lower_art("wood",Rect2(0,top_y-1,display_size.x,display_size.y-top_y+1),"Approved_background")
+	# The approved 0.49 hero and live top counters are intentionally unchanged.
+	var top:=hybrid_sprite("hero",Rect2(0,0,display_size.x,top_y))
+	top.name="Approved_workshop"
+	top.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	var left:=approved_art("counter_l",Rect2(x+12,10,159,41))
+	hybrid_timer=hybrid_text(Rect2(x+40,10,97,41),home_life_text(),15,Color("#fff2da"),false)
+	hybrid_click(Rect2(x+137,7,44,46),func():nav("shop"),left)
+	var right:=approved_art("counter_r",Rect2(x+371,10,156,41))
+	hybrid_text(Rect2(x+413,10,78,41),str(int(player.state.coins)),21,Color("#fff2da"),false)
+	hybrid_click(Rect2(x+487,7,44,46),func():nav("shop"),right)
+	var play_y:=440+extra*.47
+	var play_rect:=Rect2(x+127,play_y,286,95)
+	var play_art:=lower_art("play",play_rect,"Approved_play")
+	lower_art("play_arrow",Rect2(x+163,play_y+23,53,49),"Lower_play_arrow",true)
+	hybrid_text(Rect2(x+220,play_y+16,174,66),loc("PLAY") if int(player.state.level)<=10 else loc("REPLAY LEVELS"),36,Color("#fff8dd"),true)
+	hybrid_click(play_rect,func():start(int(player.state.level)) if player.state.level<=10 else nav("levels"),play_art)
+	var tile_y:=540+extra*(130.0/240.0)
+	var tile_h:=106+extra*(14.0/240.0)
+	var pages: Array=["levels","shop","daily","settings"]
+	var names: Array=["LEVELS","SHOP","DAILY BONUS","SETTINGS"]
+	for i in range(4):
+		var page: String=pages[i]
+		var r:=Rect2(x+15+i*130,tile_y,120,tile_h)
+		var tile:=lower_art("tile_"+page,r,"Approved_"+page)
+		var ico:=lower_art(page,Rect2(r.position+Vector2(22,4),Vector2(76,tile_h*.62)),"Lower_icon_"+page,true)
+		if page=="daily" and not player.daily_available(player.now()) and lower_daily_plain!=null:ico.texture=lower_daily_plain
+		hybrid_text(Rect2(r.position+Vector2(17,tile_h*.65),Vector2(86,tile_h*.23)),approved_label(names[i]),14,DARK,false)
+		hybrid_click(r,func():nav(page),tile)
+	var progress_y:=654+extra*(160.0/240.0)
+	var progress_h:=94+extra*(5.0/240.0)
+	lower_art("progress",Rect2(x+15,progress_y,510,progress_h),"Approved_progress")
+	lower_art("chapter",Rect2(x+25,progress_y-6,87,progress_h+6),"Lower_chapter",true)
+	lower_art("chest",Rect2(x+420,progress_y+9,91,80),"Lower_chest",true)
+	var done:=clampi(int(player.state.level)-1,0,10)
+	hybrid_text(Rect2(x+155,progress_y+7,190,29),approved_label("GAME PROGRESS"),16,Color("#38251a"),false)
+	hybrid_text(Rect2(x+340,progress_y+6,54,30),str(done)+" / 10",20,Color("#38251a"),false)
+	lower_art("track",Rect2(x+119,progress_y+44,290,24))
+	if done>0:lower_art("fill",Rect2(x+124,progress_y+48,280*float(done)/10.0,16))
+	for i in range(3):
+		var threshold: int=[2,6,10][i]
+		var sx: float=[178,292,395][i]
+		lower_art("star_gold" if done>=threshold else "star_silver",Rect2(x+sx-13,progress_y+40,26,30),"Lower_star_"+str(i),true)
+	var nav_y:=756+extra*(178.0/240.0)
+	for i in range(3):
+		var page: String=["ranking","stats","profile"][i]
+		var r:=Rect2(x+16+i*171,nav_y,166,36)
+		var tile:=lower_art("nav",r,"Lower_"+page)
+		hybrid_text(r,approved_label(["RANKING","ACHIEVEMENTS","PROFILE"][i]),15,Color("#fff0d5"),false)
+		hybrid_click(Rect2(r.position-Vector2(0,4),r.size+Vector2(0,8)),func():nav(page),tile)
+	var nickname: String="Google" if account.signed_in() and player.state.profile.nickname=="Guest" else str(player.state.profile.nickname)
+	hybrid_text(Rect2(x+20,792+extra*(183.0/240.0),500,28),loc(nickname),14,Color("#f5dfc5"),false)
+	var booster_y:=819+extra*(184.0/240.0)
+	var booster_h:=119+extra*(37.0/240.0)
+	lower_art("boosters_blank",Rect2(x+33,booster_y,474,booster_h),"Lower_boosters")
+	hybrid_text(Rect2(x+143,booster_y,254,booster_h*.22),approved_label("BOOSTERS"),22,Color("#fff0d5"),true)
+	var card_y:=booster_y+booster_h*.23
+	var card_h:=booster_h*.68
+	for i in range(3):
+		var key: String=["magnet","hammer","shuffle"][i]
+		var r:=Rect2(x+49+i*150,card_y,142,card_h)
+		var tile:=lower_art("booster_card",r,"Approved_"+key)
+		lower_art(key,Rect2(r.position+Vector2(30,4),Vector2(82,card_h*.61)),"Lower_icon_"+key,true)
+		hybrid_text(Rect2(r.position+Vector2(5,card_h*.63),Vector2(132,card_h*.27)),approved_label(key.to_upper()),16,Color("#38251a"),false)
+		var badge_rect:=Rect2(r.get_center().x-13,r.end.y-12,26,26)
+		lower_art("badge",badge_rect,"Lower_count_"+key)
+		hybrid_text(badge_rect,str(int(player.state[key])),14,Color("#fffbe9"),true)
+		hybrid_click(r,func():
+			shop_page=0
+			nav("shop"),tile)
+	hybrid_text(Rect2(x+20,float(display_size.y)-28,500,20),loc("Version "+str(ProjectSettings.get_setting("application/config/version"))),12,Color("#e1c9b7"),false)
+
 func approved_home():
+	if lower_menu_atlas!=null:
+		approved_lower_home()
+		return
 	var extra:=maxf(0.0,float(display_size.y)-960.0)
 	var x:=maxf(0.0,(float(display_size.x)-540.0)*.5)
 	var bg:=approved_art("background",Rect2(0,0,display_size.x,display_size.y),"Approved_background")

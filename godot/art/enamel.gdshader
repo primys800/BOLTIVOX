@@ -36,7 +36,7 @@ void fragment() {
  col=mix(col,vec3(0.89,0.96,1.0),band*0.20+thin*0.42);
  col=mix(col,pigment*0.68,rim*face*0.20);
  col=mix(col,pigment*1.45+vec3(0.12),bevel_glow*0.25);
- col*=mix(0.75,1.0,face);
+ col*=mix(0.64,1.0,face);
  // Machined rings and decorative inlays are printed into the resin surface.
  // They cannot cover a screw, change collision, or obscure a letter.
  float safe_mask=1.0;

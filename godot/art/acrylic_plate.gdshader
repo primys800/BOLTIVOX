@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_back, depth_prepass_alpha;
+render_mode cull_back, depth_prepass_alpha;
 uniform vec4 base_color : source_color=vec4(.05,.48,.92,1.0);
 uniform vec2 half_size=vec2(1.2,.27);
 uniform sampler2D plate_art : source_color, filter_linear, repeat_disable;
@@ -38,7 +38,11 @@ void fragment(){
   color=mix(color,sheen,smoothstep(.1,.85,local_normal.z)*skin.a*.88);
  }
  ALBEDO=clamp(color,vec3(0.0),vec3(1.0));
+ ROUGHNESS=.30;
+ METALLIC=.04;
+ SPECULAR=.42;
+ EMISSION=ALBEDO*.16;
  // The sheet transmits the lower letters, but the bright polished edge
  // remains easy to distinguish. Visual transparency never changes picking.
- ALPHA=mix(.94,1.0,rim)*fade;
+ ALPHA=mix(.88,1.0,rim)*fade;
 }

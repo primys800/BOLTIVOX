@@ -11,7 +11,7 @@ var ui: Control
 var world3d: BoltWorld3D
 var viewport3d: SubViewport
 var display_rect: TextureRect
-var display_size:=Vector2i(540,960)
+var display_size:=BoltWorld3D.PORTRAIT_FRAME
 var anchors: Dictionary = {}
 var hit_targets: Dictionary = {}
 var thawed: Dictionary = {}
@@ -179,12 +179,14 @@ func _ready():
 # Expand the visible portrait canvas without stretching any playable piece.
 func sync_display_size(redraw: bool=true):
 	var visible:=get_viewport().get_visible_rect().size
-	var target:=Vector2i(maxi(540,roundi(visible.x)),maxi(960,roundi(visible.y)))
+	var reference:=BoltWorld3D.PORTRAIT_FRAME
+	var target:=Vector2i(maxi(reference.x,roundi(visible.x)),maxi(reference.y,roundi(visible.y)))
 	if target==display_size:return
 	set_display_size(target,redraw)
 
 func set_display_size(target: Vector2i,redraw: bool=true):
-	display_size=Vector2i(maxi(540,target.x),maxi(960,target.y))
+	var reference:=BoltWorld3D.PORTRAIT_FRAME
+	display_size=Vector2i(maxi(reference.x,target.x),maxi(reference.y,target.y))
 	viewport3d.size=display_size
 	display_rect.size=Vector2(display_size)
 	ui.size=Vector2(display_size)
@@ -1692,6 +1694,11 @@ func field_bottom(play: bool):
 	for i in range(round.capacity):
 		var cell:=reserve_cell_rect(round.capacity,i)
 		var filled: bool=i<round.reserve.size()
+		# The fifth slot remains visibly distinct even before danger; the
+		# existing warning still follows the actual final available slot.
+		if i==4:
+			var accent:=field_art("cell_gold",cell.grow(2),"Field_reserve_fifth_accent",true)
+			accent.modulate=Color("#ffcb72") if round.capacity==5 and warning else Color("#d4a45d")
 		field_art("cell_gold" if filled else "cell_empty",cell,"Field_reserve_"+str(i),true)
 		if filled:
 			var letter:=field_text(cell,String(round.reserve[i]),31,DARK)

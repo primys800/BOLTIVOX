@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode cull_disabled;
+uniform bool board_surface=false;
 uniform vec4 wood_color : source_color = vec4(0.34,0.13,0.035,1.0);
 varying vec3 local_pos;
 varying vec3 world_pos;
@@ -17,5 +18,11 @@ void fragment(){
  float pattern=0.82+0.025*grain+0.009*fine+0.028*broad;
  float vignette=1.0-0.14*clamp(abs(world_pos.x)/2.7,0.0,1.0);
  float glow=exp(-dot((world_pos.xy-vec2(-0.8,1.5))*vec2(0.45,0.23),(world_pos.xy-vec2(-0.8,1.5))*vec2(0.45,0.23)));
- ALBEDO=clamp(wood_color.rgb*pattern*vignette*(0.86+0.20*glow),vec3(0.02),vec3(0.85));
+ vec3 wood=clamp(wood_color.rgb*pattern*vignette*(0.86+0.20*glow),vec3(0.02),vec3(0.85));
+ // Existing decorative wood keeps its previous baked appearance; only
+ // the board is lit and receives the real shadows of moving plates.
+ ALBEDO=board_surface ? wood*vec3(.90,.78,.68) : vec3(0.0);
+ EMISSION=board_surface ? wood*.08 : wood;
+ ROUGHNESS=.83;
+ SPECULAR=board_surface ? .20 : 0.0;
 }

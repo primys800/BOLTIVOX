@@ -2,6 +2,11 @@ extends Node3D
 class_name BoltWorld3D
 
 const SCALE_PX = 0.01
+const PORTRAIT_FRAME:=Vector2i(540,960)
+const FIELD_BOARD_RECT:=Rect2(24,264,492,468)
+const FIELD_CAMERA_POSITION:=Vector3(0,0,18)
+const GEAR_FIELD_LIFT:=32.0
+const PLATE_HALF_DEPTH:=0.105
 const GEAR_DISPLAY_SCALE:=1.20
 const GEAR_CENTER:=Vector2(270,515)
 const POLISHED=preload("res://art/polished.gdshader")
@@ -25,6 +30,7 @@ const BLENDER_ICON_KEYS=["hint","undo","clear","extra","lives","ranking","profil
 const TILE_COLORS=[Color("#238bc9"),Color("#9155c5"),Color("#51a936"),Color("#e49125"),Color("#d84f87"),Color("#12aaac"),Color("#645344")]
 var game_model_atlas: Texture2D
 var game_model_backdrop: MeshInstance3D
+var game_board_base: MeshInstance3D
 const GAME_MODEL_PATH="res://art/hybrid/boltivox_game_057.webp"
 const GAME_MODEL_REGIONS={
 	"background":Rect2(0,0,540,960),
@@ -221,10 +227,8 @@ func setup():
 	thread_mesh=BoltMetalwork.thread()
 	camera=Camera3D.new()
 	add_child(camera)
-	camera.position=Vector3(0,0,18)
-	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
-	camera.size=9.6
 	camera.current=true
+	configure_display(PORTRAIT_FRAME)
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode=Environment.BG_COLOR
@@ -261,6 +265,13 @@ func setup():
 		game_model_backdrop=rendered_hud_quad(stage,Rect2(0,0,540,960),game_model_atlas,GAME_MODEL_REGIONS["background"],Color.WHITE,false,-1.54)
 		game_model_backdrop.name="UserWorkshopBackdrop"
 		game_model_backdrop.hide()
+	# The wood base is an independent receiver, not a painted part of the
+	# moving puzzle or a screen screenshot. Reuse the existing bevel geometry.
+	game_board_base=mesh(stage,rounded_mesh(FIELD_BOARD_RECT.size.x,FIELD_BOARD_RECT.size.y,24,0.20),Color("#794728"),point(FIELD_BOARD_RECT.get_center(),-0.22))
+	game_board_base.name="GameplayWoodBase"
+	wood_finish(game_board_base,Color("#794728"),true)
+	game_board_base.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	game_board_base.hide()
 	if ResourceLoader.exists(LOGO_ART_PATH):
 		logo_art=load(LOGO_ART_PATH) as Texture2D
 
@@ -504,6 +515,10 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 	clear_board()
 	board=Node3D.new()
 	add_child(board)
+	# Shift the entire gear assembly, including its pins, without changing
+	# canonical saved poses, screw sizes or individual relative positions.
+	if round.data.get("figure","")=="gear":
+		board.position.y=GEAR_FIELD_LIFT*SCALE_PX
 	pin_body=StaticBody3D.new()
 	board.add_child(pin_body)
 	# A dark shaped recess remains in the wooden board after parts are removed.
@@ -554,6 +569,10 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 			if valid_plate_pose(pose):
 				p.position=Vector3(float(pose[0]),float(pose[1]),float(pose[2]))
 				p.rotation.z=float(pose[3])
+				# Pinned gear parts cannot travel along Z. Old saved poses
+				# keep XY/rotation but adopt the authored layer depth.
+				if descriptor.has("pose") and String(descriptor.shape).begins_with("gear_bar_"):
+					p.position.z=float(descriptor.pose[2])
 		p.position=gear_pose_position(p.position,factor)
 		p.set_meta("geometry_scale",factor)
 		plate_by_index[str(key)]=p
@@ -574,7 +593,7 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 			glass.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 			glass.metallic=0.05
 			glass.roughness=0.12
-			surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if descriptor.has("pose") and mode!="glass" and not String(descriptor.shape).begins_with("gear_bar_") else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if descriptor.has("pose") and mode!="glass" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if mode=="rail":
 			for y in [-0.45,0.45]:
 				box(board,Vector3(3.9,0.065,0.12),p.position+Vector3(0,y,-0.15),Color("#b5c2c9"),0.65)
@@ -596,7 +615,7 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 		for i in range(bolts.size()):
 			var b: Dictionary=bolts[i]
 			var v: Vector2=geometry.holes[i]
-			var offset := Vector3(v.x*SCALE_PX*factor,-v.y*SCALE_PX*factor,0.105)
+			var offset := Vector3(v.x*SCALE_PX*factor,-v.y*SCALE_PX*factor,PLATE_HALF_DEPTH)
 			if round.removed.has(b.id):continue
 			var kind:=int(b.get("kind",0))
 			var n := screw(p,offset,b.letter,kind==BoltRound.ICE and not thawed.has(b.id),kind)
@@ -622,7 +641,12 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 			remaining[p]+=1
 
 func configure_display(size: Vector2i):
-	display_extra=Vector2(size-Vector2i(540,960))
+	display_extra=Vector2(size-PORTRAIT_FRAME)
+	# One orthographic portrait camera for game and input projection.
+	# Taller/wider phones reveal extra canvas; the 9:16 safe frame is retained.
+	camera.position=FIELD_CAMERA_POSITION
+	camera.rotation=Vector3.ZERO
+	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 	camera.keep_aspect=Camera3D.KEEP_HEIGHT
 	camera.size=float(size.y)*SCALE_PX
 	if is_instance_valid(workshop_backdrop):
@@ -752,6 +776,7 @@ func show_screen(page: String, colors: Array):
 	if is_instance_valid(game_model_backdrop):
 		game_model_backdrop.visible=page=="game"
 		if is_instance_valid(workshop_backdrop):workshop_backdrop.visible=page!="game"
+	if is_instance_valid(game_board_base):game_board_base.visible=page=="game"
 	if decor_page==page:return
 	decor_page=page
 	clear_node(decor)
@@ -1267,7 +1292,7 @@ func can_pick(id: String,round: BoltRound,allow_swing: bool=false) -> bool:
 	return (round.available(id) or (allow_swing and round.swing_available(id))) and physically_accessible(id)
 
 func pick_screw(pos: Vector2,round: BoltRound,allow_swing: bool=false) -> String:
-	if pos.y<294.0 or pos.y>732.0 or pos.x<12.0 or pos.x>528.0:return ""
+	if not FIELD_BOARD_RECT.has_point(pos):return ""
 	var chosen: String=""
 	var best: float=1000000.0
 	var best_depth: float=-10000.0
@@ -1471,12 +1496,13 @@ func polish(node: MeshInstance3D,color: Color,gleam: float=0.25,gold: float=0.0,
 	node.material_override=finish_cache[key]
 	node.set_meta("original_color",color)
 
-func wood_finish(node: MeshInstance3D,color: Color):
-	var key: String="wood:"+str(color)
+func wood_finish(node: MeshInstance3D,color: Color,board_surface: bool=false):
+	var key: String="wood:"+str(color)+":"+str(board_surface)
 	if not finish_cache.has(key):
 		var material:=ShaderMaterial.new()
 		material.shader=WOOD_SHADER
 		material.set_shader_parameter("wood_color",color)
+		material.set_shader_parameter("board_surface",board_surface)
 		if finish_cache.size()>=512:finish_cache.clear()
 		finish_cache[key]=material
 	node.material_override=finish_cache[key]

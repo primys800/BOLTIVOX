@@ -64,6 +64,9 @@ func check_bottom(scene: Node):
 			if letter==null or letter.text!=String(scene.round.reserve[i]):
 				push_error("FAIL live reserve letter "+str(i))
 				failed=true
+	if art.get_node_or_null("Field_reserve_fifth_accent")==null:
+		push_error("FAIL fifth reserve slot lacks independent accent")
+		failed=true
 	var warning:=art.get_node_or_null("Field_reserve_warning")
 	if (warning!=null)!=(scene.round.reserve.size()==scene.round.capacity-1):
 		push_error("FAIL reserve warning")
@@ -86,6 +89,59 @@ func check_bottom(scene: Node):
 			if key=="extra" and scene.round.capacity>=6 and hit!=null and not hit.disabled:
 				push_error("FAIL extra slot is not disabled at capacity")
 				failed=true
+
+func check_first_field(scene: Node):
+	var world: BoltWorld3D=scene.world3d
+	var cam: Camera3D=world.camera
+	var base: MeshInstance3D=world.game_board_base
+	var art: Control=scene.hybrid_ui
+	var upper:=art.get_node_or_null("Field_words_panel") as Control
+	var lower:=art.get_node_or_null("Field_reserve_panel") as Control
+	if cam.projection!=Camera3D.PROJECTION_ORTHOGONAL or cam.rotation!=Vector3.ZERO or cam.position!=BoltWorld3D.FIELD_CAMERA_POSITION:
+		push_error("FAIL portrait camera transform")
+		failed=true
+	if not is_instance_valid(base) or not base.is_visible_in_tree() or upper==null or lower==null:
+		push_error("FAIL independent board base / HUD")
+		failed=true
+		return
+	var bounds:=base.mesh.get_aabb()
+	var p0:=cam.unproject_position(base.to_global(Vector3(bounds.position.x,bounds.end.y,0)))
+	var p1:=cam.unproject_position(base.to_global(Vector3(bounds.end.x,bounds.position.y,0)))
+	var board_rect:=Rect2(p0,p1-p0)
+	if board_rect.position.y<=upper.get_rect().end.y or board_rect.end.y>=lower.position.y or not Rect2(Vector2.ZERO,Vector2(scene.display_size)).encloses(board_rect):
+		push_error("FAIL board base clipped or overlapping HUD "+str(board_rect))
+		failed=true
+	var previous_z:=100.0
+	for part in scene.round.data.plates:
+		var body: RigidBody3D=world.plate_by_index[str(int(part.id))]
+		if previous_z<90.0 and previous_z-body.position.z<.43:
+			push_error("FAIL depth pitch "+str(part.id))
+			failed=true
+		previous_z=body.position.z
+		var geo:=BoltShapes.geometry(String(part.shape))
+		var scale_factor: float=body.get_meta("geometry_scale",1.0)
+		for v in geo.outline:
+			var local:=Vector3(v.x*BoltWorld3D.SCALE_PX*scale_factor,-v.y*BoltWorld3D.SCALE_PX*scale_factor,0)
+			if not board_rect.grow(2).has_point(cam.unproject_position(body.to_global(local))):
+				push_error("FAIL plate extends outside base "+str(part.id))
+				failed=true
+				break
+		var index:=0
+		for b in scene.round.data.bolts:
+			if int(b.plate)!=int(part.id):continue
+			var hole: Vector2=geo.holes[index]
+			var head: Node3D=world.screw_by_id[b.id]
+			var wanted:=Vector3(hole.x*BoltWorld3D.SCALE_PX*scale_factor,-hole.y*BoltWorld3D.SCALE_PX*scale_factor,BoltWorld3D.PLATE_HALF_DEPTH)
+			if head.get_parent()!=body or not head.position.is_equal_approx(wanted):
+				push_error("FAIL screw not centered on own hole "+String(b.id))
+				failed=true
+			index+=1
+		if index!=geo.holes.size():
+			push_error("FAIL hole count "+str(part.id))
+			failed=true
+	if world.physically_accessible("b13"):
+		push_error("FAIL rear screw not occluded")
+		failed=true
 
 func run():
 	output=OS.get_environment("BOLTIVOX_VISUAL_DIR")
@@ -158,9 +214,11 @@ func run():
 	scene.start(1)
 	check_board(scene)
 	check_bottom(scene)
+	check_first_field(scene)
 	await capture(scene,"07-level-01")
 	scene.set_display_size(Vector2i(540,1200))
 	check_bottom(scene)
+	check_first_field(scene)
 	await capture(scene,"26-game-tall-phone")
 	scene.world3d.board.hide()
 	await capture(scene,"28-game-shell-tall-phone")

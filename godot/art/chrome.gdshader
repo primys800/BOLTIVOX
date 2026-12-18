@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled;
+render_mode cull_disabled;
 uniform vec4 base_color : source_color = vec4(0.80,0.83,0.86,1.0);
 uniform sampler2D crown_art : source_color, filter_linear, repeat_disable;
 uniform bool has_crown_art=false;
@@ -32,5 +32,10 @@ void fragment(){
   vec3 tint_factor=clamp(base_color.rgb/vec3(.80,.83,.86),vec3(.40),vec3(1.10));
   col=mix(col,art*tint_factor,smoothstep(.15,.90,n.z));
  }
+ col=mix(col,col*.65,rim*.40);
  ALBEDO=clamp(col,vec3(0.07),vec3(1.0));
+ METALLIC=.38;
+ ROUGHNESS=.31;
+ SPECULAR=.48;
+ EMISSION=ALBEDO*.20;
 }

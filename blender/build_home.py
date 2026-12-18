@@ -141,7 +141,7 @@ def arc_arrow(material,reverse=False):
     o=extruded("Continuous arrow",pts,0,.25,material,.05)
     if reverse:o.rotation_euler.z=math.pi
 
-def icon(key):
+def icon(key,render_icon=True):
     reset()
     gold=mat("Honey gold",(.95,.47,.025),.56,.25,.38)
     cream=mat("Ivory",(.96,.80,.52),0,.25,.3)
@@ -164,6 +164,17 @@ def icon(key):
         slab("Socket",(0,-.44,.11),(.48,.40,.31),steel,.08)
         for y in [-.58,-.44,-.30]:slab("Socket thread",(0,y,.27),(.53,.07,.06),navy,.025)
     elif key=="undo":arc_arrow(cream)
+    elif key=="gift":
+        slab("Gift box",(0,-.13,0),(1.36,1.12,.46),red,.14)
+        slab("Golden lid",(0,.44,.08),(1.53,.31,.48),gold,.11)
+        slab("Gold ribbon",(0,-.03,.30),(.23,1.43,.10),gold,.045)
+        for x in [-.23,.23]:
+            ob=torus("Gift bow",(x,.70,.31),.21,.07,gold);ob.scale.x=1.25
+    elif key=="chest":
+        slab("Violet chest body",(0,-.27,0),(1.51,.84,.43),mat("Royal violet",(.30,.008,.62),.04,.23,.5),.15)
+        slab("Golden lid",(0,.32,.04),(1.55,.58,.47),gold,.24)
+        for x in [-.48,.48]:slab("Gold strap",(x,-.06,.31),(.17,1.19,.12),gold,.05)
+        slab("Lock",(0,0,.38),(.32,.35,.16),gold,.08)
     elif key=="pause":
         for x in [-.25,.25]:slab("Pause bar",(x,0,.1),(.27,1.23,.31),cream,.12)
     elif key=="shop":
@@ -209,10 +220,17 @@ def icon(key):
         cap=slab("Dark steel central head",(.17,.40,.46),(.55,.49,.08),navy,.055)
         cap.rotation_euler.z=-.42
     elif key=="shuffle":
-        for yy,rev in [(.34,False),(-.34,True)]:
-            pts=[(-.78,yy-.10),(-.33,yy-.10),(.30,-yy-.10),(.53,-yy-.10),(.53,-yy-.28),(.84,-yy),(.53,-yy+.28),(.53,-yy+.10),(.22,-yy+.10),(-.41,yy+.10),(-.78,yy+.10)]
-            if rev:pts=[(-x,-y) for x,y in pts]
-            extruded("Crossed arrow",pts,.04 if rev else 0,.20,cream,.035)
+        # Two thick circular arrows, each a simple non-self-intersecting solid.
+        for rotation in [0,math.pi]:
+            pts=[]
+            for i in range(33):
+                a=math.radians(-5+145*i/32);pts.append((.72*math.cos(a),.72*math.sin(a)))
+            a=math.radians(140);center=Vector((.55*math.cos(a),.55*math.sin(a)))
+            radial=Vector((math.cos(a),math.sin(a)));tangent=Vector((-math.sin(a),math.cos(a)))
+            pts.extend([tuple(center+radial*.29),tuple(center+tangent*.31),tuple(center-radial*.29)])
+            for i in range(32,-1,-1):
+                a=math.radians(-5+145*i/32);pts.append((.38*math.cos(a),.38*math.sin(a)))
+            ob=extruded("Raised blue circular arrow",pts,.02,.28,blue,.038);ob.rotation_euler.z=rotation
     elif key=="clear":
         a=slab("Pink eraser",(-.22,0,.12),(.89,.83,.38),red,.12);a.rotation_euler.z=.55
         b=slab("Blue eraser",(.37,.36,.12),(.55,.83,.38),blue,.12);b.rotation_euler.z=.55
@@ -254,6 +272,7 @@ def icon(key):
     elif key=="reduced":
         for i in range(3):slab("Motion trail",(-.23-i*.09,.43-i*.36,0),(1.02-i*.18,.15,.20),blue,.04)
         cyl("Stop disc",(.50,-.29,.11),.37,.24,red,.055);slab("Stop bar",(.50,-.29,.28),(.38,.13,.09),cream,.04)
+    if not render_icon:return
     studio((160,160),(0,-1.9,8),(0,0,.10),2.08)
     bpy.context.scene.view_settings.exposure=-0.7
     bpy.context.scene.cycles.samples=16
@@ -373,6 +392,8 @@ def home_surfaces():
         bpy.context.scene.view_settings.exposure=-.45
         render("home_skin_"+name)
 
-hero();play();coin();gear_backplate();gameplay_surfaces();puzzle_showpiece();puzzle_showpiece(True);home_surfaces()
+exec(compile(Path(__file__).with_name("redesign_home.py").read_text(), "redesign_home.py", "exec"))
+hero();play();coin();gear_backplate();gameplay_surfaces();puzzle_showpiece();puzzle_showpiece(True);home_surfaces();render_premium_home()
 for key in ICON_KEYS:icon(key)
-(OUT/"manifest.json").write_text(json.dumps({"assets":["home_hero.blend","home_hero.glb","home_hero.png","home_play_blank.png","home_coin.png","game_gear.png","game_screw_blank.png"]+["game_toolbar_"+str(i)+".png" for i in range(7)]+["hud_"+key+".png" for key in ICON_KEYS]+["home_puzzle.png","home_puzzle.blend","home_puzzle.glb","launcher.png","launcher.blend"]+["home_skin_"+key+".png" for key in ["counter","green","nav","cream","well","fill","booster_panel","booster_tile"]],"source":"build_home.py","scope":"home only","approval":"pending visual review"},indent=2))
+premium_files=["premium_workshop.png","premium_workshop.blend","premium_hero.png","premium_hero.blend","premium_hero.glb","hud_chest.png","hud_gift.png"]+["premium_"+k+".png" for k in ["play","counter","plus","progress","track","fill","nav","boosters"]]+["premium_tile_"+k+".png" for k in ["levels","shop","gift","settings","magnet","hammer","shuffle"]]
+(OUT/"manifest.json").write_text(json.dumps({"assets":premium_files+["home_hero.blend","home_hero.glb","home_hero.png","home_play_blank.png","home_coin.png","game_gear.png","game_screw_blank.png"]+["game_toolbar_"+str(i)+".png" for i in range(7)]+["hud_"+key+".png" for key in ICON_KEYS]+["home_puzzle.png","home_puzzle.blend","home_puzzle.glb","launcher.png","launcher.blend"]+["home_skin_"+key+".png" for key in ["counter","green","nav","cream","well","fill","booster_panel","booster_tile"]],"source":"build_home.py","scope":"home only","approval":"pending visual review"},indent=2))

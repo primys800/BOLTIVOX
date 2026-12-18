@@ -260,15 +260,13 @@ func run():
 			check(is_instance_valid(scene.hybrid_timer) and scene.hybrid_timer.text==scene.life_text(),"hybrid home live life counter")
 			check(scene.hybrid_atlas.get_width()==944 and scene.hybrid_atlas.get_height()==1788,"hybrid atlas dimensions")
 			if OS.get_environment("BOLTIVOX_REQUIRE_BLENDER_HERO")=="1":
-				check(scene.blender_hero!=null and scene.blender_workshop!=null,"Blender hero and clean workshop imported")
-				var hero=scene.hybrid_ui.get_node_or_null("Blender_hero")
-				check(hero is TextureRect and hero.texture==scene.blender_hero,"actual Blender hero used by home")
-				var workshop=scene.hybrid_ui.get_node_or_null("Blender_workshop")
-				check(workshop is TextureRect and workshop.texture==scene.blender_workshop,"separate clean workshop used by home")
-			check(scene.blender_controls!=null,"Blender home controls asset imported")
-			for key in ["play","coin"]:
-				var sprite=scene.hybrid_ui.get_node_or_null("Blender_"+key)
-				check(sprite is TextureRect and sprite.texture is AtlasTexture and sprite.texture.atlas==scene.blender_controls,"Blender rendered "+key+" actually used")
+				check(scene.has_premium_home(),"new Blender home asset pack imported")
+				for key in ["Premium_workshop","Premium_hero","Premium_play","Approved_logo","Premium_tile_levels","Premium_tile_shop","Premium_tile_gift","Premium_tile_settings","Premium_tile_magnet","Premium_tile_hammer","Premium_tile_shuffle"]:
+					check(scene.hybrid_ui.get_node_or_null(key) is TextureRect,"independent visible asset "+key)
+				check(scene.ui.get_child_count()>=13,"all new home controls have touch targets")
+			else:
+				check(scene.blender_controls!=null,"fallback home controls imported")
+
 		else:
 			check(scene.world3d.panel_nodes.get_child_count()>0,"3D HUD "+page)
 			check(not scene.hybrid_ui.visible,"hybrid art hidden outside home or when atlas unavailable")

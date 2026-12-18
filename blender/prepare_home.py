@@ -106,3 +106,12 @@ for key in ["counter","green","nav","cream","well","fill","booster_panel","boost
     img=img.crop(img.getchannel("A").getbbox())
     img.save(target/("home_skin_"+key+".webp"),quality=93,method=6)
 Image.open(src/"launcher.png").convert("RGB").save(target/"blender_launcher.png")
+
+for key in ["hero","workshop","play","counter","plus","progress","track","fill","nav","boosters","tile_levels","tile_shop","tile_gift","tile_settings","tile_magnet","tile_hammer","tile_shuffle"]:
+    img=Image.open(src/("premium_"+key+".png")).convert("RGBA")
+    if key!="workshop":img=img.crop(img.getchannel("A").getbbox())
+    img.save(target/("premium_"+key+".webp"),quality=92,method=6)
+for key in ["chest","gift","lives"]:
+    img=Image.open(src/("hud_"+key+".png")).convert("RGBA")
+    img=img.crop(img.getchannel("A").getbbox())
+    img.save(target/("premium_"+key+".webp"),quality=92,method=6)

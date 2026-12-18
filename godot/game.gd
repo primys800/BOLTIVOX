@@ -723,13 +723,13 @@ func icon_button(r: Rect2, title: String, key: String, c: Color, callback: Calla
 	return b
 
 func word_frame_rect(i: int) -> Rect2:
-	return Rect2(89+i*109,126,105,86)
+	return Rect2(89+i*109,137,105,90)
 
 func word_cell_rect(r: Rect2,n: int,j: int) -> Rect2:
 	var step:=minf(29.0,(r.size.x-14)/maxi(1,n))
 	var side:=minf(28.0,step-2.0)
 	var x:=r.get_center().x-step*n/2.0
-	return Rect2(x+j*step+(step-side)*0.5,r.position.y+43,side,side)
+	return Rect2(x+j*step+(step-side)*0.5,r.position.y+47,side,side)
 
 func reserve_cell_rect(capacity: int,i: int) -> Rect2:
 	var spacing:=60.0 if capacity<=5 else 53.0
@@ -1630,7 +1630,7 @@ func field_word(i: int,r: Rect2,play: bool):
 	else:
 		field_text(r,loc("COMPLETE"),16,CREAM,true)
 
-func new_game_field(play: bool):
+func field_top(play: bool):
 	hybrid_ui.show()
 	# One row: pause, lives, approved logo, coins, settings.
 	var pause_r:=Rect2(7,12,45,45)
@@ -1644,9 +1644,9 @@ func new_game_field(play: bool):
 		game_settings_open=true
 		render(),settings_art,play)
 	if full_menu_atlas!=null:
-		full_menu_art("logo",Rect2(174,5,192,59),"Field_logo")
+		full_menu_art("logo",Rect2(170,6,200,66),"Field_logo")
 	elif world3d.logo_art!=null:
-		var logo:=hybrid_rendered_asset(world3d.logo_art,Rect2(172,1,196,65),"Field_logo")
+		var logo:=hybrid_rendered_asset(world3d.logo_art,Rect2(170,3,200,72),"Field_logo")
 		logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	field_art("counter",Rect2(57,19,112,34),"Field_life_counter")
 	field_art("heart",Rect2(54,15,37,40),"Field_heart",true)
@@ -1659,18 +1659,19 @@ func new_game_field(play: bool):
 	var coin_add:=field_art("plus",Rect2(454,21,27,28),"Field_coin_plus",true)
 	field_button(Rect2(447,12,41,45),open_game_shop,coin_add,play and not ranked_attempt)
 	# Metal level label above a compact wooden word tray.
-	field_art("words_panel",Rect2(8,108,524,125),"Field_words_panel")
-	field_art("level",Rect2(179,70,182,41),"Field_level_plate")
-	field_text(Rect2(194,71,152,38),loc("RANKED LEVEL "+str(level_id) if ranked_attempt else ("DAILY PUZZLE" if daily_date>=0 else "LEVEL "+str(level_id))),23,Color("#30231b"))
-	field_art("word_count",Rect2(17,120,67,93),"Field_words_count")
-	field_text(Rect2(22,155,57,22),loc("WORDS"),13,DARK)
-	field_text(Rect2(21,178,59,28),str(round.completed)+"/"+str(round.data.words.size()),23,DARK)
+	field_art("words_panel",Rect2(8,119,524,130),"Field_words_panel")
+	field_art("level",Rect2(179,77,182,43),"Field_level_plate")
+	field_text(Rect2(194,78,152,40),loc("RANKED LEVEL "+str(level_id) if ranked_attempt else ("DAILY PUZZLE" if daily_date>=0 else "LEVEL "+str(level_id))),23,Color("#30231b"))
+	field_art("word_count",Rect2(17,132,67,97),"Field_words_count")
+	field_text(Rect2(22,170,57,22),loc("WORDS"),13,DARK)
+	field_text(Rect2(21,192,59,28),str(round.completed)+"/"+str(round.data.words.size()),23,DARK)
 	for i in range(4):
 		field_word(i,word_frame_rect(i),play)
 	for i in range(round.data.words.size()):
 		var x:=270.0+(float(i)-(float(round.data.words.size())-1.0)*0.5)*14.0
-		field_art("dot_gold" if i<round.completed else "dot_gray",Rect2(x-5,217,10,10),"Field_progress_"+str(i),true)
-	# No permanent fixture or background figure in the playable central area.
+		field_art("dot_gold" if i<round.completed else "dot_gray",Rect2(x-5,233,10,10),"Field_progress_"+str(i),true)
+
+func field_bottom(play: bool):
 	# Keep reserve and tool row together, with the same anchor on tall phones.
 	field_art("reserve_panel",Rect2(59,744,422,77),"Field_reserve_panel")
 	for i in range(round.capacity):
@@ -1700,6 +1701,10 @@ func new_game_field(play: bool):
 		field_art("badge",badge,"Field_tool_count_"+key,true)
 		field_text(badge,str(int(player.state[key])),17,DARK)
 		field_button(r,func():use_booster(key),tile,usable)
+
+func new_game_field(play: bool):
+	field_top(play)
+	field_bottom(play)
 	# The actual existing modal screens still own their own controls.
 	hybrid_ui.visible=round.status=="playing" and not leave_confirm and not more_boosters and not game_settings_open and not game_store_open
 

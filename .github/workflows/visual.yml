@@ -34,8 +34,8 @@ jobs:
           if [ "$FIELD_STAGE_ONLY" = "true" ]; then
             timeout 90s xvfb-run -a -s "-screen 0 720x1280x24" godot --path godot --rendering-method gl_compatibility --audio-driver Dummy --script res://tests/field_stage.gd 2>&1 | tee /tmp/field-stage.log
             if grep -E 'SCRIPT ERROR|Parse Error|SHADER ERROR|FAIL ' /tmp/field-stage.log; then exit 1; fi
-            test -s "$BOLTIVOX_VISUAL_DIR/field-stage-01-background-tall-phone.png"
-            test -s "$BOLTIVOX_VISUAL_DIR/field-stage-01-background.png"
+            test -s "$BOLTIVOX_VISUAL_DIR/field-stage-02-top-tall-phone.png"
+            test -s "$BOLTIVOX_VISUAL_DIR/field-stage-02-top.png"
             exit 0
           fi
           timeout 150s xvfb-run -a -s "-screen 0 720x1080x24" godot --path godot --rendering-method gl_compatibility --audio-driver Dummy --script res://tests/visual.gd 2>&1 | tee /tmp/visual.log

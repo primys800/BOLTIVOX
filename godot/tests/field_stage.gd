@@ -5,11 +5,20 @@ extends SceneTree
 func _initialize():
 	call_deferred("run")
 
-func capture_background(scene: Node, size: Vector2i, name: String) -> bool:
+func capture_top(scene: Node, size: Vector2i, name: String) -> bool:
 	scene.set_display_size(size,false)
 	scene.screen="game"
 	scene.world3d.show_screen("game",scene.COLS)
-	scene.hybrid_ui.hide()
+	for child in scene.hybrid_ui.get_children():
+		scene.hybrid_ui.remove_child(child)
+		child.queue_free()
+	for child in scene.ui.get_children():
+		scene.ui.remove_child(child)
+		child.queue_free()
+	scene.hit_targets.clear()
+	scene.hybrid_timer=null
+	scene.field_top(true)
+	scene.layout_content()
 	scene.world3d.effects.hide()
 	if is_instance_valid(scene.world3d.board):scene.world3d.board.hide()
 	scene.world3d.clear_node(scene.world3d.panel_nodes)
@@ -43,8 +52,14 @@ func run():
 	scene.player.state.settings.music=0
 	scene.player.state.settings.sfx=0
 	scene.apply_settings()
-	var a: bool=await capture_background(scene,Vector2i(540,1200),"field-stage-01-background-tall-phone")
-	var b: bool=await capture_background(scene,Vector2i(540,960),"field-stage-01-background")
+	scene.start(1)
+	# Four word frames are shown solely for design review.
+	# The actual game keeps the player-owned frame count.
+	var original_round: BoltRound=scene.round
+	scene.round=BoltRound.new(original_round.data,4)
+	var a: bool=await capture_top(scene,Vector2i(540,1200),"field-stage-02-top-tall-phone")
+	var b: bool=await capture_top(scene,Vector2i(540,960),"field-stage-02-top")
+	scene.round=original_round
 	scene.queue_free()
 	await process_frame
 	quit(0 if a and b else 1)

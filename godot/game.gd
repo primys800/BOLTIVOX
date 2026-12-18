@@ -27,6 +27,8 @@ var timer_label: MeshInstance3D
 var hybrid_ui: Control
 var hybrid_timer: Label
 var hybrid_atlas: Texture2D
+var approved_menu_atlas: Texture2D
+var approved_daily_plain: Texture2D
 var blender_controls: Texture2D
 var blender_hero: Texture2D
 var blender_workshop: Texture2D
@@ -35,6 +37,10 @@ const BLENDER_WORKSHOP_PATH="res://art/hybrid/home_workshop_clean.webp"
 const BLENDER_CONTROLS_PATH="res://art/hybrid/home_controls.webp"
 const BLENDER_CONTROL_REGIONS={"play":Rect2(0,0,324,100),"coin":Rect2(328,0,72,72)}
 const HYBRID_ATLAS_PATH="res://art/hybrid/home_atlas.webp"
+const APPROVED_MENU_PATH="res://art/hybrid/approved_menu.webp"
+const APPROVED_MENU_REGIONS={
+	"background":Rect2i(0,0,270,260),"boosters":Rect2i(0,263,452,119),"levels":Rect2i(455,263,120,103),"shop":Rect2i(0,385,120,103),"daily":Rect2i(123,385,120,103),"settings":Rect2i(246,385,120,103),"play":Rect2i(0,491,285,96),"progress":Rect2i(0,590,509,94),"magnet":Rect2i(0,687,134,85),"hammer":Rect2i(137,687,134,85),"shuffle":Rect2i(274,687,134,85),"counter_l":Rect2i(411,687,159,41),"counter_r":Rect2i(0,775,156,41),"ranking":Rect2i(159,775,162,32),"stats":Rect2i(324,775,162,32),"profile":Rect2i(0,819,162,32),"booster_title":Rect2i(165,819,178,24),"badge":Rect2i(346,819,21,21),"track":Rect2i(0,854,288,19),"fill":Rect2i(291,854,56,13)
+}
 const HYBRID_REGIONS={
 	"hero":Rect2(0,0,940,770),"play":Rect2(0,776,500,160),
 	"levels":Rect2(506,776,198,186),"shop":Rect2(710,776,200,186),
@@ -107,6 +113,7 @@ func _ready():
 	hybrid_ui.hide()
 	if ResourceLoader.exists(HYBRID_ATLAS_PATH):
 		hybrid_atlas=load(HYBRID_ATLAS_PATH) as Texture2D
+	load_approved_menu()
 	if ResourceLoader.exists(BLENDER_CONTROLS_PATH):
 		blender_controls=load(BLENDER_CONTROLS_PATH) as Texture2D
 	if ResourceLoader.exists(BLENDER_HERO_PATH) and ResourceLoader.exists(BLENDER_WORKSHOP_PATH):
@@ -147,7 +154,7 @@ func set_display_size(target: Vector2i,redraw: bool=true):
 	if redraw:render()
 
 func layout_content():
-	if screen=="home" and has_premium_home():return
+	if screen=="home" and (approved_menu_atlas!=null or has_premium_home()):return
 	var extra:=Vector2(display_size-Vector2i(540,960))
 	if extra==Vector2.ZERO:return
 	for child in ui.get_children():
@@ -185,8 +192,8 @@ func _process(delta):
 	if clock_acc >= 1.0:
 		clock_acc = 0
 		player.refresh(player.now())
-		if is_instance_valid(hybrid_timer) and hybrid_timer.text!=life_text():
-			hybrid_timer.text=life_text()
+		if is_instance_valid(hybrid_timer) and hybrid_timer.text!=home_life_text():
+			hybrid_timer.text=home_life_text()
 			request_viewport_frame()
 		if is_instance_valid(timer_label):
 			var value:=life_text().trim_prefix("♥ ") if screen=="game" else life_text()
@@ -910,7 +917,117 @@ func premium_home():
 			nav("shop"),tile)
 	hybrid_text(Rect2(x+20,938+extra,500,20),loc("Version "+str(ProjectSettings.get_setting("application/config/version"))),15)
 
+# Approved artwork is a sprite atlas, not a screenshot with fixed game data.
+# The reference scene contains only the decorative workshop, logo and puzzle.
+# Each control is individually drawn and wired to the existing game callbacks.
+func load_approved_menu():
+	if not ResourceLoader.exists(APPROVED_MENU_PATH):return
+	var source:=load(APPROVED_MENU_PATH) as Texture2D
+	var pixels:=source.get_image()
+	if pixels.is_compressed() and pixels.decompress()!=OK:return
+	pixels.convert(Image.FORMAT_RGBA8)
+	# Remove the small remnants of the preview's static count discs and title.
+	# The dynamic discs and title are placed over the clean surfaces below.
+	for y in range(263,275):
+		for x in range(130,325):pixels.set_pixel(x,y,pixels.get_pixel(110,y))
+	for y in range(373,382):
+		for x in range(24,428):pixels.set_pixel(x,y,pixels.get_pixel(32,y))
+	for origin in [0,137,274]:
+		for y in range(760,772):
+			for x in range(origin+51,origin+83):pixels.set_pixel(x,y,pixels.get_pixel(origin+38,y))
+	for y in range(854,873):
+		for x in range(0,69):pixels.set_pixel(x,y,pixels.get_pixel(287-x,y))
+	# Clear the notification artwork on an alternate tile for a claimed reward.
+	var daily:=pixels.get_region(APPROVED_MENU_REGIONS["daily"])
+	for y in range(3,30):
+		for x in range(82,112):
+			daily.set_pixel(x,y,daily.get_pixel(116,y))
+	approved_daily_plain=ImageTexture.create_from_image(daily)
+	approved_menu_atlas=ImageTexture.create_from_image(pixels)
+
+func home_life_text() -> String:
+	return life_text().trim_prefix("♥ ") if screen=="home" and approved_menu_atlas!=null else life_text()
+
+func approved_label(key: String) -> String:
+	var value:=loc(key)
+	return value.substr(0,1).to_upper()+value.substr(1).to_lower()
+
+func approved_art(key: String,r: Rect2,node_name: String="") -> TextureRect:
+	var tex:=AtlasTexture.new()
+	tex.atlas=approved_menu_atlas
+	tex.region=Rect2(APPROVED_MENU_REGIONS[key])
+	tex.filter_clip=true
+	return hybrid_rendered_asset(tex,r,node_name if node_name!="" else "Approved_"+key)
+
+func approved_home():
+	var extra:=maxf(0.0,float(display_size.y)-960.0)
+	var x:=maxf(0.0,(float(display_size.x)-540.0)*.5)
+	var bg:=approved_art("background",Rect2(0,0,display_size.x,display_size.y),"Approved_background")
+	var top:=hybrid_sprite("hero",Rect2(0,0,display_size.x,440+extra*.46))
+	top.name="Approved_workshop"
+	top.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	var grad:=Gradient.new()
+	grad.colors=PackedColorArray([Color(0.20,0.15,0.19,0),Color("#524653")])
+	var fade_tex:=GradientTexture2D.new()
+	fade_tex.gradient=grad
+	fade_tex.fill_from=Vector2.ZERO;fade_tex.fill_to=Vector2(0,1)
+	hybrid_rendered_asset(fade_tex,Rect2(0,430+extra*.46,display_size.x,15),"Approved_transition")
+	var left:=approved_art("counter_l",Rect2(x+12,10,159,41))
+	hybrid_timer=hybrid_text(Rect2(x+40,10,97,41),home_life_text(),15,Color("#fff2da"),false)
+	hybrid_click(Rect2(x+137,7,44,46),func():nav("shop"),left)
+	var right:=approved_art("counter_r",Rect2(x+371,10,156,41))
+	hybrid_text(Rect2(x+413,10,78,41),str(int(player.state.coins)),21,Color("#fff2da"),false)
+	hybrid_click(Rect2(x+487,7,44,46),func():nav("shop"),right)
+	var play_y:=440+extra*.46
+	var play_rect:=Rect2(x+128,play_y,285,96)
+	var play_art:=approved_art("play",play_rect)
+	hybrid_text(Rect2(x+212,play_y+15,183,65),loc("PLAY") if int(player.state.level)<=10 else loc("REPLAY LEVELS"),34,Color("#f7ffd8"),true)
+	hybrid_click(play_rect,func():start(int(player.state.level)) if player.state.level<=10 else nav("levels"),play_art)
+	var pages: Array=["levels","shop","daily","settings"]
+	var names: Array=["LEVELS","SHOP","DAILY BONUS","SETTINGS"]
+	for i in range(4):
+		var page: String=pages[i]
+		var r:=Rect2(x+16+i*129.4,540+extra*.56,120,103)
+		var tile:=approved_art(page,r)
+		if page=="daily" and not player.daily_available(player.now()) and approved_daily_plain!=null:tile.texture=approved_daily_plain
+		hybrid_text(Rect2(r.position+Vector2(3,71),Vector2(114,28)),approved_label(names[i]),14,DARK,false)
+		hybrid_click(r,func():nav(page),tile)
+	var progress_y:=654+extra*.66
+	approved_art("progress",Rect2(x+16,progress_y,508,94))
+	var done:=clampi(int(player.state.level)-1,0,10)
+	hybrid_text(Rect2(x+116,progress_y+10,172,25),approved_label("GAME PROGRESS"),15,Color("#52311d"),false)
+	hybrid_text(Rect2(x+292,progress_y+9,118,28),str(done)+" / 10",19,Color("#52311d"),false)
+	approved_art("track",Rect2(x+119,progress_y+46,288,19))
+	if done>0:approved_art("fill",Rect2(x+123,progress_y+49,280*float(done)/10.0,13))
+	for i in range(3):
+		var page: String=["ranking","stats","profile"][i]
+		var r:=Rect2(x+16+i*171,756+extra*.75,162,33)
+		var tile:=approved_art(page,r)
+		hybrid_text(r,approved_label(["RANKING","ACHIEVEMENTS","PROFILE"][i]),15,Color("#fff2da"),false)
+		hybrid_click(Rect2(r.position-Vector2(0,5),r.size+Vector2(0,10)),func():nav(page),tile)
+	var nickname: String="Google" if account.signed_in() and player.state.profile.nickname=="Guest" else str(player.state.profile.nickname)
+	hybrid_text(Rect2(x+20,792+extra*.81,500,22),loc(nickname),14,Color("#fff2da"),false)
+	var booster_y:=819+extra*.86
+	approved_art("boosters",Rect2(x+44,booster_y,452,119))
+	approved_art("booster_title",Rect2(x+181,booster_y-8,178,24))
+	hybrid_text(Rect2(x+181,booster_y-8,178,24),approved_label("BOOSTERS"),16,Color("#fff2da"),false)
+	for i in range(3):
+		var key: String=["magnet","hammer","shuffle"][i]
+		var r:=Rect2(x+56+i*144.5,booster_y+21,134,85)
+		var tile:=approved_art(key,r)
+		hybrid_text(Rect2(r.position+Vector2(3,56),Vector2(128,21)),approved_label("SHUFFLE" if key=="shuffle" else key.to_upper()),14,Color("#543522"),false)
+		var badge_rect:=Rect2(r.get_center().x-10.5,r.end.y-11,21,21)
+		approved_art("badge",badge_rect)
+		hybrid_text(badge_rect,str(int(player.state[key])),14,Color("#fffbdc"),false)
+		hybrid_click(r,func():
+			shop_page=0
+			nav("shop"),tile)
+	hybrid_text(Rect2(x+20,float(display_size.y)-20,500,20),loc("Version "+str(ProjectSettings.get_setting("application/config/version"))),12,Color("#e8d3bf"),false)
+
 func hybrid_home():
+	if approved_menu_atlas!=null:
+		approved_home()
+		return
 	if has_premium_home():
 		premium_home()
 		return

@@ -4,6 +4,7 @@ class_name BoltLocale
 const UK = {
   "WORKSHOP": "МАЙСТЕРНЯ",
   "PLAY": "ГРАТИ",
+  "GAME PROGRESS": "ПРОГРЕС У ГРІ",
   "LOCK": "ЗАМОК",
   "CLEAR": "ОЧИСТИТИ",
   "EXTRA": "КОМІРКА",

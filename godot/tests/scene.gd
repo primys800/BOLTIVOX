@@ -257,9 +257,13 @@ func run():
 		check(scene.ui.get_child_count()>0,"screen "+page)
 		if page=="home" and scene.hybrid_atlas!=null:
 			check(scene.hybrid_ui.visible and scene.hybrid_ui.get_child_count()>20,"hybrid home renders independent atlas sprites and live labels")
-			check(is_instance_valid(scene.hybrid_timer) and scene.hybrid_timer.text==scene.life_text(),"hybrid home live life counter")
+			check(is_instance_valid(scene.hybrid_timer) and scene.hybrid_timer.text==scene.home_life_text(),"hybrid home live life counter")
 			check(scene.hybrid_atlas.get_width()==944 and scene.hybrid_atlas.get_height()==1788,"hybrid atlas dimensions")
-			if OS.get_environment("BOLTIVOX_REQUIRE_BLENDER_HERO")=="1":
+			if scene.approved_menu_atlas!=null:
+				for key in ["Approved_workshop","Approved_play","Approved_levels","Approved_shop","Approved_daily","Approved_settings","Approved_progress","Approved_magnet","Approved_hammer","Approved_shuffle"]:
+					check(scene.hybrid_ui.get_node_or_null(key) is TextureRect,"approved independent asset "+key)
+				check(scene.ui.get_child_count()>=13,"approved home has real touch targets")
+			elif OS.get_environment("BOLTIVOX_REQUIRE_BLENDER_HERO")=="1":
 				check(scene.has_premium_home(),"new Blender home asset pack imported")
 				for key in ["Premium_workshop","Premium_play","Approved_logo","Premium_tile_levels","Premium_tile_shop","Premium_tile_gift","Premium_tile_settings","Premium_tile_magnet","Premium_tile_hammer","Premium_tile_shuffle"]:
 					check(scene.hybrid_ui.get_node_or_null(key) is TextureRect,"independent visible asset "+key)

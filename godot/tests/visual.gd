@@ -44,6 +44,49 @@ func check_board(scene: Node):
 		push_error("FAIL incomplete 3D board")
 		failed=true
 
+func check_bottom(scene: Node):
+	var art: Control=scene.hybrid_ui
+	var reserve_count:=art.get_node_or_null("Field_reserve_count") as Label
+	if reserve_count==null or not reserve_count.text.ends_with(str(scene.round.reserve.size())+"/"+str(scene.round.capacity)):
+		push_error("FAIL live reserve count")
+		failed=true
+	var previous:=Rect2()
+	for i in range(scene.round.capacity):
+		var cell:=art.get_node_or_null("Field_reserve_"+str(i)) as Control
+		var expected: Rect2=scene.reserve_cell_rect(scene.round.capacity,i)
+		expected.position+=scene.world3d.layout_offset("game",expected.get_center().y)
+		if cell==null or not cell.get_rect().is_equal_approx(expected) or (i>0 and previous.intersects(expected)):
+			push_error("FAIL reserve geometry "+str(i))
+			failed=true
+		previous=expected
+		if i<scene.round.reserve.size():
+			var letter:=art.get_node_or_null("Field_reserve_letter_"+str(i)) as Label
+			if letter==null or letter.text!=String(scene.round.reserve[i]):
+				push_error("FAIL live reserve letter "+str(i))
+				failed=true
+	var warning:=art.get_node_or_null("Field_reserve_warning")
+	if (warning!=null)!=(scene.round.reserve.size()==scene.round.capacity-1):
+		push_error("FAIL reserve warning")
+		failed=true
+	for i in range(7):
+		var key: String=["shop","undo","hint","hammer","magnet","shuffle","extra"][i]
+		var tile:=art.get_node_or_null("Field_tool_"+key) as Control
+		var hit:=scene.ui.get_node_or_null("Hit_Field_tool_"+key) as Button
+		var caption:=art.get_node_or_null("Field_tool_title_"+key) as Label
+		var expected: Rect2=scene.field_tool_rect(i)
+		expected.position+=scene.world3d.layout_offset("game",expected.get_center().y)
+		if tile==null or hit==null or caption==null or not tile.get_rect().is_equal_approx(expected) or not hit.get_rect().is_equal_approx(expected) or not Rect2(Vector2.ZERO,Vector2(scene.display_size)).encloses(expected):
+			push_error("FAIL tool artwork / hit target "+key)
+			failed=true
+		if key!="shop":
+			var quantity:=art.get_node_or_null("Field_tool_quantity_"+key) as Label
+			if quantity==null or quantity.text!=str(int(scene.player.state[key])):
+				push_error("FAIL live tool quantity "+key)
+				failed=true
+			if key=="extra" and scene.round.capacity>=6 and hit!=null and not hit.disabled:
+				push_error("FAIL extra slot is not disabled at capacity")
+				failed=true
+
 func run():
 	output=OS.get_environment("BOLTIVOX_VISUAL_DIR")
 	if output=="":
@@ -114,8 +157,10 @@ func run():
 	scene.player.state.settings.language="en"
 	scene.start(1)
 	check_board(scene)
+	check_bottom(scene)
 	await capture(scene,"07-level-01")
 	scene.set_display_size(Vector2i(540,1200))
+	check_bottom(scene)
 	await capture(scene,"26-game-tall-phone")
 	scene.world3d.board.hide()
 	await capture(scene,"28-game-shell-tall-phone")
@@ -127,7 +172,13 @@ func run():
 	scene.player.state.settings.language="uk"
 	scene.round.reserve.assign(["B","K","R","D"])
 	scene.render()
+	check_bottom(scene)
 	await capture(scene,"30-game-shell-uk-tall-phone")
+	scene.round.capacity=6
+	scene.round.reserve.append("E")
+	scene.render()
+	check_bottom(scene)
+	await capture(scene,"31-reserve-six-uk-tall-phone")
 	scene.player.state.settings.language=preview_language
 	scene.round=original_round
 	scene.render()

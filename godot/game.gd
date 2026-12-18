@@ -732,9 +732,9 @@ func word_cell_rect(r: Rect2,n: int,j: int) -> Rect2:
 	return Rect2(x+j*step+(step-side)*0.5,r.position.y+47,side,side)
 
 func reserve_cell_rect(capacity: int,i: int) -> Rect2:
-	var spacing:=60.0 if capacity<=5 else 53.0
+	var spacing:=64.0 if capacity<=5 else 56.0
 	var side:=spacing-6.0
-	return Rect2(270.0-float(capacity)*spacing/2.0+i*spacing+3.0,755,side,side)
+	return Rect2(270.0-float(capacity)*spacing/2.0+i*spacing+3.0,764,side,side)
 
 func flight_target(letter: String,frames_before: Array,reserve_before: Array) -> Vector2:
 	# The first collected character follows the same first-empty-slot order as put().
@@ -1592,6 +1592,7 @@ func field_text(r: Rect2,value: String,fs: int,color: Color=CREAM,outlined: bool
 
 func field_button(r: Rect2,callback: Callable,art: Control,enabled: bool):
 	var b:=touch_target(r,callback,enabled)
+	b.name="Hit_"+String(art.name)
 	art.modulate=Color.WHITE if enabled else Color(0.78,0.78,0.78)
 	b.button_down.connect(func():
 		audio.effect("tap")
@@ -1671,36 +1672,55 @@ func field_top(play: bool):
 		var x:=270.0+(float(i)-(float(round.data.words.size())-1.0)*0.5)*14.0
 		field_art("dot_gold" if i<round.completed else "dot_gray",Rect2(x-5,233,10,10),"Field_progress_"+str(i),true)
 
+func field_tool_rect(i: int) -> Rect2:
+	return Rect2(8+i*75,842,74,74)
+
+func field_tool_title(key: String) -> String:
+	# Keep the two longest Ukrainian labels readable on narrow tools.
+	if String(player.state.settings.get("language","en"))=="uk":
+		if key=="undo":return "НАЗАД"
+		if key=="shuffle":return "МІКС"
+	return loc(key.to_upper())
+
 func field_bottom(play: bool):
-	# Keep reserve and tool row together, with the same anchor on tall phones.
-	field_art("reserve_panel",Rect2(59,744,422,77),"Field_reserve_panel")
+	# Independent lower component: shared logical rectangles also drive flight targets.
+	# All backgrounds and icons reuse the supplied individual model regions.
+	field_art("reserve_panel",Rect2(59,738,422,92),"Field_reserve_panel")
+	var warning: bool=round.reserve.size()>=round.capacity-1
+	var count:=field_text(Rect2(105,739,330,24),loc("RESERVE "+str(round.reserve.size())+"/"+str(round.capacity)),18,Color("#ffdf82") if warning else CREAM,true)
+	count.name="Field_reserve_count"
 	for i in range(round.capacity):
 		var cell:=reserve_cell_rect(round.capacity,i)
 		var filled: bool=i<round.reserve.size()
 		field_art("cell_gold" if filled else "cell_empty",cell,"Field_reserve_"+str(i),true)
 		if filled:
-			field_text(cell,String(round.reserve[i]),31,DARK)
-		elif i==round.capacity-1 and round.reserve.size()==round.capacity-1:
+			var letter:=field_text(cell,String(round.reserve[i]),31,DARK)
+			letter.name="Field_reserve_letter_"+str(i)
+		elif i==round.capacity-1 and warning:
 			field_art("warning",Rect2(cell.end-Vector2(22,22),Vector2(22,22)),"Field_reserve_warning",true)
-	# Original supplied square button models, icons and live quantity badges.
+	# Seven separate live controls. Icon, quantity and caption occupy different areas.
 	for i in range(7):
 		var key: String=["shop","undo","hint","hammer","magnet","shuffle","extra"][i]
-		var r:=Rect2(8+i*75,839,74,74)
+		var r:=field_tool_rect(i)
 		var tile:=field_art(["button_blue","button_blue","button_orange","button_pink","button_purple","button_green","button_blue"][i],r,"Field_tool_"+key,true)
+		var usable: bool=play and not ranked_attempt
+		if key!="shop":
+			usable=usable and int(player.state[key])>0
+			if key=="extra":usable=usable and round.capacity<6
+			if key=="hint":usable=usable and (hint_target=="" or not round.available(hint_target))
+			if key=="undo":usable=usable and not undo_state.is_empty()
+		var icon:=field_art(key,Rect2(r.position+Vector2(9,5),Vector2(46,46)),"Field_tool_icon_"+key,true)
+		icon.modulate=Color.WHITE if usable else Color(0.78,0.78,0.78)
+		var caption:=field_text(Rect2(r.position+Vector2(2,53),Vector2(70,19)),field_tool_title(key),13,CREAM,true)
+		caption.name="Field_tool_title_"+key
 		if key=="shop":
-			field_art("shop",Rect2(r.position+Vector2(10,4),Vector2(54,49)),"Field_shop_icon",true)
-			field_text(Rect2(r.position+Vector2(4,50),Vector2(66,19)),loc("SHOP"),14,CREAM,true)
-			field_button(r,open_game_shop,tile,play and not ranked_attempt)
-			continue
-		var usable: bool=play and not ranked_attempt and int(player.state[key])>0
-		if key=="extra":usable=usable and round.capacity<6
-		if key=="hint":usable=usable and (hint_target=="" or not round.available(hint_target))
-		if key=="undo":usable=usable and not undo_state.is_empty()
-		field_art(key,Rect2(r.position+Vector2(9,6),Vector2(56,56)),"Field_tool_icon_"+key,true)
-		var badge:=Rect2(r.end-Vector2(27,27),Vector2(27,27))
-		field_art("badge",badge,"Field_tool_count_"+key,true)
-		field_text(badge,str(int(player.state[key])),17,DARK)
-		field_button(r,func():use_booster(key),tile,usable)
+			field_button(r,open_game_shop,tile,usable)
+		else:
+			var badge:=Rect2(r.end.x-26,r.position.y+1,25,25)
+			field_art("badge",badge,"Field_tool_count_"+key,true)
+			var quantity:=field_text(badge,str(int(player.state[key])),15,DARK)
+			quantity.name="Field_tool_quantity_"+key
+			field_button(r,func():use_booster(key),tile,usable)
 
 func new_game_field(play: bool):
 	field_top(play)

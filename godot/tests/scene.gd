@@ -72,9 +72,10 @@ func run():
 	check(scene.round.data.figure=="gear" and int(scene.round.data.layout_revision)==3,"authored gear level revision")
 	for part in scene.round.data.plates:
 		var body: RigidBody3D=scene.world3d.plate_by_index[str(int(part.id))]
-		var expected:=BoltWorld3D.point(Vector2(part.pose[0],part.pose[1]),part.pose[2])
+		var expected:=BoltWorld3D.gear_pose_position(BoltWorld3D.point(Vector2(part.pose[0],part.pose[1]),part.pose[2]),BoltWorld3D.GEAR_DISPLAY_SCALE)
 		check(body.position.distance_to(expected)<0.05,"authored pose "+str(part.id))
 		check(String(body.get_meta("plate_shape"))==String(part.shape),"authored figure mesh "+str(part.id))
+		check(is_equal_approx(float(body.get_meta("geometry_scale",1.0)),BoltWorld3D.GEAR_DISPLAY_SCALE),"physical plate scale "+str(part.id))
 	check(not scene.world3d.physically_accessible("b13"),"rocket has real rear layer occlusion")
 	var first_head: Node3D=scene.world3d.screw_by_id.values()[0]
 	var crown: MeshInstance3D=first_head.get_node("ChromeCrown")
@@ -196,7 +197,7 @@ func run():
 			check(scene.round.data.figure=="gear" and int(scene.round.data.layout_revision)==3,"authored second gear level revision")
 			for part in scene.round.data.plates:
 				var robot_body: RigidBody3D=scene.world3d.plate_by_index[str(int(part.id))]
-				var expected_pose:=BoltWorld3D.point(Vector2(part.pose[0],part.pose[1]),part.pose[2])
+				var expected_pose:=BoltWorld3D.gear_pose_position(BoltWorld3D.point(Vector2(part.pose[0],part.pose[1]),part.pose[2]),BoltWorld3D.GEAR_DISPLAY_SCALE)
 				check(robot_body.position.distance_to(expected_pose)<0.06,"robot component pose "+str(part.id))
 			check(not scene.world3d.physically_accessible("b13"),"robot rear screw is covered")
 		var live_count:=0

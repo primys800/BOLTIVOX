@@ -2,6 +2,8 @@ extends Node3D
 class_name BoltWorld3D
 
 const SCALE_PX = 0.01
+const GEAR_DISPLAY_SCALE:=1.20
+const GEAR_CENTER:=Vector2(270,515)
 const POLISHED=preload("res://art/polished.gdshader")
 const WOOD_SHADER=preload("res://art/wood.gdshader")
 const ENAMEL_SHADER=preload("res://art/enamel.gdshader")
@@ -113,6 +115,12 @@ var collision_cache: Dictionary = {}
 static func point(p: Vector2, z: float=0.0) -> Vector3:
 	return Vector3((p.x-270.0)*SCALE_PX,(480.0-p.y)*SCALE_PX,z)
 
+# Scale authored positions and all their geometry together. Saved poses remain
+# in the original level coordinate system, so old sessions and undo remain valid.
+static func gear_pose_position(pos: Vector3, factor: float) -> Vector3:
+	var origin:=point(GEAR_CENTER)
+	return Vector3(origin.x+(pos.x-origin.x)*factor,origin.y+(pos.y-origin.y)*factor,pos.z)
+
 func mat(color: Color, metal: float=0.0, rough: float=0.32) -> StandardMaterial3D:
 	var cache_key: String=str(color)+":"+str(metal)+":"+str(rough)
 	if material_cache.has(cache_key):return material_cache[cache_key]
@@ -160,12 +168,17 @@ func cylinder(parent: Node3D,r: float,depth: float,pos: Vector3,color: Color,met
 
 # Meshes are immutable after caching. A changing label swaps resources rather
 # than modifying shared glyph geometry, including joker donor exchanges.
-func glyph_mesh(value: String, size: float) -> TextMesh:
-	var key: String=JSON.stringify([value,size])
+func glyph_mesh(value: String, size: float, bold_face: bool=false) -> TextMesh:
+	var key: String=JSON.stringify([value,size,bold_face])
 	if not text_mesh_cache.has(key):
 		var m:=TextMesh.new()
 		m.text=value
 		m.font_size=64
+		if bold_face:
+			var bold_font:=FontVariation.new()
+			bold_font.base_font=ThemeDB.fallback_font
+			bold_font.variation_embolden=0.65
+			m.font=bold_font
 		m.pixel_size=size/64.0
 		m.depth=0.035
 		if text_mesh_cache.size()>=256:text_mesh_cache.clear()
@@ -179,7 +192,11 @@ func replace_glyph(n: MeshInstance3D, value: String):
 	if not is_instance_valid(n) or not n.mesh is TextMesh:return
 	var old: TextMesh=n.mesh
 	if old.text==value:return
-	n.mesh=glyph_mesh(value,old.pixel_size*64.0)
+	n.mesh=glyph_mesh(value,old.pixel_size*64.0,bool(n.get_meta("bold_face",false)))
+	if n.has_meta("game_text_center"):
+		var anchor: Vector3=n.get_meta("game_text_center")
+		var bounds:=n.mesh.get_aabb()
+		n.position=anchor-Vector3(bounds.get_center().x,bounds.get_center().y,0)
 	if n.name=="Letter":
 		var center:=Basis(Vector3.BACK,n.rotation.z)*n.mesh.get_aabb().get_center()
 		n.position.x=-center.x
@@ -188,6 +205,9 @@ func replace_glyph(n: MeshInstance3D, value: String):
 		var width: float=n.mesh.get_aabb().size.x
 		var fit: float=n.get_meta("fit_width")
 		n.scale.x=minf(1.0,fit/maxf(width,0.001))
+		if n.has_meta("game_text_center"):
+			var anchor: Vector3=n.get_meta("game_text_center")
+			n.position.x=anchor.x-n.mesh.get_aabb().get_center().x*n.scale.x
 
 func setup():
 	if ResourceLoader.exists("res://art/hybrid/blender_hud_icons.webp"):
@@ -420,6 +440,8 @@ func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool, kind: int
 	var glyph: String="★" if kind==BoltRound.JOKER else letter
 	var size:=0.18 if glyph.length()>1 else 0.30
 	var face:=text_mesh(n,glyph,size,Vector3(0,0,0.183),Color("#142839"))
+	face.mesh=glyph_mesh(glyph,size,true)
+	face.set_meta("bold_face",true)
 	# Center the actual glyph bounds on the chrome crown rather than the font baseline.
 	var glyph_center:=face.mesh.get_aabb().get_center()
 	face.position.x=-glyph_center.x
@@ -502,6 +524,7 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 		var descriptor: Dictionary=round.data.plates[int(key)]
 		var geometry := BoltShapes.geometry(descriptor.shape)
 		var mode: String=descriptor.get("mechanism","normal")
+		var factor: float=GEAR_DISPLAY_SCALE if String(descriptor.shape).begins_with("gear_bar_") else 1.0
 		var row: int=int(key)%3
 		var layer: int=int(key)/3
 		var p := RigidBody3D.new()
@@ -531,11 +554,14 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 			if valid_plate_pose(pose):
 				p.position=Vector3(float(pose[0]),float(pose[1]),float(pose[2]))
 				p.rotation.z=float(pose[3])
+		p.position=gear_pose_position(p.position,factor)
+		p.set_meta("geometry_scale",factor)
 		plate_by_index[str(key)]=p
 		plate_modes[p]=mode
 		var color: Color=Color(String(descriptor.color)) if descriptor.has("color") else colors[(int(key)+level)%colors.size()]
 		var surface:=mesh(p,plate_geometry(descriptor.shape),color,Vector3.ZERO,0.30,0.23)
 		surface.name="MachinedPlate"
+		surface.scale=Vector3(factor,factor,1.0)
 		if String(descriptor.shape).begins_with("gear_bar_"):
 			acrylic_finish(surface,color)
 		elif mode!="glass":
@@ -561,7 +587,7 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 			var pts:=PackedVector3Array()
 			for pt in geometry.outline:
 				for z in [-0.09,0.09]:
-					pts.append(Vector3(pt.x*SCALE_PX,-pt.y*SCALE_PX,z))
+					pts.append(Vector3(pt.x*SCALE_PX*factor,-pt.y*SCALE_PX*factor,z))
 			convex.points=pts
 			collision_cache[shape_key]=convex
 		collision.shape=collision_cache[shape_key]
@@ -570,10 +596,11 @@ func make_board(round: BoltRound, level: int, colors: Array, thawed: Dictionary,
 		for i in range(bolts.size()):
 			var b: Dictionary=bolts[i]
 			var v: Vector2=geometry.holes[i]
-			var offset := Vector3(v.x*SCALE_PX,-v.y*SCALE_PX,0.105)
+			var offset := Vector3(v.x*SCALE_PX*factor,-v.y*SCALE_PX*factor,0.105)
 			if round.removed.has(b.id):continue
 			var kind:=int(b.get("kind",0))
 			var n := screw(p,offset,b.letter,kind==BoltRound.ICE and not thawed.has(b.id),kind)
+			n.scale=Vector3(factor,factor,1.0)
 			if String(descriptor.shape).begins_with("gear_bar_"):
 				var letter_mesh: MeshInstance3D=n.get_node("Letter")
 				letter_mesh.rotation.z=-p.rotation.z
@@ -626,7 +653,10 @@ func hud_shift(page: String,original: Vector3) -> Vector3:
 func layout_hud(page: String):
 	for child in panel_nodes.get_children():
 		if child is Node3D:
-			child.position+=hud_shift(page,child.position)
+			var shift:=hud_shift(page,child.position)
+			child.position+=shift
+			if child.has_meta("game_text_center"):
+				child.set_meta("game_text_center",Vector3(child.get_meta("game_text_center"))+shift)
 
 func board_position(display_point: Vector2) -> Vector2:
 	return display_point-display_extra*.5
@@ -1040,12 +1070,22 @@ func ui_text(rect: Rect2, value: String, fs: int, color: Color, offset: float=0.
 	var n:=text_mesh(panel_nodes,value,float(fs)*SCALE_PX,point(rect.get_center()+Vector2(0,float(fs)*0.20),hud_depth+offset),color)
 	n.material_override=flat_material(color,true)
 	n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if decor_page=="game":
+		n.mesh=glyph_mesh(value,float(fs)*SCALE_PX,true)
+		n.set_meta("bold_face",true)
+		var anchor:=point(rect.get_center(),hud_depth+offset)
+		n.set_meta("game_text_center",anchor)
+		var center:=n.mesh.get_aabb().get_center()
+		n.position=anchor-Vector3(center.x,center.y,0)
 	# Fit very long labels without clipping narrow buttons.
 	var width:=n.mesh.get_aabb().size.x
 	var max_width:=maxf(0.1,(rect.size.x-8)*SCALE_PX)
 	n.set_meta("fit_width",max_width)
 	if width>max_width:
 		n.scale.x=max_width/width
+		if n.has_meta("game_text_center"):
+			var anchor: Vector3=n.get_meta("game_text_center")
+			n.position.x=anchor.x-n.mesh.get_aabb().get_center().x*n.scale.x
 	return n
 
 func set_ui_text(n: MeshInstance3D, value: String):
@@ -1264,7 +1304,8 @@ func capture_poses() -> Dictionary:
 	for key in plate_by_index:
 		var p=plate_by_index[key]
 		if is_instance_valid(p) and int(remaining.get(p,0))>0:
-			poses[key]=[p.position.x,p.position.y,p.position.z,p.rotation.z]
+			var canonical:=gear_pose_position(p.position,1.0/float(p.get_meta("geometry_scale",1.0)))
+			poses[key]=[canonical.x,canonical.y,canonical.z,p.rotation.z]
 	return poses
 
 # Screen-facing world-space test against the CURRENT transformed perforated
@@ -1274,7 +1315,7 @@ func plate_covers_point(p: RigidBody3D, target: Vector3) -> bool:
 	if not is_instance_valid(p) or int(remaining.get(p,0))<=0:return false
 	if p.global_position.z+0.105<=target.z+0.001:return false
 	var local:=p.to_local(Vector3(target.x,target.y,p.global_position.z))
-	var sample:=Vector2(local.x,-local.y)/SCALE_PX
+	var sample:=Vector2(local.x,-local.y)/(SCALE_PX*float(p.get_meta("geometry_scale",1.0)))
 	var geometry:=BoltShapes.geometry(String(p.get_meta("plate_shape","capsule")))
 	if not Geometry2D.is_point_in_polygon(sample,PackedVector2Array(geometry.outline)):return false
 	for hole in geometry.holes:
@@ -1296,7 +1337,8 @@ func physically_accessible(id: String) -> bool:
 		if not is_instance_valid(other) or not other.visible:continue
 		var other_center:=other.global_position+Vector3(0,0,0.15)
 		if other_center.z<=center.z+0.01:continue
-		if Vector2(center.x-other_center.x,center.y-other_center.y).length_squared()<0.245*0.245:return false
+		var radius:=0.245*float(plate_by_id[other_id].get_meta("geometry_scale",1.0))
+		if Vector2(center.x-other_center.x,center.y-other_center.y).length_squared()<radius*radius:return false
 	return true
 
 func can_pick(id: String,round: BoltRound,allow_swing: bool=false) -> bool:
@@ -1312,7 +1354,7 @@ func pick_screw(pos: Vector2,round: BoltRound,allow_swing: bool=false) -> String
 		var n: Node3D=screw_by_id[id]
 		if not n.visible:continue
 		var d: float=pos.distance_to(pixel(id))
-		if d>25.0:continue
+		if d>25.0*float(plate_by_id[id].get_meta("geometry_scale",1.0)):continue
 		var z: float=n.global_position.z
 		if d<best-0.5 or (absf(d-best)<=0.5 and z>best_depth):
 			chosen=id

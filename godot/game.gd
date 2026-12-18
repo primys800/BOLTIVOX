@@ -1630,7 +1630,7 @@ func game_screen():
 	world3d.mark_hint(hint_target if round.status=="playing" else "",bool(player.state.settings.reduced))
 
 	world3d.game_skin("reserve_panel",Rect2(45,737,450,80))
-	world3d.ui_text(Rect2(62,739,416,23),loc("RESERVE")+"  "+str(round.reserve.size())+"/"+str(round.capacity),17,CREAM,0.42)
+	world3d.ui_text(Rect2(62,738,416,18),loc("RESERVE")+"  "+str(round.reserve.size())+"/"+str(round.capacity),13,CREAM,0.42)
 	for i in range(round.capacity):
 		var r:=reserve_cell_rect(round.capacity,i)
 		var filled: bool=i<round.reserve.size()

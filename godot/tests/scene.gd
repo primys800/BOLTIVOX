@@ -263,6 +263,11 @@ func run():
 				for key in ["Approved_workshop","Approved_play","Approved_levels","Approved_shop","Approved_daily","Approved_settings","Approved_progress","Approved_magnet","Approved_hammer","Approved_shuffle"]:
 					check(scene.hybrid_ui.get_node_or_null(key) is TextureRect,"approved independent asset "+key)
 				check(scene.ui.get_child_count()>=13,"approved home has real touch targets")
+				if ResourceLoader.exists(scene.FULL_MENU_PATH):
+					check(scene.full_menu_atlas!=null,"full workshop atlas loaded")
+					var backdrop=scene.hybrid_ui.get_node_or_null("Approved_background")
+					check(backdrop is TextureRect and backdrop.position==Vector2.ZERO and backdrop.size==Vector2(scene.display_size),"single full-screen workshop background")
+					check(scene.hybrid_ui.get_node_or_null("Approved_puzzle") is TextureRect,"separate decorative puzzle")
 			elif OS.get_environment("BOLTIVOX_REQUIRE_BLENDER_HERO")=="1":
 				check(scene.has_premium_home(),"new Blender home asset pack imported")
 				for key in ["Premium_workshop","Premium_play","Approved_logo","Premium_tile_levels","Premium_tile_shop","Premium_tile_gift","Premium_tile_settings","Premium_tile_magnet","Premium_tile_hammer","Premium_tile_shuffle"]:

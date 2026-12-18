@@ -27,6 +27,14 @@ var timer_label: MeshInstance3D
 var hybrid_ui: Control
 var hybrid_timer: Label
 var hybrid_atlas: Texture2D
+var full_menu_atlas: Texture2D
+const FULL_MENU_PATH="res://art/hybrid/approved_full_051.webp"
+const FULL_MENU_REGIONS={
+	"background":Rect2i(0,0,540,960),
+	"logo":Rect2i(544,0,480,112),
+	"puzzle":Rect2i(544,112,480,228),
+	"boosters":Rect2i(544,344,480,181)
+}
 var lower_menu_atlas: Texture2D
 var lower_daily_plain: Texture2D
 const LOWER_MENU_PATH="res://art/hybrid/approved_lower_050.webp"
@@ -1003,6 +1011,8 @@ func load_lower_menu():
 		for x in range(85,114):
 			daily.set_pixel(x,y,daily.get_pixel(104-x,y) if x<=104 else Color(0,0,0,0))
 	lower_daily_plain=ImageTexture.create_from_image(daily)
+	if ResourceLoader.exists(FULL_MENU_PATH):
+		full_menu_atlas=load(FULL_MENU_PATH) as Texture2D
 
 func lower_art(key: String,r: Rect2,node_name: String="",fit: bool=false) -> TextureRect:
 	var tex:=AtlasTexture.new()
@@ -1013,7 +1023,87 @@ func lower_art(key: String,r: Rect2,node_name: String="",fit: bool=false) -> Tex
 	if fit:art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	return art
 
+func full_menu_art(key: String,r: Rect2,node_name: String) -> TextureRect:
+	var tex:=AtlasTexture.new()
+	tex.atlas=full_menu_atlas
+	tex.region=Rect2(FULL_MENU_REGIONS[key])
+	tex.filter_clip=true
+	return hybrid_rendered_asset(tex,r,node_name)
+
+func approved_full_home():
+	var extra:=maxf(0.0,float(display_size.y)-960.0)
+	var x:=maxf(0.0,(float(display_size.x)-540.0)*.5)
+	# The entire workshop is one uninterrupted background. The logo, puzzle,
+	# counters and each functional control remain separate layers.
+	full_menu_art("background",Rect2(0,0,display_size.x,display_size.y),"Approved_background")
+	full_menu_art("logo",Rect2(x,71+extra*.13,540,126),"Approved_workshop")
+	full_menu_art("puzzle",Rect2(x,197+extra*.42,540,257),"Approved_puzzle")
+	var left:=approved_art("counter_l",Rect2(x+12,10,159,41))
+	hybrid_timer=hybrid_text(Rect2(x+40,10,97,41),home_life_text(),15,Color("#fff2da"),false)
+	hybrid_click(Rect2(x+137,7,44,46),func():nav("shop"),left)
+	var right:=approved_art("counter_r",Rect2(x+371,10,156,41))
+	hybrid_text(Rect2(x+413,10,78,41),str(int(player.state.coins)),21,Color("#fff2da"),false)
+	hybrid_click(Rect2(x+487,7,44,46),func():nav("shop"),right)
+	var play_y:=425+extra*.44
+	var play_rect:=Rect2(x+136,play_y,268,76)
+	var play_art:=lower_art("play",play_rect,"Approved_play")
+	lower_art("play_arrow",Rect2(x+171,play_y+16,42,43),"Lower_play_arrow",true)
+	hybrid_text(Rect2(x+222,play_y+9,166,55),loc("PLAY") if int(player.state.level)<=10 else loc("REPLAY LEVELS"),32,Color("#fff8dd"),true)
+	hybrid_click(play_rect,func():start(int(player.state.level)) if player.state.level<=10 else nav("levels"),play_art)
+	var tile_y:=509+extra*.53
+	var pages: Array=["levels","shop","daily","settings"]
+	var names: Array=["LEVELS","SHOP","DAILY BONUS","SETTINGS"]
+	for i in range(4):
+		var page: String=pages[i]
+		var r:=Rect2(x+39+i*119,tile_y,106,100)
+		var tile:=lower_art("tile_"+page,r,"Approved_"+page)
+		var ico:=lower_art(page,Rect2(r.position+Vector2(24,3),Vector2(58,63)),"Lower_icon_"+page,true)
+		if page=="daily" and not player.daily_available(player.now()) and lower_daily_plain!=null:ico.texture=lower_daily_plain
+		hybrid_text(Rect2(r.position+Vector2(6,66),Vector2(94,21)),approved_label(names[i]),13,DARK,false)
+		hybrid_click(r,func():nav(page),tile)
+	var progress_y:=618+extra*.64
+	lower_art("progress",Rect2(x+37,progress_y,466,72),"Approved_progress")
+	lower_art("chapter",Rect2(x+42,progress_y-4,74,76),"Lower_chapter",true)
+	lower_art("chest",Rect2(x+414,progress_y+5,77,63),"Lower_chest",true)
+	var done:=clampi(int(player.state.level)-1,0,10)
+	hybrid_text(Rect2(x+131,progress_y+4,190,22),approved_label("GAME PROGRESS"),16,Color("#38251a"),false)
+	hybrid_text(Rect2(x+337,progress_y+4,66,22),str(done)+" / 10",17,Color("#38251a"),false)
+	lower_art("track",Rect2(x+132,progress_y+35,270,20))
+	if done>0:lower_art("fill",Rect2(x+137,progress_y+38,260*float(done)/10.0,14))
+	for i in range(3):
+		var threshold: int=[2,6,10][i]
+		var sx: float=[183,278,378][i]
+		lower_art("star_gold" if done>=threshold else "star_silver",Rect2(x+sx-12,progress_y+32,24,24),"Lower_star_"+str(i),true)
+	var nav_y:=698+extra*.73
+	for i in range(3):
+		var page: String=["ranking","stats","profile"][i]
+		var r:=Rect2(x+43+i*159,nav_y,148,32)
+		var tile:=lower_art("nav",r,"Lower_"+page)
+		hybrid_text(r,approved_label(["RANKING","ACHIEVEMENTS","PROFILE"][i]),14,Color("#fff0d5"),false)
+		hybrid_click(Rect2(r.position-Vector2(0,4),r.size+Vector2(0,8)),func():nav(page),tile)
+	var nickname: String="Google" if account.signed_in() and player.state.profile.nickname=="Guest" else str(player.state.profile.nickname)
+	hybrid_text(Rect2(x+30,731+extra*.77,480,25),loc(nickname),14,Color("#f5dfc5"),false)
+	var booster_y:=759+extra*.81
+	full_menu_art("boosters",Rect2(x+59,booster_y,422,143),"Lower_boosters")
+	hybrid_text(Rect2(x+150,booster_y-1,240,33),approved_label("BOOSTERS"),22,Color("#fff0d5"),true)
+	for i in range(3):
+		var key: String=["magnet","hammer","shuffle"][i]
+		var r:=Rect2(x+72+i*133,booster_y+34,126,97)
+		var tile:=lower_art("booster_card",r,"Approved_"+key)
+		lower_art(key,Rect2(r.position+Vector2(34,4),Vector2(58,57)),"Lower_icon_"+key,true)
+		hybrid_text(Rect2(r.position+Vector2(3,61),Vector2(120,17)),approved_label(key.to_upper()),14,Color("#38251a"),false)
+		var badge_rect:=Rect2(r.get_center().x-12,r.end.y-14,24,24)
+		lower_art("badge",badge_rect,"Lower_count_"+key)
+		hybrid_text(badge_rect,str(int(player.state[key])),13,Color("#fffbe9"),true)
+		hybrid_click(r,func():
+			shop_page=0
+			nav("shop"),tile)
+	hybrid_text(Rect2(x+20,float(display_size.y)-30,500,20),loc("Version "+str(ProjectSettings.get_setting("application/config/version"))),12,Color("#e1c9b7"),false)
+
 func approved_lower_home():
+	if full_menu_atlas!=null:
+		approved_full_home()
+		return
 	var extra:=maxf(0.0,float(display_size.y)-960.0)
 	var x:=maxf(0.0,(float(display_size.x)-540.0)*.5)
 	var top_y:=440+extra*.46

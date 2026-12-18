@@ -19,7 +19,7 @@ runs:
           godot/art/hybrid/home_skin_*.webp
           godot/art/hybrid/blender_launcher.png
           godot/art/hybrid/premium_*.webp
-        key: blender-home-v1-${{ runner.os }}-${{ hashFiles('blender/build_home.py', 'blender/redesign_home.py', 'blender/prepare_home.py', 'godot/art/hybrid/home_atlas.webp') }}
+        key: blender-home-v1-${{ runner.os }}-${{ hashFiles('blender/build_home.py', 'blender/redesign_home.py', 'blender/visual_library.py', 'blender/prepare_home.py', 'godot/art/hybrid/home_atlas.webp') }}
     - if: steps.home_cache.outputs.cache-hit != 'true'
       shell: bash
       run: |
@@ -42,4 +42,5 @@ runs:
         for key in counter green nav cream well fill booster_panel booster_tile; do test -s "godot/art/hybrid/home_skin_$key.webp"; done
         test -s godot/art/hybrid/blender_launcher.png
         for key in hero workshop play counter plus progress track fill nav boosters tile_levels tile_shop tile_gift tile_settings tile_magnet tile_hammer tile_shuffle chest gift lives; do test -s "godot/art/hybrid/premium_$key.webp"; done
+        test -s godot/art/hybrid/premium_workshop_16.webp
         echo BOLTIVOX_REQUIRE_BLENDER_HERO=1 >> "$GITHUB_ENV"

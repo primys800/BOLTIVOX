@@ -29,8 +29,8 @@ print("Separate Blender hero and workshop sprites generated")
 # Remove the decorative home sign, not game state; keep the original room props.
 from PIL import ImageDraw, ImageOps
 logo_mask=Image.new("L",ref.size,0)
-ImageDraw.Draw(logo_mask).polygon([(94,71),(126,43),(185,31),(210,6),(329,6),(356,34),(421,44),(450,92),(444,164),(402,191),(141,197),(99,165)],fill=255)
-logo_alpha=logo_mask.filter(ImageFilter.GaussianBlur(1.4))
+ImageDraw.Draw(logo_mask).polygon([(94,104),(104,91),(131,86),(157,84),(156,69),(163,57),(175,53),(191,54),(203,43),(195,35),(213,23),(226,31),(238,29),(240,15),(267,15),(273,31),(291,32),(305,21),(322,30),(326,44),(340,49),(357,52),(371,60),(375,72),(371,85),(390,86),(410,92),(420,103),(424,117),(420,130),(436,137),(443,143),(426,146),(431,155),(418,156),(422,168),(412,165),(409,181),(399,191),(380,196),(145,196),(127,190),(121,177),(115,177),(104,187),(103,174),(91,178),(96,165),(78,166),(88,155),(77,149),(93,137),(97,127),(91,117)],fill=255)
+logo_alpha=logo_mask.filter(ImageFilter.GaussianBlur(.65))
 logo=ref.convert("RGBA")
 logo.putalpha(logo_alpha)
 logo=logo.crop((88,0,456,202))
@@ -115,3 +115,5 @@ for key in ["chest","gift","lives"]:
     img=Image.open(src/("hud_"+key+".png")).convert("RGBA")
     img=img.crop(img.getchannel("A").getbbox())
     img.save(target/("premium_"+key+".webp"),quality=92,method=6)
+
+Image.open(src/"premium_workshop_16.png").convert("RGB").save(target/"premium_workshop_16.webp",quality=93,method=6)

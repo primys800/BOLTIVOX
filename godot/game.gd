@@ -847,14 +847,14 @@ func premium_art(key: String,r: Rect2,node_name: String="") -> TextureRect:
 func premium_home():
 	var extra:=maxf(0.0,float(display_size.y)-960.0)
 	var x:=maxf(0.0,(float(display_size.x)-540.0)*.5)
-	var bg:=premium_art("workshop",Rect2(Vector2.ZERO,Vector2(display_size)),"Premium_workshop")
+	var room_key: String="workshop_16" if float(display_size.y)/float(display_size.x)<1.93 and ResourceLoader.exists("res://art/hybrid/premium_workshop_16.webp") else "workshop"
+	var bg:=premium_art(room_key,Rect2(Vector2.ZERO,Vector2(display_size)),"Premium_workshop")
 	bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	# Keep the approved brand artwork unchanged. The room and object are separate.
-	var logo:=hybrid_rendered_asset(world3d.logo_art,Rect2(x+58,33+extra*.03,424,195),"Approved_logo")
+	var logo:=hybrid_rendered_asset(world3d.logo_art,Rect2(x+67,42+extra*.035,406,184),"Approved_logo")
 	logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var height:=255.0+extra*.47
-	var hero:=premium_art("hero",Rect2(x+29,191+extra*.42,482,height),"Premium_hero")
-	hero.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	# The puzzle is physically modeled and lit together with the room.
+	# Only interactive artwork and state are drawn above the scene.
 	premium_art("counter",Rect2(x+10,10,200,47))
 	premium_art("lives",Rect2(x+15,12,41,41))
 	hybrid_timer=hybrid_text(Rect2(x+54,10,112,47),life_text(),17)
@@ -869,7 +869,7 @@ func premium_home():
 	hybrid_click(Rect2(x+479,8,49,49),func():nav("shop"),plus_coin)
 	var play_rect:=Rect2(x+99,442+extra,342,88)
 	var play_art:=premium_art("play",play_rect,"Premium_play")
-	hybrid_text(Rect2(x+119,450+extra,67,70),"▶",34)
+	hybrid_text(Rect2(x+119,450+extra,67,70),"▶",36)
 	hybrid_text(Rect2(x+187,450+extra,235,70),loc("PLAY")+" "+str(int(player.state.level)) if player.state.level<=10 else loc("REPLAY LEVELS"),36)
 	hybrid_click(play_rect,func():start(int(player.state.level)) if player.state.level<=10 else nav("levels"),play_art)
 	var names: Array=["LEVELS","SHOP","DAILY BONUS","SETTINGS"]

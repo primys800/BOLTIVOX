@@ -1,19 +1,7 @@
 # Independent Blender scene artwork; no baked localized UI or live state.
-def premium_studio(res,eye,at,scale,samples=24):
-    studio(res,eye,at,scale)
-    scene=bpy.context.scene
-    scene.cycles.samples=samples
-    scene.view_settings.view_transform="AgX"
-    try:scene.view_settings.look="AgX - Medium High Contrast"
-    except (TypeError,ValueError):pass
-    scene.view_settings.exposure=-.45
-    scene.world.node_tree.nodes["Background"].inputs[1].default_value=.16
-    for ob in list(scene.objects):
-        if ob.type=="LIGHT":bpy.data.objects.remove(ob,do_unlink=True)
-    light("Large warm key",(-3,-4,7),900,(1,.87,.67),3.0,at)
-    light("Narrow cool edge",(4,2,5),1150,(.46,.70,1),1.8,at)
-    light("Gold back rim",(-1,4,4),850,(1,.60,.23),2.0,at)
-    light("Soft front fill",(0,-5,5),120,(1,1,1),4.5,at)
+exec(compile(Path(__file__).with_name("visual_library.py").read_text(),"visual_library.py","exec"))
+def premium_studio(res,eye,at,scale,samples=64):
+    cinematic_studio(res,eye,at,scale,samples)
 
 def rounded_points(w,h,r):
     r=min(r,w*.49,h*.49)
@@ -75,8 +63,9 @@ def cut_board(name,w,h,r,z,depth,material,holes):
     ob.modifiers.new("Weighted highlights","WEIGHTED_NORMAL")
     return ob
 
-def premium_hero():
-    reset()
+def premium_hero(build_only=False):
+    if not build_only:reset()
+    original=set(bpy.context.scene.objects)
     oak=wood()
     ramp=next(n for n in oak.node_tree.nodes if n.type=="VALTORGB")
     ramp.color_ramp.elements[0].color=(.075,.019,.003,1)
@@ -93,7 +82,7 @@ def premium_hero():
     noise=brushed.new("ShaderNodeTexNoise");noise.inputs["Scale"].default_value=160
     coord=brushed.new("ShaderNodeTexCoord");mapping=brushed.new("ShaderNodeVectorMath");mapping.operation="MULTIPLY";mapping.inputs[1].default_value=(.15,8,1)
     links.new(coord.outputs["Generated"],mapping.inputs[0]);links.new(mapping.outputs[0],noise.inputs["Vector"])
-    bump=brushed.new("ShaderNodeBump");bump.inputs["Strength"].default_value=.095;bump.inputs["Distance"].default_value=.007
+    bump=brushed.new("ShaderNodeBump");bump.inputs["Strength"].default_value=.045;bump.inputs["Distance"].default_value=.004
     links.new(noise.outputs["Fac"],bump.inputs["Height"]);links.new(bump.outputs[0],brushed.get("Principled BSDF").inputs["Normal"])
     colors=[mat(n,c,.10,.16,.85) for n,c in [("Ruby pink",(.72,.003,.13)),("Golden yellow",(.95,.38,.003)),("Ocean blue",(.003,.20,.86)),("Lime green",(.16,.61,.003))]]
     holes=[(-1.56,-1.03,.22),(1.49,-.92,.22),(-1.48,1.02,.18),(1.47,1.02,.18)]
@@ -122,7 +111,12 @@ def premium_hero():
     ob=bpy.data.objects.new("Lifted upper assembly",None);bpy.context.collection.objects.link(ob)
     for item in list(bpy.context.scene.objects):
         if item not in existing and item!=ob:item.parent=ob
-    ob.rotation_euler=(.12,-.08,-.09);ob.location=(-.08,.08,.18)
+    ob.rotation_euler=(.29,-.10,-.13);ob.location=(-.08,.21,.44)
+    if build_only:
+        root=bpy.data.objects.new("Complete decorative puzzle",None);bpy.context.collection.objects.link(root)
+        for item in list(bpy.context.scene.objects):
+            if item not in original and item!=root and item.parent is None:item.parent=root
+        return root
     # Real under-light reflected inside the cutout, not a flat glow drawn over it.
     bpy.ops.object.light_add(type="POINT",location=(.23,-.50,.78));lamp=bpy.context.object;lamp.data.energy=24;lamp.data.color=(1,.43,.06);lamp.data.shadow_soft_size=.16
     premium_studio((880,720),(2.1,-6.0,7.8),(0,0,.81),5.48,56)
@@ -160,9 +154,9 @@ def premium_room():
     if sky_shader.inputs.get("Emission Color"):
         sky_shader.inputs["Emission Color"].default_value=(.11,.38,.82,1);sky_shader.inputs["Emission Strength"].default_value=.55
     # Soft foliage behind the window, with overlapping irregular clusters.
-    for i in range(30):
-        x=-2.97+(i%6)*.62+.12*math.sin(i*3.17);z=1.48+(i//6)*.81
-        sphere("Distant garden canopy",(x,3.12,z),(.42+.11*math.sin(i),.05,.40+.1*math.cos(i)),green if i%3 else green2)
+    for i in range(150):
+        x=-3.15+(i%12)*.31+.14*math.sin(i*3.17);z=1.27+(i//12)*.34
+        curved_leaf("Distant garden leaf",(x,3.13-.03*(i%4),z),.30+.14*math.sin(i*2.3),.11+.035*math.cos(i),.9*math.sin(i*2.7),green if i%3 else green2)
     for x in [-3.23,-1.40,.45]:slab("Window mullion",(x,2.99,3.65),(.16,.25,4.78),warm,.04)
     for z in [1.25,3.55,6.05]:slab("Window crossbeam",(-1.39,2.99,z),(3.82,.25,.18),warm,.035)
     # Chalkboard leans on an actual easel, rather than lying in the UI plane.
@@ -204,23 +198,53 @@ def premium_room():
         handle=cyl("Tool enamel handle",(x+(i-1.5)*.07,y,2.04),.10,.51,red if i%2 else brass,.055);handle.rotation_euler.y=(i-1.5)*.11
     for i in range(12):
         x=(-2.7 if i%2 else 2.7)+.17*math.sin(i*2);z=5.97-(i//2)*.38
-        leaf=sphere("Leaf",(x,1.0+.15*math.cos(i),z),(.20,.045,.39),green if i%3 else green2)
-        leaf.rotation_euler.y=(.7 if i%2 else -.7)+.21*math.sin(i)
+        curved_leaf("Foreground foliage",(x,1.0+.15*math.cos(i),z),.67,.20,(.7 if i%2 else -.7)+.21*math.sin(i),green if i%3 else green2)
     for x,y in [(-2.04,-1.46),(2.25,-1.04),(2.1,-3.20)]:
         torus("Steel washer",(x,y,.06),.19,.055,steel)
     # More natural perspective and selective focus in the physical workshop.
     premium_studio((720,1600),(0,-10.6,6.2),(0,.1,1.38),11.3,40)
     scene=bpy.context.scene
     scene.camera.data.type="PERSP";scene.camera.data.sensor_fit="VERTICAL";scene.camera.data.lens=32
-    scene.camera.data.dof.use_dof=True;scene.camera.data.dof.focus_distance=11.5;scene.camera.data.dof.aperture_fstop=5.6
+    scene.camera.data.dof.use_dof=True;scene.camera.data.dof.focus_distance=10.5;scene.camera.data.dof.aperture_fstop=3.8
     for ob in list(scene.objects):
         if ob.type=="LIGHT":bpy.data.objects.remove(ob,do_unlink=True)
-    light("Sunlit window",(-2.1,2.1,5.2),1100,(.70,.83,1),3.1,(0,-1,.5))
-    light("Warm studio bounce",(-3,-4,6),650,(1,.75,.49),3.4,(0,0,1))
-    light("Subtle cool fill",(4,-2,4),180,(.55,.72,1),4,(0,0,1))
+    light("Sunlit window",(-2.1,2.1,5.2),760,(.76,.87,1),2.3,(0,-1,.5))
+    light("Warm studio bounce",(-3,-4,6),440,(1,.83,.62),3.4,(0,0,1))
+    light("Subtle cool fill",(4,-2,4),90,(.65,.79,1),4,(0,0,1))
     bpy.ops.object.light_add(type="POINT",location=(-2.06,.65,4.65));ob=bpy.context.object;ob.data.energy=70;ob.data.color=(1,.47,.10);ob.data.shadow_soft_size=.35
     scene.render.film_transparent=False
-    bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"premium_workshop.blend"));render("premium_workshop")
+    # The decorative puzzle now belongs to the same physical room, receiving
+    # contact shadows and reflected window light. No UI is baked into the scene.
+    from bpy_extras.object_utils import world_to_camera_view
+    root=premium_hero(build_only=True)
+    root.location=(0,-.25,.22)
+    root.rotation_euler.z=-.21
+    root.scale=(.85,.85,.85)
+    cam=scene.camera
+    def bounds():
+        bpy.context.view_layer.update()
+        corners=[]
+        for item in root.children_recursive:
+            if item.type=="MESH" or item.type=="FONT":
+                corners.extend(world_to_camera_view(scene,cam,item.matrix_world@Vector(c)) for c in item.bound_box)
+        return min(c.x for c in corners),max(c.x for c in corners),min(c.y for c in corners),max(c.y for c in corners)
+    # Frame separate aspect ratios so that the artwork cannot drift under UI.
+    for name,rx,ry,bottom in [("premium_workshop_16",720,1280,.535),("premium_workshop",720,1600,.435)]:
+        scene.render.resolution_x=rx;scene.render.resolution_y=ry
+        cam.data.shift_y=0
+        root.scale=(.85,.85,.85)
+        for k in range(4):
+            x0,x1,y0,y1=bounds();factor=.82/max(.01,x1-x0)
+            root.scale*=factor
+        for k in range(3):
+            x0,x1,y0,y1=bounds()
+            cam.data.shift_y+=(y0-bottom)
+        # Base rests exactly on the bench (bottom of foundation is -.24).
+        root.location.z=.24*root.scale.z
+        bpy.context.view_layer.update()
+        scene.camera.data.dof.focus_distance=(cam.location-root.location).length
+        if name=="premium_workshop":bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"premium_workshop.blend"))
+        render(name)
 
 def premium_tile(key,pigment):
     icon(key,False)
@@ -230,7 +254,7 @@ def premium_tile(key,pigment):
             ob.scale*=.73
     brass,ivory=premium_base(key,2.06,1.95,.40,pigment)
     domed("Blank ivory nameplate",1.87,.48,.23,.57,.19,ivory,(0,-.62))
-    premium_studio((360,340),(0,-.45,9),(0,0,.27),2.17,40)
+    premium_studio((360,340),(0,-.95,9),(0,0,.27),2.17,64)
     render("premium_tile_"+key)
 
 def signature_launcher():
@@ -263,14 +287,14 @@ def render_premium_home():
     premium_room()
     premium_hero()
     for name,w,h,r,pigment in [
-        ("play",4.8,1.35,.64,(.075,.52,.001)),
+        ("play",4.8,1.35,.64,(.025,.33,.001)),
         ("counter",4.1,1.10,.49,(.15,.045,.012)),
         ("plus",1.05,1.05,.48,(.13,.57,.005)),
-        ("progress",5.6,1.04,.27,(.87,.62,.32)),
+        ("progress",5.6,1.04,.27,(.72,.42,.16)),
         ("track",5.4,.42,.19,(.095,.026,.007)),
         ("fill",5.4,.42,.19,(.14,.60,.006)),
         ("nav",3.8,1.02,.27,(.20,.065,.018)),
-        ("boosters",4.6,1.18,.38,(.075,.040,.085))]:
+        ("boosters",4.6,1.18,.38,(.038,.019,.055))]:
         premium_skin(name,w,h,r,pigment)
     for key,color in [("levels",(.004,.20,.72)),("shop",(.29,.007,.58)),("gift",(.88,.30,.004)),("settings",(.004,.23,.74)),("magnet",(.88,.46,.10)),("hammer",(.88,.46,.10)),("shuffle",(.88,.46,.10))]:
         premium_tile(key,color)

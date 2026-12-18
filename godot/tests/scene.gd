@@ -261,7 +261,7 @@ func run():
 			check(scene.hybrid_atlas.get_width()==944 and scene.hybrid_atlas.get_height()==1788,"hybrid atlas dimensions")
 			if OS.get_environment("BOLTIVOX_REQUIRE_BLENDER_HERO")=="1":
 				check(scene.has_premium_home(),"new Blender home asset pack imported")
-				for key in ["Premium_workshop","Premium_hero","Premium_play","Approved_logo","Premium_tile_levels","Premium_tile_shop","Premium_tile_gift","Premium_tile_settings","Premium_tile_magnet","Premium_tile_hammer","Premium_tile_shuffle"]:
+				for key in ["Premium_workshop","Premium_play","Approved_logo","Premium_tile_levels","Premium_tile_shop","Premium_tile_gift","Premium_tile_settings","Premium_tile_magnet","Premium_tile_hammer","Premium_tile_shuffle"]:
 					check(scene.hybrid_ui.get_node_or_null(key) is TextureRect,"independent visible asset "+key)
 				check(scene.ui.get_child_count()>=13,"all new home controls have touch targets")
 			else:

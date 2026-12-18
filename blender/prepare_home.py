@@ -97,3 +97,12 @@ for i in range(7):
     tile=tile.crop(tile.getchannel("A").getbbox()).resize((256,256),Image.Resampling.LANCZOS)
     tiles.alpha_composite(tile,((i%4)*256,(i//4)*256))
 tiles.save(target/"blender_toolbar.webp",quality=93,method=6)
+
+hero=Image.open(src/"home_puzzle.png").convert("RGBA")
+hero=hero.crop(hero.getchannel("A").getbbox())
+hero.save(target/"home_blender_hero.webp",quality=93,method=6)
+for key in ["counter","green","nav","cream","well","fill","booster_panel","booster_tile"]:
+    img=Image.open(src/("home_skin_"+key+".png")).convert("RGBA")
+    img=img.crop(img.getchannel("A").getbbox())
+    img.save(target/("home_skin_"+key+".webp"),quality=93,method=6)
+Image.open(src/"launcher.png").convert("RGB").save(target/"blender_launcher.png")

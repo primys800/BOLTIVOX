@@ -8,6 +8,11 @@ func run():
 	if output=="":
 		quit(1)
 		return
+	if ResourceLoader.exists("res://art/hybrid/blender_launcher.png"):
+		var texture:=load("res://art/hybrid/blender_launcher.png") as Texture2D
+		var rendered:=texture.get_image()
+		quit(0 if rendered.get_size()==Vector2i(512,512) and rendered.save_png(output)==OK else 1)
+		return
 	create_timer(60.0).timeout.connect(func():quit(1))
 	var viewport:=SubViewport.new()
 	viewport.size=Vector2i(512,512)

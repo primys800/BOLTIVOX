@@ -312,6 +312,67 @@ def gameplay_surfaces():
         bpy.context.scene.cycles.samples=20
         render("game_toolbar_"+str(i))
 
-hero();play();coin();gear_backplate();gameplay_surfaces()
+def puzzle_showpiece(icon_mode=False):
+    reset()
+    oak=wood()
+    dark=mat("Walnut",(.085,.026,.009),0,.33)
+    brass=mat("Honey brass",(.72,.30,.025),.65,.24,.35)
+    nickel=mat("Satin nickel",(.73,.82,.90),.63,.25,.30)
+    ink=mat("Engraved ink",(.009,.015,.026),0,.38)
+    colors=[mat("Jewel "+str(i),c,.05,.18,.8) for i,c in enumerate([(.012,.28,.83),(.34,.015,.77),(.27,.58,.014),(.94,.29,.008),(.72,.015,.19)])]
+    pts=[]
+    for i in range(144):
+        a=math.tau*i/144
+        r=2.16 if i%12 in (3,4,5,6,7,8) else 1.91
+        pts.append((r*math.cos(a),r*math.sin(a)))
+    extruded("Oak gear",pts,-.32,.37,oak,.065)
+    cyl("Dark inset",(0,0,.065),1.69,.11,dark,.045)
+    torus("Polished inset lip",(0,0,.14),1.72,.067,brass)
+    for i,(angle,letters) in enumerate([(-.61,"WO"),(.68,"RD"),(1.57,"VX"),(.10,"IT"),(-.83,"BL")]):
+        z=.16+i*.23
+        r=.29;h=1.18
+        local=[]
+        for j in range(25):
+            a=-math.pi/2+math.pi*j/24
+            local.append((h+r*math.cos(a),r*math.sin(a)))
+        for j in range(25):
+            a=math.pi/2+math.pi*j/24
+            local.append((-h+r*math.cos(a),r*math.sin(a)))
+        ob=extruded("Beveled jewel plate "+str(i),local,z,.19,colors[i],.055)
+        ob.rotation_euler.z=angle
+        for j,x in enumerate([-h,h]):
+            px=x*math.cos(angle);py=x*math.sin(angle)
+            cyl("Golden collar",(px,py,z+.21),.245,.12,brass,.036)
+            cyl("Silver letter cap",(px,py,z+.29),.217,.13,nickel,.042)
+            glyph(letters[j],(px,py,z+.367),.29,ink)
+    if icon_mode:
+        bg=mat("Midnight teal",(.012,.066,.095),.06,.27,.45)
+        slab("App tile",(0,0,-.57),(4.9,4.9,.38),bg,.48)
+        studio((512,512),(0,-2,10),(0,0,.1),5.25)
+        bpy.context.scene.render.film_transparent=False
+        bpy.context.scene.view_settings.exposure=-.45
+        bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"launcher.blend"))
+        render("launcher")
+    else:
+        studio((800,680),(0,-3.7,10),(0,0,.15),4.95)
+        bpy.context.scene.view_settings.exposure=-.40
+        bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"home_puzzle.blend"))
+        export("home_puzzle")
+        render("home_puzzle")
+
+def home_surfaces():
+    specs=[("counter",3.9,(.13,.040,.016)),("green",1.0,(.18,.54,.008)),("nav",3.8,(.15,.065,.023)),("cream",5.6,(.88,.59,.25)),("well",13.,(.065,.022,.012)),("fill",13.,(.20,.61,.012)),("booster_panel",4.1,(.10,.036,.021)),("booster_tile",1.7,(.90,.59,.25))]
+    for name,width,pigment in specs:
+        reset()
+        gold=mat("Warm metal bezel",(.72,.33,.032),.65,.25,.35)
+        lacquer=mat("Glazed enamel",pigment,.04,.23,.65)
+        slab("Gold edge",(0,0,.06),(width,1,.24),gold,.18)
+        slab("Raised lacquer",(0,0,.21),(width-.11,.87,.19),lacquer,.15)
+        studio((max(96,int(96*width)),96),(0,0,9),(0,0,.10),max(width,1)*1.06)
+        bpy.context.scene.cycles.samples=16
+        bpy.context.scene.view_settings.exposure=-.45
+        render("home_skin_"+name)
+
+hero();play();coin();gear_backplate();gameplay_surfaces();puzzle_showpiece();puzzle_showpiece(True);home_surfaces()
 for key in ICON_KEYS:icon(key)
-(OUT/"manifest.json").write_text(json.dumps({"assets":["home_hero.blend","home_hero.glb","home_hero.png","home_play_blank.png","home_coin.png","game_gear.png","game_screw_blank.png"]+["game_toolbar_"+str(i)+".png" for i in range(7)]+["hud_"+key+".png" for key in ICON_KEYS],"source":"build_home.py","scope":"home only","approval":"pending visual review"},indent=2))
+(OUT/"manifest.json").write_text(json.dumps({"assets":["home_hero.blend","home_hero.glb","home_hero.png","home_play_blank.png","home_coin.png","game_gear.png","game_screw_blank.png"]+["game_toolbar_"+str(i)+".png" for i in range(7)]+["hud_"+key+".png" for key in ICON_KEYS]+["home_puzzle.png","home_puzzle.blend","home_puzzle.glb","launcher.png","launcher.blend"]+["home_skin_"+key+".png" for key in ["counter","green","nav","cream","well","fill","booster_panel","booster_tile"]],"source":"build_home.py","scope":"home only","approval":"pending visual review"},indent=2))

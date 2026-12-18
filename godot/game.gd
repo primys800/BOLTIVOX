@@ -775,11 +775,36 @@ func hybrid_rendered_asset(texture: Texture2D,r: Rect2,node_name: String) -> Tex
 	art.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	return art
 
+func home_skin(key: String,r: Rect2,fill: Color=WOOD) -> Control:
+	var path: String="res://art/hybrid/home_skin_"+key+".webp"
+	if ResourceLoader.exists(path):
+		return hybrid_rendered_asset(load(path) as Texture2D,r,"Blender_skin_"+key)
+	return hybrid_plate(r,fill,GOLD,14)
+
+func home_blender_icon(key: String,r: Rect2) -> Control:
+	if world3d.blender_hud_icons!=null and BoltWorld3D.BLENDER_ICON_KEYS.has(key):
+		var i: int=BoltWorld3D.BLENDER_ICON_KEYS.find(key)
+		var tex:=AtlasTexture.new()
+		tex.atlas=world3d.blender_hud_icons
+		tex.region=Rect2((i%6)*128,(i/6)*128,128,128)
+		tex.filter_clip=true
+		return hybrid_rendered_asset(tex,r,"Blender_icon_"+key)
+	return hybrid_sprite(key,r)
+
+func home_color_tile(index: int,r: Rect2) -> Control:
+	if world3d.toolbar_art!=null:
+		var tex:=AtlasTexture.new()
+		tex.atlas=world3d.toolbar_art
+		tex.region=Rect2((index%4)*256,(index/4)*256,256,256)
+		tex.filter_clip=true
+		return hybrid_rendered_asset(tex,r,"Blender_nav_tile_"+str(index))
+	return hybrid_plate(r,COLS[index],GOLD,20)
+
 func hybrid_home():
 	hybrid_sprite("backdrop",Rect2(0,0,540,960))
 	if blender_hero!=null and blender_workshop!=null:
 		hybrid_rendered_asset(blender_workshop,Rect2(0,0,540,452),"Blender_workshop")
-		hybrid_rendered_asset(blender_hero,Rect2(83,194,374,258),"Blender_hero")
+		hybrid_rendered_asset(blender_hero,Rect2(120,190,300,259),"Blender_hero")
 	else:
 		hybrid_sprite("hero",Rect2(0,0,540,452))
 	# Feather the bottom of the hero into the warm wood backdrop; no hard seam.
@@ -797,15 +822,15 @@ func hybrid_home():
 	fade.size=Vector2(540,30)
 	fade.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	# These live counters replace the mockup values entirely.
-	hybrid_plate(Rect2(12,10,168,44),Color("#673b2a"),GOLD,19)
+	home_skin("counter",Rect2(12,10,168,44))
 	hybrid_timer=hybrid_text(Rect2(17,10,128,44),life_text(),17)
-	var plus_life:=hybrid_plate(Rect2(141,13,35,37),Color("#62b927"),GOLD,15)
+	var plus_life:=home_skin("green",Rect2(141,13,35,37))
 	hybrid_text(Rect2(141,13,35,37),"+",25)
 	hybrid_click(Rect2(137,8,44,48),func():nav("shop"),plus_life)
-	hybrid_plate(Rect2(362,10,166,44),Color("#673b2a"),GOLD,19)
+	home_skin("counter",Rect2(362,10,166,44))
 	hybrid_sprite("coin",Rect2(360,9,46,46))
 	hybrid_text(Rect2(405,10,84,44),str(int(player.state.coins)),23)
-	var plus_coin:=hybrid_plate(Rect2(490,13,35,37),Color("#62b927"),GOLD,15)
+	var plus_coin:=home_skin("green",Rect2(490,13,35,37))
 	hybrid_text(Rect2(490,13,35,37),"+",25)
 	hybrid_click(Rect2(486,8,44,48),func():nav("shop"),plus_coin)
 	var play_rect:=Rect2(119,441,302,92)
@@ -819,36 +844,35 @@ func hybrid_home():
 	for i in range(4):
 		var page: String=pages[i]
 		var r:=Rect2(17+i*129,537,119,105)
-		var tile:=hybrid_sprite(page,r)
+		var tile:=home_color_tile([0,1,3,0][i],r)
+		home_blender_icon(["levels","shop","chest","settings"][i],Rect2(r.position+Vector2(24,1),Vector2(71,70)))
+		home_skin("cream",Rect2(r.position+Vector2(5,66),Vector2(109,33)),Color("#e3b779"))
 		hybrid_text(Rect2(r.position.x+4,r.position.y+63,r.size.x-8,34),loc(names[i]),15,DARK,false)
 		hybrid_click(r,func():nav(page),tile)
-	hybrid_plate(Rect2(20,650,500,90),Color("#e3b779"),Color("#f7db9b"),17)
+	home_skin("cream",Rect2(20,650,500,90),Color("#e3b779"))
 	hybrid_sprite("progress_art",Rect2(24,646,104,95))
 	hybrid_sprite("chest",Rect2(428,650,87,84))
 	var done:=clampi(int(player.state.level)-1,0,10)
 	hybrid_text(Rect2(130,654,286,40),str(done)+" / 10",26,DARK,false)
-	hybrid_plate(Rect2(139,701,276,20),Color("#634025"),Color("#936c3c"),9)
-	if done>0:hybrid_plate(Rect2(141,703,272*float(done)/10.0,16),Color("#7cd323"),Color("#afef58"),7)
+	home_skin("well",Rect2(139,701,276,20))
+	if done>0:home_skin("fill",Rect2(141,703,272*float(done)/10.0,16),Color("#7cd323"))
 	for i in range(3):
 		var key: String=["ranking","stats","profile"][i]
 		var r:=Rect2(20+i*170,750,160,43)
-		var p: Control
-		if ResourceLoader.exists("res://art/hybrid/home_nav.webp"):
-			p=hybrid_rendered_asset(load("res://art/hybrid/home_nav.webp") as Texture2D,r,"HomeNav_"+key)
-		else:p=hybrid_plate(r,Color("#75462e"),GOLD,15)
+		var p:=home_skin("nav",r)
 		hybrid_text(r,loc(["RANKING","ACHIEVEMENTS","PROFILE"][i]),15)
 		hybrid_click(r,func():nav(key),p)
 	var nickname: String="Google" if account.signed_in() and player.state.profile.nickname=="Guest" else str(player.state.profile.nickname)
 	hybrid_text(Rect2(20,794,500,22),loc(nickname),15)
-	hybrid_plate(Rect2(48,819,444,112),Color("#543c59"),Color("#b89bbf"),21)
+	home_skin("booster_panel",Rect2(48,819,444,112))
 	hybrid_text(Rect2(48,816,444,25),loc("BOOSTERS"),19)
 	for i in range(3):
 		var key: String=["magnet","hammer","shuffle"][i]
 		var r:=Rect2(59+i*143,843,136,80)
-		var p:=hybrid_plate(r,Color("#edc68d"),Color("#ffe7b0"),15)
-		hybrid_sprite(key,Rect2(r.position.x+36,r.position.y,64,49))
+		var p:=home_skin("booster_tile",r,Color("#edc68d"))
+		home_blender_icon(key,Rect2(r.position.x+43,r.position.y,50,49))
 		hybrid_text(Rect2(r.position.x+3,r.position.y+48,r.size.x-6,22),loc(key.to_upper()),14,DARK,false)
-		hybrid_plate(Rect2(r.end.x-29,r.position.y+2,27,25),Color("#62b927"),Color("#c5ed8a"),10)
+		home_skin("green",Rect2(r.end.x-29,r.position.y+2,27,25))
 		hybrid_text(Rect2(r.end.x-29,r.position.y+2,27,25),str(int(player.state[key])),15)
 		hybrid_click(r,func():
 			shop_page=0

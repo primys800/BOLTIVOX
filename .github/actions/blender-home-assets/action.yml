@@ -16,6 +16,8 @@ runs:
           godot/art/hybrid/blender_gear.webp
           godot/art/hybrid/blender_screw.webp
           godot/art/hybrid/blender_toolbar.webp
+          godot/art/hybrid/home_skin_*.webp
+          godot/art/hybrid/blender_launcher.png
         key: blender-home-v1-${{ runner.os }}-${{ hashFiles('blender/build_home.py', 'blender/prepare_home.py', 'godot/art/hybrid/home_atlas.webp') }}
     - if: steps.home_cache.outputs.cache-hit != 'true'
       shell: bash
@@ -36,4 +38,6 @@ runs:
         test -s godot/art/hybrid/blender_gear.webp
         test -s godot/art/hybrid/blender_screw.webp
         test -s godot/art/hybrid/blender_toolbar.webp
+        for key in counter green nav cream well fill booster_panel booster_tile; do test -s "godot/art/hybrid/home_skin_$key.webp"; done
+        test -s godot/art/hybrid/blender_launcher.png
         echo BOLTIVOX_REQUIRE_BLENDER_HERO=1 >> "$GITHUB_ENV"

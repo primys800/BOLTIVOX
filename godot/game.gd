@@ -723,16 +723,18 @@ func icon_button(r: Rect2, title: String, key: String, c: Color, callback: Calla
 	return b
 
 func word_frame_rect(i: int) -> Rect2:
-	return Rect2(94+i*108,153,105,99)
+	return Rect2(89+i*109,126,105,86)
 
 func word_cell_rect(r: Rect2,n: int,j: int) -> Rect2:
-	var cell:=minf(29.0,(r.size.x-8)/maxi(1,n))
-	var x:=r.get_center().x-cell*n/2.0
-	return Rect2(x+j*cell+0.5,r.position.y+48,cell-1,35)
+	var step:=minf(29.0,(r.size.x-14)/maxi(1,n))
+	var side:=minf(28.0,step-2.0)
+	var x:=r.get_center().x-step*n/2.0
+	return Rect2(x+j*step+(step-side)*0.5,r.position.y+43,side,side)
 
 func reserve_cell_rect(capacity: int,i: int) -> Rect2:
-	var spacing:=64.0 if capacity<=5 else 58.0
-	return Rect2(270.0-float(capacity)*spacing/2.0+i*spacing+3.0,770,spacing-6.0,54)
+	var spacing:=60.0 if capacity<=5 else 53.0
+	var side:=spacing-6.0
+	return Rect2(270.0-float(capacity)*spacing/2.0+i*spacing+3.0,755,side,side)
 
 func flight_target(letter: String,frames_before: Array,reserve_before: Array) -> Vector2:
 	# The first collected character follows the same first-empty-slot order as put().
@@ -1603,102 +1605,102 @@ func open_game_shop():
 	game_store_open=true
 	render()
 
+# Word cards and reserve sockets use the approved, original rendered icons.
+# The layout follows the supplied sketch; no text or game state is baked in.
 func field_word(i: int,r: Rect2,play: bool):
 	var palette: Array=["word_blue","word_purple","word_teal","word_orange"]
 	var art:=field_art(palette[i],r,"Field_word_"+str(i))
 	if i<round.active.size():
 		var word: Dictionary=round.active[i]
-		field_text(Rect2(r.position+Vector2(6,7),Vector2(r.size.x-12,35)),String(word.word),22,CREAM,true)
+		field_text(Rect2(r.position+Vector2(9,8),Vector2(r.size.x-18,30)),String(word.word),22,Color("#fff8e5"),true)
 		for j in range(word.word.length()):
 			var cell:=word_cell_rect(r,word.word.length(),j)
-			field_art("cell_cream",cell,"Field_letter_"+str(i)+"_"+str(j))
-			field_text(cell,word.word.substr(j,1) if word.filled[j] else "_",22,Color("#332419"))
+			field_art("cell_cream",cell,"Field_letter_"+str(i)+"_"+str(j),true)
+			field_text(cell,word.word.substr(j,1) if word.filled[j] else "–",21,Color("#30241e"))
 	elif i>=round.slots:
 		var price:=2500 if i==2 else 5000
 		var enabled: bool=play and not ranked_attempt and i==round.slots and int(player.state.coins)>=price
 		if ranked_attempt:
 			field_text(r,loc("RANKED LOCKED"),15,CREAM,true)
 		else:
-			field_text(Rect2(r.position+Vector2(3,5),Vector2(r.size.x-6,34)),"+",34,CREAM,true)
-			field_text(Rect2(r.position+Vector2(3,38),Vector2(r.size.x-6,22)),loc("WORDS"),15,CREAM,true)
-			field_text(Rect2(r.position+Vector2(3,61),Vector2(r.size.x-6,27)),str(price),20,GOLD,true)
+			field_text(Rect2(r.position+Vector2(5,6),Vector2(r.size.x-10,31)),"+",29,CREAM,true)
+			field_text(Rect2(r.position+Vector2(5,36),Vector2(r.size.x-10,20)),loc("WORDS"),13,CREAM,true)
+			field_text(Rect2(r.position+Vector2(5,56),Vector2(r.size.x-10,22)),str(price),18,GOLD,true)
 		field_button(r,func():buy_word(true),art,enabled)
 	else:
 		field_text(r,loc("COMPLETE"),16,CREAM,true)
 
 func new_game_field(play: bool):
 	hybrid_ui.show()
-	# Larger independent logo, with two round utility buttons at its sides.
-	if world3d.logo_art!=null:
-		var logo:=hybrid_rendered_asset(world3d.logo_art,Rect2(155,1,230,91),"Field_logo")
-		logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	elif full_menu_atlas!=null:
-		full_menu_art("logo",Rect2(155,4,230,86),"Field_logo")
-	var pause_r:=Rect2(12,12,55,55)
+	# One row: pause, lives, approved logo, coins, settings.
+	var pause_r:=Rect2(7,12,45,45)
 	var pause_art:=field_art("round_blue",pause_r,"Field_pause_button",true)
-	field_art("pause",Rect2(26,24,27,31),"Field_pause_icon",true)
+	field_art("pause",Rect2(18,21,23,27),"Field_pause_icon",true)
 	field_button(pause_r,show_leave,pause_art,play)
-	var settings_r:=Rect2(473,12,55,55)
+	var settings_r:=Rect2(488,12,45,45)
 	var settings_art:=field_art("round_blue",settings_r,"Field_settings_button",true)
-	field_art("settings",Rect2(486,25,29,29),"Field_settings_icon",true)
+	field_art("settings",Rect2(498,22,25,25),"Field_settings_icon",true)
 	field_button(settings_r,func():
 		game_settings_open=true
 		render(),settings_art,play)
-	# Counters use the original dark capsule, independent heart/coin and green plus.
-	field_art("counter",Rect2(10,84,160,47),"Field_life_counter")
-	field_art("heart",Rect2(10,84,43,44),"Field_heart",true)
-	hybrid_timer=field_text(Rect2(48,86,84,43),home_life_text(),19,CREAM,true)
-	var life_add:=field_art("plus",Rect2(133,89,34,34),"Field_life_plus",true)
-	field_button(Rect2(125,82,48,48),open_game_shop,life_add,play and not ranked_attempt)
-	field_art("level",Rect2(174,83,192,49),"Field_level_plate")
-	field_text(Rect2(190,84,160,47),loc("RANKED LEVEL "+str(level_id) if ranked_attempt else ("DAILY PUZZLE" if daily_date>=0 else "LEVEL "+str(level_id))),24,Color("#30231b"))
-	field_art("counter",Rect2(370,84,160,47),"Field_coin_counter")
-	field_art("energy",Rect2(370,84,43,44),"Field_coin_icon",true)
-	field_text(Rect2(409,86,80,43),str(int(player.state.coins)),22,CREAM,true)
-	var coin_add:=field_art("plus",Rect2(490,89,34,34),"Field_coin_plus",true)
-	field_button(Rect2(482,82,48,48),open_game_shop,coin_add,play and not ranked_attempt)
-	# The full-width word tray uses actual separate frames, no baked letters.
-	field_art("words_panel",Rect2(7,139,526,133),"Field_words_panel")
-	field_art("word_count",Rect2(15,151,76,101),"Field_words_count")
-	field_text(Rect2(20,190,66,24),loc("WORDS"),14,DARK)
-	field_text(Rect2(20,214,66,31),str(round.completed)+"/"+str(round.data.words.size()),24,DARK)
+	if full_menu_atlas!=null:
+		full_menu_art("logo",Rect2(174,5,192,59),"Field_logo")
+	elif world3d.logo_art!=null:
+		var logo:=hybrid_rendered_asset(world3d.logo_art,Rect2(172,1,196,65),"Field_logo")
+		logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	field_art("counter",Rect2(57,19,112,34),"Field_life_counter")
+	field_art("heart",Rect2(54,15,37,40),"Field_heart",true)
+	hybrid_timer=field_text(Rect2(88,19,54,34),home_life_text(),18,CREAM,true)
+	var life_add:=field_art("plus",Rect2(140,21,27,28),"Field_life_plus",true)
+	field_button(Rect2(132,12,42,45),open_game_shop,life_add,play and not ranked_attempt)
+	field_art("counter",Rect2(371,19,112,34),"Field_coin_counter")
+	field_art("energy",Rect2(368,15,38,40),"Field_coin_icon",true)
+	field_text(Rect2(405,19,51,34),str(int(player.state.coins)),19,CREAM,true)
+	var coin_add:=field_art("plus",Rect2(454,21,27,28),"Field_coin_plus",true)
+	field_button(Rect2(447,12,41,45),open_game_shop,coin_add,play and not ranked_attempt)
+	# Metal level label above a compact wooden word tray.
+	field_art("words_panel",Rect2(8,108,524,125),"Field_words_panel")
+	field_art("level",Rect2(179,70,182,41),"Field_level_plate")
+	field_text(Rect2(194,71,152,38),loc("RANKED LEVEL "+str(level_id) if ranked_attempt else ("DAILY PUZZLE" if daily_date>=0 else "LEVEL "+str(level_id))),23,Color("#30231b"))
+	field_art("word_count",Rect2(17,120,67,93),"Field_words_count")
+	field_text(Rect2(22,155,57,22),loc("WORDS"),13,DARK)
+	field_text(Rect2(21,178,59,28),str(round.completed)+"/"+str(round.data.words.size()),23,DARK)
 	for i in range(4):
 		field_word(i,word_frame_rect(i),play)
 	for i in range(round.data.words.size()):
 		var x:=270.0+(float(i)-(float(round.data.words.size())-1.0)*0.5)*14.0
-		field_art("dot_gold" if i<round.completed else "dot_gray",Rect2(x-5,254,10,10),"Field_progress_"+str(i),true)
-	# Empty centre: no decorative gear, plate, pegs or placeholder art.
-	# Independent physical puzzle appears here.
-	field_art("reserve_panel",Rect2(36,744,468,91),"Field_reserve_panel")
-	field_text(Rect2(76,746,388,23),loc("RESERVE")+"  "+str(round.reserve.size())+"/"+str(round.capacity),15,CREAM,true)
+		field_art("dot_gold" if i<round.completed else "dot_gray",Rect2(x-5,217,10,10),"Field_progress_"+str(i),true)
+	# No permanent fixture or background figure in the playable central area.
+	# Keep reserve and tool row together, with the same anchor on tall phones.
+	field_art("reserve_panel",Rect2(59,744,422,77),"Field_reserve_panel")
 	for i in range(round.capacity):
 		var cell:=reserve_cell_rect(round.capacity,i)
 		var filled: bool=i<round.reserve.size()
-		field_art("cell_gold" if filled else "cell_empty",cell,"Field_reserve_"+str(i))
+		field_art("cell_gold" if filled else "cell_empty",cell,"Field_reserve_"+str(i),true)
 		if filled:
-			field_text(cell,String(round.reserve[i]),30,DARK)
+			field_text(cell,String(round.reserve[i]),31,DARK)
 		elif i==round.capacity-1 and round.reserve.size()==round.capacity-1:
 			field_art("warning",Rect2(cell.end-Vector2(22,22),Vector2(22,22)),"Field_reserve_warning",true)
-	# A larger, close-packed row of actual supplied square button models.
+	# Original supplied square button models, icons and live quantity badges.
 	for i in range(7):
 		var key: String=["shop","undo","hint","hammer","magnet","shuffle","extra"][i]
-		var r:=Rect2(8+i*75,849,74,76)
-		var tile:=field_art(["button_blue","button_blue","button_orange","button_pink","button_purple","button_green","button_blue"][i],r,"Field_tool_"+key)
+		var r:=Rect2(8+i*75,839,74,74)
+		var tile:=field_art(["button_blue","button_blue","button_orange","button_pink","button_purple","button_green","button_blue"][i],r,"Field_tool_"+key,true)
 		if key=="shop":
-			field_art("shop",Rect2(r.position+Vector2(10,6),Vector2(54,48)),"Field_shop_icon",true)
-			field_text(Rect2(r.position+Vector2(4,51),Vector2(66,20)),loc("SHOP"),14,CREAM,true)
+			field_art("shop",Rect2(r.position+Vector2(10,4),Vector2(54,49)),"Field_shop_icon",true)
+			field_text(Rect2(r.position+Vector2(4,50),Vector2(66,19)),loc("SHOP"),14,CREAM,true)
 			field_button(r,open_game_shop,tile,play and not ranked_attempt)
 			continue
 		var usable: bool=play and not ranked_attempt and int(player.state[key])>0
 		if key=="extra":usable=usable and round.capacity<6
 		if key=="hint":usable=usable and (hint_target=="" or not round.available(hint_target))
 		if key=="undo":usable=usable and not undo_state.is_empty()
-		field_art(key,Rect2(r.position+Vector2(8,5),Vector2(58,58)),"Field_tool_icon_"+key,true)
-		var badge:=Rect2(r.end-Vector2(26,26),Vector2(26,26))
+		field_art(key,Rect2(r.position+Vector2(9,6),Vector2(56,56)),"Field_tool_icon_"+key,true)
+		var badge:=Rect2(r.end-Vector2(27,27),Vector2(27,27))
 		field_art("badge",badge,"Field_tool_count_"+key,true)
 		field_text(badge,str(int(player.state[key])),17,DARK)
 		field_button(r,func():use_booster(key),tile,usable)
-	# Existing game dialogs are rendered above the board in their own pass.
+	# The actual existing modal screens still own their own controls.
 	hybrid_ui.visible=round.status=="playing" and not leave_confirm and not more_boosters and not game_settings_open and not game_store_open
 
 func game_screen():

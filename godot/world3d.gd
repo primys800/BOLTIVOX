@@ -634,7 +634,7 @@ func configure_display(size: Vector2i):
 func layout_offset(page: String,y: float,modal: bool=false) -> Vector2:
 	var fraction:=.5
 	if page=="game" and not modal:
-		fraction=0.0 if y<290.0 else (.78 if y>=736.0 and y<840.0 else (.88 if y>=840.0 else .5))
+		fraction=0.0 if y<290.0 else (.88 if y>=736.0 else .5)
 	elif page=="home":
 		if y<455.0:fraction=0.0
 		elif y<535.0:fraction=.25

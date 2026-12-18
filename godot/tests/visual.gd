@@ -123,6 +123,12 @@ func run():
 	scene.round=BoltRound.new(original_round.data,4)
 	scene.render()
 	await capture(scene,"29-game-shell-all-words-tall-phone")
+	var preview_language: String=scene.player.state.settings.language
+	scene.player.state.settings.language="uk"
+	scene.round.reserve.assign(["B","K","R","D"])
+	scene.render()
+	await capture(scene,"30-game-shell-uk-tall-phone")
+	scene.player.state.settings.language=preview_language
 	scene.round=original_round
 	scene.render()
 	scene.world3d.board.show()

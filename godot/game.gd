@@ -850,10 +850,10 @@ func premium_home():
 	var bg:=premium_art("workshop",Rect2(Vector2.ZERO,Vector2(display_size)),"Premium_workshop")
 	bg.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	# Keep the approved brand artwork unchanged. The room and object are separate.
-	var logo:=hybrid_rendered_asset(world3d.logo_art,Rect2(x+58,40+extra*.12,424,195),"Approved_logo")
+	var logo:=hybrid_rendered_asset(world3d.logo_art,Rect2(x+58,33+extra*.03,424,195),"Approved_logo")
 	logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var height:=250.0+extra*.40
-	var hero:=premium_art("hero",Rect2(x+10,193+extra*.57,520,height),"Premium_hero")
+	var height:=255.0+extra*.47
+	var hero:=premium_art("hero",Rect2(x+29,191+extra*.42,482,height),"Premium_hero")
 	hero.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	premium_art("counter",Rect2(x+10,10,200,47))
 	premium_art("lives",Rect2(x+15,12,41,41))
@@ -867,10 +867,10 @@ func premium_home():
 	var plus_coin:=premium_art("plus",Rect2(x+483,11,41,41))
 	hybrid_text(Rect2(x+483,11,41,41),"+",26)
 	hybrid_click(Rect2(x+479,8,49,49),func():nav("shop"),plus_coin)
-	var play_rect:=Rect2(x+70,443+extra,400,87)
+	var play_rect:=Rect2(x+99,442+extra,342,88)
 	var play_art:=premium_art("play",play_rect,"Premium_play")
-	hybrid_text(Rect2(x+103,451+extra,67,68),"▶",34)
-	hybrid_text(Rect2(x+166,451+extra,268,68),loc("PLAY")+" "+str(int(player.state.level)) if player.state.level<=10 else loc("REPLAY LEVELS"),32)
+	hybrid_text(Rect2(x+119,450+extra,67,70),"▶",34)
+	hybrid_text(Rect2(x+187,450+extra,235,70),loc("PLAY")+" "+str(int(player.state.level)) if player.state.level<=10 else loc("REPLAY LEVELS"),36)
 	hybrid_click(play_rect,func():start(int(player.state.level)) if player.state.level<=10 else nav("levels"),play_art)
 	var names: Array=["LEVELS","SHOP","DAILY BONUS","SETTINGS"]
 	var pages: Array=["levels","shop","daily","settings"]
@@ -881,7 +881,7 @@ func premium_home():
 		hybrid_text(Rect2(r.position+Vector2(4,73),Vector2(114,28)),loc(names[i]),14,DARK,false)
 		hybrid_click(r,func():nav(page),tile)
 	premium_art("progress",Rect2(x+16,647+extra,508,86))
-	home_blender_icon("ranking",Rect2(x+26,654+extra,62,65))
+	hybrid_sprite("progress_art",Rect2(x+22,649+extra,83,78))
 	premium_art("chest",Rect2(x+442,651+extra,70,70))
 	var done:=clampi(int(player.state.level)-1,0,10)
 	hybrid_text(Rect2(x+95,650+extra,348,38),str(done)+" / 10",25,DARK,false)
@@ -901,7 +901,7 @@ func premium_home():
 		var key: String=["magnet","hammer","shuffle"][i]
 		var r:=Rect2(x+41+i*156,833+extra,146,89)
 		var tile:=premium_art("tile_"+key,r)
-		hybrid_text(Rect2(r.position+Vector2(4,60),Vector2(138,24)),loc(key.to_upper()),14,DARK,false)
+		hybrid_text(Rect2(r.position+Vector2(4,59),Vector2(138,25)),loc(key.to_upper()),14,DARK,false)
 		premium_art("plus",Rect2(r.end.x-29,r.position.y+3,27,27))
 		hybrid_text(Rect2(r.end.x-29,r.position.y+3,27,27),str(int(player.state[key])),15)
 		hybrid_click(r,func():

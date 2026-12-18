@@ -28,6 +28,7 @@ var hybrid_ui: Control
 var hybrid_timer: Label
 var hybrid_atlas: Texture2D
 var full_menu_atlas: Texture2D
+var nav_panel_atlas: Texture2D
 const FULL_MENU_PATH="res://art/hybrid/approved_full_051.webp"
 const FULL_MENU_REGIONS={
 	"background":Rect2i(0,0,540,960),
@@ -1013,6 +1014,8 @@ func load_lower_menu():
 	lower_daily_plain=ImageTexture.create_from_image(daily)
 	if ResourceLoader.exists(FULL_MENU_PATH):
 		full_menu_atlas=load(FULL_MENU_PATH) as Texture2D
+	if ResourceLoader.exists("res://art/hybrid/nav_panel_052.webp"):
+		nav_panel_atlas=load("res://art/hybrid/nav_panel_052.webp") as Texture2D
 
 func lower_art(key: String,r: Rect2,node_name: String="",fit: bool=false) -> TextureRect:
 	var tex:=AtlasTexture.new()
@@ -1074,16 +1077,29 @@ func approved_full_home():
 		var threshold: int=[2,6,10][i]
 		var sx: float=[183,278,378][i]
 		lower_art("star_gold" if done>=threshold else "star_silver",Rect2(x+sx-12,progress_y+32,24,24),"Lower_star_"+str(i),true)
-	var nav_y:=698+extra*.73
-	for i in range(3):
-		var page: String=["ranking","stats","profile"][i]
-		var r:=Rect2(x+43+i*159,nav_y,148,32)
-		var tile:=lower_art("nav",r,"Lower_"+page)
-		hybrid_text(r,approved_label(["RANKING","ACHIEVEMENTS","PROFILE"][i]),14,Color("#fff0d5"),false)
-		hybrid_click(Rect2(r.position-Vector2(0,4),r.size+Vector2(0,8)),func():nav(page),tile)
-	var nickname: String="Google" if account.signed_in() and player.state.profile.nickname=="Guest" else str(player.state.profile.nickname)
-	hybrid_text(Rect2(x+30,731+extra*.77,480,25),loc(nickname),14,Color("#f5dfc5"),false)
-	var booster_y:=759+extra*.81
+	var nav_y:=693+extra*.73
+	if nav_panel_atlas!=null:
+		var is_uk:=String(player.state.settings.get("language","en"))=="uk"
+		var nav_tex:=AtlasTexture.new()
+		nav_tex.atlas=nav_panel_atlas
+		nav_tex.region=Rect2(0,0 if is_uk else 185,1050,185)
+		nav_tex.filter_clip=true
+		hybrid_rendered_asset(nav_tex,Rect2(x+30,nav_y,480,84.57),"Approved_navigation_panel")
+		for i in range(3):
+			var page: String=["ranking","stats","profile"][i]
+			var r:=Rect2(x+62+i*143,nav_y+26,133,43)
+			if not is_uk:
+				hybrid_text(r,approved_label(["RANKING","ACHIEVEMENTS","PROFILE"][i]),14,Color("#fff0d5"),false)
+			hybrid_click(r,func():nav(page))
+	else:
+		for i in range(3):
+			var page: String=["ranking","stats","profile"][i]
+			var r:=Rect2(x+43+i*159,nav_y+14,148,40)
+			var tile:=lower_art("nav",r,"Lower_"+page)
+			hybrid_text(r,approved_label(["RANKING","ACHIEVEMENTS","PROFILE"][i]),14,Color("#fff0d5"),false)
+			hybrid_click(r,func():nav(page),tile)
+	# Account identity remains available inside Profile, not on the home menu.
+	var booster_y:=785+extra*.81
 	full_menu_art("boosters",Rect2(x+59,booster_y,422,143),"Lower_boosters")
 	hybrid_text(Rect2(x+150,booster_y-1,240,33),approved_label("BOOSTERS"),22,Color("#fff0d5"),true)
 	for i in range(3):

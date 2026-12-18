@@ -461,6 +461,18 @@ func acrylic_finish(node: MeshInstance3D,color: Color):
 		material.shader=ACRYLIC_SHADER
 		material.set_shader_parameter("base_color",color)
 		material.set_shader_parameter("half_size",half)
+		if game_model_atlas!=null:
+			var hue:=color.h
+			var art_key: String="plate_orange"
+			if hue>=0.13 and hue<0.45:art_key="plate_green"
+			elif hue>=0.45 and hue<0.70:art_key="plate_blue"
+			elif hue>=0.70 and hue<0.85:art_key="plate_purple"
+			elif hue>=0.85:art_key="plate_pink"
+			var region: Rect2=GAME_MODEL_REGIONS[art_key]
+			var atlas_size:=Vector2(game_model_atlas.get_size())
+			material.set_shader_parameter("plate_art",game_model_atlas)
+			material.set_shader_parameter("plate_region",Vector4(region.position.x/atlas_size.x,region.position.y/atlas_size.y,region.size.x/atlas_size.x,region.size.y/atlas_size.y))
+			material.set_shader_parameter("has_plate_art",true)
 		if finish_cache.size()>=512:finish_cache.clear()
 		finish_cache[key]=material
 	node.material_override=finish_cache[key]
@@ -596,7 +608,7 @@ func configure_display(size: Vector2i):
 func layout_offset(page: String,y: float,modal: bool=false) -> Vector2:
 	var fraction:=.5
 	if page=="game" and not modal:
-		fraction=0.0 if y<290.0 else (1.0 if y>=736.0 else .5)
+		fraction=0.0 if y<120.0 else (.25 if y<290.0 else (.76 if y>=736.0 and y<826.0 else (.88 if y>=826.0 else .5)))
 	elif page=="home":
 		if y<455.0:fraction=0.0
 		elif y<535.0:fraction=.25
@@ -743,7 +755,7 @@ func show_screen(page: String, colors: Array):
 		if game_model_atlas!=null:
 			for item in decor.get_children():
 				if item is Node3D:item.hide()
-			var model_gear:=rendered_hud_quad(decor,Rect2(36,302,468,426),game_model_atlas,GAME_MODEL_REGIONS["gear"],Color.WHITE,false,-0.64)
+			var model_gear:=rendered_hud_quad(decor,Rect2(36,282,468,466),game_model_atlas,GAME_MODEL_REGIONS["gear"],Color.WHITE,false,-0.64)
 			model_gear.name="BlenderGearBackplate"
 		elif gear_art!=null:
 			for item in decor.get_children():
@@ -768,6 +780,7 @@ func show_screen(page: String, colors: Array):
 			for y in [311,716]:
 				var bolt:=cylinder(decor,0.075,0.035,point(Vector2(x,y),-0.16),Color("#d6a757"),0.45)
 				polish(bolt,Color("#d6a757"),0.2,0.75)
+				bolt.visible=false
 		# 120 identical peg holes are one instanced mesh instead of 120 nodes.
 		var peg_mesh:=CylinderMesh.new()
 		peg_mesh.top_radius=0.022
@@ -888,6 +901,7 @@ func rendered_hud_quad(parent: Node3D,rect: Rect2,tex: Texture2D,region: Rect2,t
 		m.set_shader_parameter("source_size",region.size)
 		m.set_shader_parameter("tint",tint)
 		m.set_shader_parameter("button_skin",button_skin)
+		m.set_shader_parameter("restore_cream",game_model_atlas!=null and tex==game_model_atlas and region==Rect2(GAME_MODEL_REGIONS["cell_cream"]))
 		if rendered_hud_materials.size()>=256:rendered_hud_materials.clear()
 		rendered_hud_materials[key]=m
 	n.material_override=rendered_hud_materials[key]
@@ -1712,7 +1726,13 @@ func chrome(node: MeshInstance3D,color: Color):
 		var material:=ShaderMaterial.new()
 		material.shader=CHROME_SHADER
 		material.set_shader_parameter("base_color",color)
-		if screw_art!=null:
+		if game_model_atlas!=null:
+			var region: Rect2=GAME_MODEL_REGIONS["bolt_face"]
+			var atlas_size:=Vector2(game_model_atlas.get_size())
+			material.set_shader_parameter("crown_art",game_model_atlas)
+			material.set_shader_parameter("crown_region",Vector4(region.position.x/atlas_size.x,region.position.y/atlas_size.y,region.size.x/atlas_size.x,region.size.y/atlas_size.y))
+			material.set_shader_parameter("has_crown_art",true)
+		elif screw_art!=null:
 			material.set_shader_parameter("crown_art",screw_art)
 			material.set_shader_parameter("has_crown_art",true)
 		finish_cache[key]=material

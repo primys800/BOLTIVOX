@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled;
 uniform vec4 base_color : source_color = vec4(0.80,0.83,0.86,1.0);
 uniform sampler2D crown_art : source_color, filter_linear, repeat_disable;
 uniform bool has_crown_art=false;
+uniform vec4 crown_region=vec4(0.0,0.0,1.0,1.0);
 varying vec3 local_pos;
 varying vec3 local_normal;
 void vertex(){
@@ -27,7 +28,7 @@ void fragment(){
  vec3 col=tint*value+vec3(0.18)*band+vec3(0.21,0.11,0.025)*gold_reflect;
  if(has_crown_art && n.z>0.15){
   vec2 uv=vec2(p.x*.5+.5,.5-p.y*.5);
-  vec3 art=texture(crown_art,uv).rgb;
+  vec3 art=texture(crown_art,crown_region.xy+uv*crown_region.zw).rgb;
   vec3 tint_factor=clamp(base_color.rgb/vec3(.80,.83,.86),vec3(.40),vec3(1.10));
   col=mix(col,art*tint_factor,smoothstep(.15,.90,n.z));
  }

@@ -1,7 +1,10 @@
 shader_type spatial;
-render_mode unshaded, cull_back, depth_draw_never;
+render_mode unshaded, cull_back, depth_prepass_alpha;
 uniform vec4 base_color : source_color=vec4(.05,.48,.92,1.0);
 uniform vec2 half_size=vec2(1.2,.27);
+uniform sampler2D plate_art : source_color, filter_linear, repeat_disable;
+uniform vec4 plate_region=vec4(0.0,0.0,1.0,1.0);
+uniform bool has_plate_art=false;
 uniform float fade : hint_range(0.0,1.0)=1.0;
 varying vec3 local_pos;
 varying vec3 local_normal;
@@ -27,8 +30,15 @@ void fragment(){
  color=mix(color,pigment*.58+vec3(.34,.39,.45),rim*.68);
  color=mix(color,vec3(.94,.98,1.0),bevel*.54+glint*.13);
  color=mix(color,pigment*.45,1.0-face);
+ if(has_plate_art && local_normal.z>0.10){
+  vec2 uv=clamp(vec2(.5+p.y/(2.0*half_size.y),.5-p.x/(2.0*half_size.x)),vec2(.02),vec2(.98));
+  vec4 skin=texture(plate_art,plate_region.xy+uv*plate_region.zw);
+  vec3 sheen=mix(skin.rgb,pigment,.18);
+  sheen=mix(sheen,vec3(1.0,.98,.92),glint*.16+bevel*.22);
+  color=mix(color,sheen,smoothstep(.1,.85,local_normal.z)*skin.a*.88);
+ }
  ALBEDO=clamp(color,vec3(0.0),vec3(1.0));
  // The sheet transmits the lower letters, but the bright polished edge
  // remains easy to distinguish. Visual transparency never changes picking.
- ALPHA=mix(.38,.91,rim)*fade;
+ ALPHA=mix(.94,1.0,rim)*fade;
 }

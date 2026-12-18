@@ -21,6 +21,54 @@ var rendered_hud_materials: Dictionary={}
 var blender_hud_icons: Texture2D
 const BLENDER_ICON_KEYS=["hint","undo","clear","extra","lives","ranking","profile","music","sfx","vibration","quality","language","reduced","rescue","shop","settings","levels","magnet","hammer","shuffle","pause"]
 const TILE_COLORS=[Color("#238bc9"),Color("#9155c5"),Color("#51a936"),Color("#e49125"),Color("#d84f87"),Color("#12aaac"),Color("#645344")]
+var game_model_atlas: Texture2D
+var game_model_backdrop: MeshInstance3D
+const GAME_MODEL_PATH="res://art/hybrid/boltivox_game_053.webp"
+const GAME_MODEL_REGIONS={
+	"background":Rect2(0,0,540,960),
+	"gear":Rect2(544,0,431,361),
+	"word_count":Rect2(544,365,151,158),
+	"round_blue":Rect2(699,365,153,154),
+	"words_panel":Rect2(544,527,432,149),
+	"magnet":Rect2(544,680,149,143),
+	"shop":Rect2(697,680,148,141),
+	"hint":Rect2(849,680,99,140),
+	"plate_orange":Rect2(0,964,115,285),
+	"plate_blue":Rect2(119,964,115,285),
+	"plate_purple":Rect2(238,964,116,285),
+	"plate_green":Rect2(358,964,115,285),
+	"plate_pink":Rect2(477,964,116,285),
+	"screw":Rect2(597,964,134,146),
+	"bolt_face":Rect2(735,964,144,145),
+	"settings":Rect2(883,964,136,139),
+	"word_blue":Rect2(0,1253,151,138),
+	"word_purple":Rect2(155,1253,150,138),
+	"word_teal":Rect2(309,1253,149,138),
+	"word_orange":Rect2(462,1253,153,138),
+	"button_blue":Rect2(619,1253,139,138),
+	"button_orange":Rect2(762,1253,138,138),
+	"button_pink":Rect2(0,1395,139,138),
+	"button_purple":Rect2(143,1395,139,138),
+	"button_green":Rect2(286,1395,139,138),
+	"plus":Rect2(429,1395,136,136),
+	"energy":Rect2(569,1395,135,135),
+	"hammer":Rect2(708,1395,137,133),
+	"heart":Rect2(849,1395,139,132),
+	"badge":Rect2(0,1537,131,128),
+	"cell_empty":Rect2(135,1537,126,124),
+	"undo":Rect2(265,1537,127,122),
+	"warning":Rect2(396,1537,122,122),
+	"extra":Rect2(522,1537,144,121),
+	"shuffle":Rect2(670,1537,134,120),
+	"cell_gold":Rect2(808,1537,120,119),
+	"pause":Rect2(0,1669,103,118),
+	"cell_cream":Rect2(107,1669,114,115),
+	"reserve_panel":Rect2(225,1669,433,115),
+	"level":Rect2(662,1669,273,96),
+	"counter":Rect2(0,1791,234,87),
+	"dot_gold":Rect2(238,1791,47,48),
+	"dot_gray":Rect2(289,1791,38,42)
+}
 var workshop_art: Texture2D
 var logo_art: Texture2D
 var workshop_backdrop: MeshInstance3D
@@ -188,6 +236,11 @@ func setup():
 		# Hide the previous decorative room only, not the physical board or effects.
 		for item in stage.get_children():
 			if item!=workshop_backdrop and item is Node3D:item.hide()
+	if ResourceLoader.exists(GAME_MODEL_PATH):
+		game_model_atlas=load(GAME_MODEL_PATH) as Texture2D
+		game_model_backdrop=rendered_hud_quad(stage,Rect2(0,0,540,960),game_model_atlas,GAME_MODEL_REGIONS["background"],Color.WHITE,false,-1.54)
+		game_model_backdrop.name="UserWorkshopBackdrop"
+		game_model_backdrop.hide()
 	if ResourceLoader.exists(LOGO_ART_PATH):
 		logo_art=load(LOGO_ART_PATH) as Texture2D
 
@@ -536,6 +589,9 @@ func configure_display(size: Vector2i):
 	if is_instance_valid(workshop_backdrop):
 		var cover:=maxf(float(size.x)/540.0,float(size.y)/960.0)
 		workshop_backdrop.scale=Vector3(cover,cover,1.0)
+	if is_instance_valid(game_model_backdrop):
+		var model_cover:=maxf(float(size.x)/540.0,float(size.y)/960.0)
+		game_model_backdrop.scale=Vector3(model_cover,model_cover,1.0)
 
 func layout_offset(page: String,y: float,modal: bool=false) -> Vector2:
 	var fraction:=.5
@@ -649,6 +705,9 @@ func thaw(id: String):
 func show_screen(page: String, colors: Array):
 	clear_node(panel_nodes)
 	hud_depth=3.1
+	if is_instance_valid(game_model_backdrop):
+		game_model_backdrop.visible=page=="game"
+		if is_instance_valid(workshop_backdrop):workshop_backdrop.visible=page!="game"
 	if decor_page==page:return
 	decor_page=page
 	clear_node(decor)
@@ -681,7 +740,12 @@ func show_screen(page: String, colors: Array):
 			for turn in [0.0,PI/2]:
 				var slot:=box(decor,Vector3(0.12,0.026,0.018),point(center,-0.633),Color("#4c4542"))
 				slot.rotation.z=turn
-		if gear_art!=null:
+		if game_model_atlas!=null:
+			for item in decor.get_children():
+				if item is Node3D:item.hide()
+			var model_gear:=rendered_hud_quad(decor,Rect2(36,302,468,426),game_model_atlas,GAME_MODEL_REGIONS["gear"],Color.WHITE,false,-0.64)
+			model_gear.name="BlenderGearBackplate"
+		elif gear_art!=null:
 			for item in decor.get_children():
 				if item is Node3D:item.hide()
 			var rendered_gear:=rendered_hud_quad(decor,Rect2(45,290,450,450),gear_art,Rect2(Vector2.ZERO,Vector2(gear_art.get_size())),Color.WHITE,false,-0.64)
@@ -894,7 +958,27 @@ func ui_button_face(rect: Rect2,tint: Color,offset: float=0.10) -> Node3D:
 	node.set_meta("rendered_button",true)
 	return node
 
+func game_skin(key: String,rect: Rect2,tint: Color=Color.WHITE,offset: float=0.0,fit: bool=false) -> MeshInstance3D:
+	if game_model_atlas==null or not GAME_MODEL_REGIONS.has(key):
+		return workshop_hud(rect,Color("#8c4c26"),12,offset,1)
+	var region: Rect2=GAME_MODEL_REGIONS[key]
+	var r:=rect
+	if fit:
+		var scale_factor:=minf(rect.size.x/region.size.x,rect.size.y/region.size.y)
+		var size:=region.size*scale_factor
+		r=Rect2(rect.get_center()-size/2,size)
+	var node:=rendered_hud_quad(panel_nodes,r,game_model_atlas,region,tint,false,hud_depth+offset+0.12)
+	node.name="GameModel_"+key
+	return node
+
 func rendered_hud_icon(key: String,rect: Rect2,offset: float) -> Node3D:
+	if decor_page=="game" and game_model_atlas!=null and hud_depth<4.2:
+		var mapped: String={"lives":"heart"}.get(key,key)
+		if GAME_MODEL_REGIONS.has(mapped):
+			var model_node:=game_skin(mapped,rect,Color.WHITE,offset+0.24,true)
+			model_node.name="RenderedIcon_"+key
+			model_node.set_meta("rendered_icon",key)
+			return model_node
 	var tex: Texture2D=HOME_ART
 	var region: Rect2=HUD_ICONS.get(key,Rect2())
 	if blender_hud_icons!=null and BLENDER_ICON_KEYS.has(key):

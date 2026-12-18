@@ -1516,17 +1516,18 @@ func shop():
 func frame(i: int,r: Rect2):
 	if i < round.active.size():
 		var a: Dictionary = round.active[i]
-		world3d.ui_button_face(r,[COLS[0],COLS[1],Color("#12aaac"),COLS[3]][i],0.0)
-		# The raised colored frame remains independent of the live letter cells.
-		for x in [r.position.x+9,r.end.x-9]:
-			var rivet:=world3d.cylinder(world3d.panel_nodes,0.052,0.045,BoltWorld3D.point(Vector2(x,r.position.y+15),world3d.hud_depth+0.27),GOLD,0.6)
-			world3d.polish(rivet,GOLD,0.45,0.8)
+		if world3d.game_model_atlas!=null:
+			world3d.game_skin(["word_blue","word_purple","word_teal","word_orange"][i],r)
+		else:
+			world3d.ui_button_face(r,[COLS[0],COLS[1],Color("#12aaac"),COLS[3]][i],0.0)
 		world3d.ui_text(Rect2(r.position+Vector2(11,8),Vector2(r.size.x-22,36)),a.word,20,CREAM,0.42)
 		var n: int = a.word.length()
 		for j in range(n):
 			var q:=word_cell_rect(r,n,j)
-			socket(q,true)
-			world3d.ui_text(q,a.word.substr(j,1),23,Color("#342315") if a.filled[j] else Color("#998b75"),0.57)
+			if world3d.game_model_atlas!=null:
+				world3d.game_skin("cell_cream",q,Color.WHITE,0.20)
+			else:socket(q,true)
+			world3d.ui_text(q,a.word.substr(j,1) if a.filled[j] else "_",23,Color("#342315") if a.filled[j] else Color("#998b75"),0.57)
 	elif i>=round.slots and ranked_attempt:
 		panel(r,DARK)
 		label(r,"RANKED LOCKED",18,GOLD)
@@ -1600,23 +1601,24 @@ func _unhandled_input(event: InputEvent):
 func game_screen():
 	var play:=round.status=="playing" and not busy and not leave_confirm and not more_boosters and not game_settings_open and not game_store_open
 	world3d.rendered_game_logo(Rect2(173,1,194,77))
-	button(Rect2(8,15,46,48),"",COLS[0],show_leave,play,26)
+	touch_target(Rect2(8,15,46,48),show_leave,play)
+	world3d.game_skin("round_blue",Rect2(8,15,46,48))
 	world3d.ui_icon("pause",Rect2(14,21,34,36),0.43)
-	world3d.ui_surface(Rect2(57,22,113,39),Color("#6b3526"),19)
+	world3d.game_skin("counter",Rect2(57,22,113,39))
 	world3d.ui_icon("lives",Rect2(59,26,30,30),0.45)
 	timer_label=world3d.ui_text(Rect2(88,22,81,39),life_text().trim_prefix("♥ "),19,CREAM,0.45)
-	world3d.ui_surface(Rect2(370,22,115,39),Color("#69431f"),19)
+	world3d.game_skin("counter",Rect2(370,22,115,39))
 	world3d.ui_icon("coin",Rect2(371,26,30,30),0.45)
 	world3d.ui_text(Rect2(400,22,85,39),str(int(player.state.coins)),19,GOLD,0.45)
-	button(Rect2(486,15,46,48),"",COLS[0],func():
+	touch_target(Rect2(486,15,46,48),func():
 		game_settings_open=true
 		render(),play)
+	world3d.game_skin("round_blue",Rect2(486,15,46,48))
 	world3d.ui_icon("settings",Rect2(491,21,36,36),0.43)
-	world3d.ui_surface(Rect2(112,78,316,39),Color("#d9dee3"),13,0.02)
+	world3d.game_skin("level",Rect2(112,78,316,39))
 	world3d.ui_text(Rect2(117,78,306,39),loc("RANKED LEVEL "+str(level_id) if ranked_attempt else ("DAILY PUZZLE" if daily_date>=0 else "LEVEL "+str(level_id))),25,DARK,0.42)
-	world3d.ui_surface(Rect2(10,119,520,158),Color("#6b4228"),22,-0.30)
-	world3d.ui_surface(Rect2(18,137,70,105),Color("#e8b76a"),14,0.0)
-	world3d.ui_icon("levels",Rect2(32,141,42,34),0.43)
+	world3d.game_skin("words_panel",Rect2(10,119,520,158),Color.WHITE,-0.30)
+	world3d.game_skin("word_count",Rect2(18,137,70,105))
 	world3d.ui_text(Rect2(20,178,66,22),loc("WORDS"),13,DARK,0.42)
 	world3d.ui_text(Rect2(20,201,66,32),str(round.completed)+"/"+str(round.data.words.size()),22,DARK,0.42)
 	for i in range(4):
@@ -1628,22 +1630,23 @@ func game_screen():
 
 	world3d.mark_hint(hint_target if round.status=="playing" else "",bool(player.state.settings.reduced))
 
-	world3d.ui_surface(Rect2(45,737,450,80),Color("#8c4c26"),24)
+	world3d.game_skin("reserve_panel",Rect2(45,737,450,80))
 	world3d.ui_text(Rect2(62,739,416,23),loc("RESERVE")+"  "+str(round.reserve.size())+"/"+str(round.capacity),17,CREAM,0.42)
 	for i in range(round.capacity):
 		var r:=reserve_cell_rect(round.capacity,i)
 		var filled: bool=i<round.reserve.size()
 		var danger: bool=i==round.capacity-1
-		socket(r,filled,danger)
-		world3d.ui_text(r,round.reserve[i] if filled else ("!" if danger else ""),27,DARK if filled and not danger else CREAM,0.57)
+		world3d.game_skin("cell_gold" if filled else "cell_empty",r,Color.WHITE,0.20)
+		world3d.ui_text(r,round.reserve[i] if filled else ("!" if danger else ""),27,DARK if filled else CREAM,0.57)
 	# Shop and the five direct tools plus reserve expansion.
 	for i in range(7):
 		var k: String=["shop","undo","hint","hammer","magnet","shuffle","extra"][i]
 		if k=="shop":
 			var shop_rect:=Rect2(12,826,68,64)
-			button(shop_rect,"",COLS[0],func():
+			touch_target(shop_rect,func():
 				game_store_open=true
 				render(),play and not ranked_attempt)
+			world3d.game_skin("button_blue",shop_rect,Color.WHITE if play and not ranked_attempt else Color(0.65,0.65,0.65))
 			world3d.ui_icon("shop",Rect2(22,829,48,39),0.43)
 			world3d.ui_text(Rect2(12,868,68,18),loc("SHOP"),12,CREAM,0.48)
 			continue
@@ -1655,11 +1658,11 @@ func game_screen():
 		var r:=Rect2(12+i*74,826,68,64)
 		var tint: Color=[COLS[0],COLS[0],COLS[3],COLS[4],COLS[1],COLS[2],COLS[0]][i]
 		touch_target(r,func():use_booster(k),usable)
-		world3d.ui_button_face(r,tint if usable else tint.lerp(Color("#4b382d"),0.48),0.10)
+		world3d.game_skin(["button_blue","button_blue","button_orange","button_pink","button_purple","button_green","button_blue"][i],r,Color.WHITE if usable else Color(0.65,0.65,0.65),0.10)
 		world3d.ui_icon(k,Rect2(r.position+Vector2(10,5),Vector2(48,48)),0.43)
 		var counter:=Rect2(r.end-Vector2(28,23),Vector2(28,23))
-		world3d.ui_surface(counter,Color("#6a3b26"),11,0.48)
-		world3d.ui_text(counter,str(int(player.state[k])),17,CREAM,0.73)
+		world3d.game_skin("badge",counter,Color.WHITE,0.48,true)
+		world3d.ui_text(counter,str(int(player.state[k])),17,DARK,0.73)
 
 	button(Rect2(20,898,235,42),"MORE TOOLS",WOOD,show_more,play and not ranked_attempt,17)
 	button(Rect2(265,898,255,42),"CANCEL HAMMER" if hammer_mode else "LEAVE LEVEL",WOOD,cancel_hammer if hammer_mode else show_leave,play,17)

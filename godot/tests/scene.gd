@@ -66,7 +66,7 @@ func run():
 	check(absf(scene.world3d.camera.size-12.0)<.001,"camera preserves world scale")
 	check(scene.world3d.pixel(test_id).distance_to(original_pixel)<.1,"physical coordinates unchanged on tall screen")
 	check(scene.world3d.board_position(original_pixel+Vector2(0,120)).distance_to(original_pixel)<.1,"tall-screen input maps to same screw")
-	check(scene.world3d.layout_offset("game",850.0).distance_to(Vector2(0,225.6))<0.01,"toolbar aligned with reference composition")
+	check(scene.world3d.layout_offset("game",850.0).distance_to(Vector2(0,211.2))<0.01,"toolbar aligned with reference composition")
 	check(scene.world3d.layout_offset("game",180.0)==Vector2.ZERO,"word tray aligned with reference composition")
 	scene.set_display_size(Vector2i(540,960))
 	check(scene.round.data.figure=="gear" and int(scene.round.data.layout_revision)==3,"authored gear level revision")

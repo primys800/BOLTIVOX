@@ -25,7 +25,7 @@ const BLENDER_ICON_KEYS=["hint","undo","clear","extra","lives","ranking","profil
 const TILE_COLORS=[Color("#238bc9"),Color("#9155c5"),Color("#51a936"),Color("#e49125"),Color("#d84f87"),Color("#12aaac"),Color("#645344")]
 var game_model_atlas: Texture2D
 var game_model_backdrop: MeshInstance3D
-const GAME_MODEL_PATH="res://art/hybrid/boltivox_game_053.webp"
+const GAME_MODEL_PATH="res://art/hybrid/boltivox_game_057.webp"
 const GAME_MODEL_REGIONS={
 	"background":Rect2(0,0,540,960),
 	"gear":Rect2(544,0,431,361),
@@ -629,13 +629,12 @@ func configure_display(size: Vector2i):
 		var cover:=maxf(float(size.x)/540.0,float(size.y)/960.0)
 		workshop_backdrop.scale=Vector3(cover,cover,1.0)
 	if is_instance_valid(game_model_backdrop):
-		var model_cover:=maxf(float(size.x)/540.0,float(size.y)/960.0)
-		game_model_backdrop.scale=Vector3(model_cover,model_cover,1.0)
+		game_model_backdrop.scale=Vector3(float(size.x)/540.0,float(size.y)/960.0,1.0)
 
 func layout_offset(page: String,y: float,modal: bool=false) -> Vector2:
 	var fraction:=.5
 	if page=="game" and not modal:
-		fraction=0.0 if y<290.0 else (.82 if y>=736.0 and y<826.0 else (.94 if y>=826.0 else .5))
+		fraction=0.0 if y<290.0 else (.78 if y>=736.0 and y<840.0 else (.88 if y>=840.0 else .5))
 	elif page=="home":
 		if y<455.0:fraction=0.0
 		elif y<535.0:fraction=.25

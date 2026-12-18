@@ -119,6 +119,12 @@ func run():
 	await capture(scene,"26-game-tall-phone")
 	scene.world3d.board.hide()
 	await capture(scene,"28-game-shell-tall-phone")
+	var original_round: BoltRound=scene.round
+	scene.round=BoltRound.new(original_round.data,4)
+	scene.render()
+	await capture(scene,"29-game-shell-all-words-tall-phone")
+	scene.round=original_round
+	scene.render()
 	scene.world3d.board.show()
 	scene.set_display_size(Vector2i(540,960))
 	var screw_id: String=scene.round.data.solution[0]

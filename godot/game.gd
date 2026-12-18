@@ -1575,10 +1575,13 @@ func _unhandled_input(event: InputEvent):
 # New game screen. No legacy gameplay HUD and no universal figure artwork.
 # All elements come from the supplied sprite sheet. Only level state supplies text.
 func field_art(key: String,r: Rect2,node_name: String="",fit: bool=false) -> TextureRect:
-	var tex:=AtlasTexture.new()
-	tex.atlas=world3d.game_model_atlas
-	tex.region=BoltWorld3D.GAME_MODEL_REGIONS[key]
-	tex.filter_clip=true
+	var tex: Texture2D=world3d.field_shell_art.get(key)
+	if tex==null:
+		var atlas_tex:=AtlasTexture.new()
+		atlas_tex.atlas=world3d.game_model_atlas
+		atlas_tex.region=BoltWorld3D.GAME_MODEL_REGIONS["cell_empty" if key=="cell_warning" else key]
+		atlas_tex.filter_clip=true
+		tex=atlas_tex
 	var art:=hybrid_rendered_asset(tex,r,node_name if node_name!="" else "Field_"+key)
 	if fit:art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	return art
@@ -1697,9 +1700,10 @@ func field_bottom(play: bool):
 		# The fifth slot remains visibly distinct even before danger; the
 		# existing warning still follows the actual final available slot.
 		if i==4:
-			var accent:=field_art("cell_gold",cell.grow(2),"Field_reserve_fifth_accent",true)
-			accent.modulate=Color("#ffcb72") if round.capacity==5 and warning else Color("#d4a45d")
-		field_art("cell_gold" if filled else "cell_empty",cell,"Field_reserve_"+str(i),true)
+			var accent:=field_art("cell_warning",cell.grow(3),"Field_reserve_fifth_accent",true)
+			accent.modulate=Color.WHITE if round.capacity==5 else Color("#d4a45d")
+		var cell_key: String="cell_gold" if filled else ("cell_warning" if i==4 else "cell_empty")
+		field_art(cell_key,cell,"Field_reserve_"+str(i),true)
 		if filled:
 			var letter:=field_text(cell,String(round.reserve[i]),31,DARK)
 			letter.name="Field_reserve_letter_"+str(i)

@@ -28,8 +28,24 @@ runs:
         sudo apt-get install -y blender python3-numpy python3-pil python3-opencv
         blender -b -t 4 --python-exit-code 1 -P blender/build_home.py -- "$RUNNER_TEMP/BlenderHome"
         /usr/bin/python3 blender/prepare_home.py "$RUNNER_TEMP/BlenderHome"
+    - uses: actions/cache@v4
+      id: field_cache
+      with:
+        path: godot/art/hybrid/field_*.png
+        key: blender-field-shell-v1-${{ runner.os }}-${{ hashFiles('blender/build_field_shell.py') }}
+    - if: steps.field_cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if ! command -v blender >/dev/null; then
+          sudo apt-get update -qq
+          sudo apt-get install -y blender
+        fi
+        blender -b -t 4 --python-exit-code 1 -P blender/build_field_shell.py -- godot/art/hybrid
     - shell: bash
       run: |
+        for key in board words_panel reserve_panel cell_empty cell_gold cell_warning button_blue button_orange button_pink button_purple button_green; do test -s "godot/art/hybrid/field_$key.png"; done
+        echo BOLTIVOX_REQUIRE_FIELD_SHELL=1 >> "$GITHUB_ENV"
         test -s godot/art/hybrid/home_workshop_clean.webp
         test -s godot/art/hybrid/home_blender_hero.webp
         test -s godot/art/hybrid/game_workshop.webp

@@ -92,6 +92,11 @@ func check_bottom(scene: Node):
 
 func check_first_field(scene: Node):
 	var world: BoltWorld3D=scene.world3d
+	if OS.get_environment("BOLTIVOX_REQUIRE_FIELD_SHELL")=="1":
+		for key in BoltWorld3D.FIELD_SHELL_KEYS:
+			if not world.field_shell_art.has(key):
+				push_error("FAIL missing Blender field asset "+String(key))
+				failed=true
 	var cam: Camera3D=world.camera
 	var base: MeshInstance3D=world.game_board_base
 	var art: Control=scene.hybrid_ui
@@ -216,6 +221,18 @@ func run():
 	check_bottom(scene)
 	check_first_field(scene)
 	await capture(scene,"07-level-01")
+	# Approval preview: same interactive HUD and board, temporarily hide only
+	# the physical figure. The playable campaign itself is not changed.
+	scene.world3d.board.hide()
+	await capture(scene,"32-game-shell-portrait")
+	var portrait_round: BoltRound=scene.round
+	scene.round=BoltRound.new(portrait_round.data,4)
+	scene.render()
+	check_bottom(scene)
+	await capture(scene,"33-game-shell-all-words-portrait")
+	scene.round=portrait_round
+	scene.render()
+	scene.world3d.board.show()
 	scene.set_display_size(Vector2i(540,1200))
 	check_bottom(scene)
 	check_first_field(scene)

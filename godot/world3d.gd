@@ -31,6 +31,8 @@ const TILE_COLORS=[Color("#238bc9"),Color("#9155c5"),Color("#51a936"),Color("#e4
 var game_model_atlas: Texture2D
 var game_model_backdrop: MeshInstance3D
 var game_board_base: MeshInstance3D
+var field_shell_art: Dictionary={}
+const FIELD_SHELL_KEYS=["board","words_panel","reserve_panel","cell_empty","cell_gold","cell_warning","button_blue","button_orange","button_pink","button_purple","button_green"]
 const GAME_MODEL_PATH="res://art/hybrid/boltivox_game_057.webp"
 const GAME_MODEL_REGIONS={
 	"background":Rect2(0,0,540,960),
@@ -267,9 +269,17 @@ func setup():
 		game_model_backdrop.hide()
 	# The wood base is an independent receiver, not a painted part of the
 	# moving puzzle or a screen screenshot. Reuse the existing bevel geometry.
-	game_board_base=mesh(stage,rounded_mesh(FIELD_BOARD_RECT.size.x,FIELD_BOARD_RECT.size.y,24,0.20),Color("#794728"),point(FIELD_BOARD_RECT.get_center(),-0.22))
+	for key_name in FIELD_SHELL_KEYS:
+		var asset_path: String="res://art/hybrid/field_"+key_name+".png"
+		if ResourceLoader.exists(asset_path):
+			field_shell_art[key_name]=load(asset_path) as Texture2D
+	if field_shell_art.has("board"):
+		var board_texture: Texture2D=field_shell_art["board"]
+		game_board_base=rendered_hud_quad(stage,FIELD_BOARD_RECT,board_texture,Rect2(Vector2.ZERO,Vector2(board_texture.get_size())),Color.WHITE,false,-0.22)
+	else:
+		game_board_base=mesh(stage,rounded_mesh(FIELD_BOARD_RECT.size.x,FIELD_BOARD_RECT.size.y,24,0.20),Color("#794728"),point(FIELD_BOARD_RECT.get_center(),-0.22))
+		wood_finish(game_board_base,Color("#794728"),true)
 	game_board_base.name="GameplayWoodBase"
-	wood_finish(game_board_base,Color("#794728"),true)
 	game_board_base.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	game_board_base.hide()
 	if ResourceLoader.exists(LOGO_ART_PATH):

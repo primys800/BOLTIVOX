@@ -58,11 +58,11 @@ func run():
 	await process_frame
 	# The approved game background replaced the old universal pegboard fixture.
 	# Require the actual backdrop and independent board, not a removed decor node.
-	var backdrop: MeshInstance3D=scene.world3d.game_model_backdrop
-	check(is_instance_valid(backdrop),"approved gameplay backdrop exists")
-	if is_instance_valid(backdrop):
-		check(backdrop.is_visible_in_tree() and backdrop.mesh!=null and backdrop.material_override!=null,"approved gameplay backdrop is rendered")
-		check(backdrop.get_parent()==scene.world3d.stage,"backdrop is independent of the level board")
+	var gameplay_backdrop: MeshInstance3D=scene.world3d.game_model_backdrop
+	check(is_instance_valid(gameplay_backdrop),"approved gameplay backdrop exists")
+	if is_instance_valid(gameplay_backdrop):
+		check(gameplay_backdrop.is_visible_in_tree() and gameplay_backdrop.mesh!=null and gameplay_backdrop.material_override!=null,"approved gameplay backdrop is rendered")
+		check(gameplay_backdrop.get_parent()==scene.world3d.stage,"backdrop is independent of the level board")
 	check(scene.world3d.decor.get_child_count()==0,"no universal decorative fixture over gameplay")
 	check(is_instance_valid(scene.world3d.board) and scene.world3d.screw_by_id.size()>0,"authored physical board exists independently of backdrop")
 	check(scene.viewport3d.render_target_update_mode==SubViewport.UPDATE_ALWAYS,"physical game continuously renders")
@@ -71,8 +71,8 @@ func run():
 	scene.set_display_size(Vector2i(540,1200))
 	check(scene.viewport3d.size==Vector2i(540,1200) and scene.display_rect.size==Vector2(540,1200),"expanded phone canvas fills the portrait screen")
 	check(absf(scene.world3d.camera.size-12.0)<.001,"camera preserves world scale")
-	if is_instance_valid(backdrop):
-		check(backdrop.scale.is_equal_approx(Vector3(1.25,1.25,1.0)),"gameplay backdrop covers tall viewport without deformation")
+	if is_instance_valid(gameplay_backdrop):
+		check(gameplay_backdrop.scale.is_equal_approx(Vector3(1.25,1.25,1.0)),"gameplay backdrop covers tall viewport without deformation")
 	check(scene.world3d.pixel(test_id).distance_to(original_pixel)<.1,"physical coordinates unchanged on tall screen")
 	check(scene.world3d.board_position(original_pixel+Vector2(0,120)).distance_to(original_pixel)<.1,"tall-screen input maps to same screw")
 	check(scene.world3d.layout_offset("game",850.0).distance_to(Vector2(0,211.2))<0.01 and scene.world3d.layout_offset("game",780.0)==scene.world3d.layout_offset("game",850.0),"reserve and toolbar share one bottom anchor")

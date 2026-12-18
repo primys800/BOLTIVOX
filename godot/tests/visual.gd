@@ -117,6 +117,9 @@ func run():
 	await capture(scene,"07-level-01")
 	scene.set_display_size(Vector2i(540,1200))
 	await capture(scene,"26-game-tall-phone")
+	scene.world3d.board.hide()
+	await capture(scene,"28-game-shell-tall-phone")
+	scene.world3d.board.show()
 	scene.set_display_size(Vector2i(540,960))
 	var screw_id: String=scene.round.data.solution[0]
 	scene.world3d.mark_hint(screw_id,true)

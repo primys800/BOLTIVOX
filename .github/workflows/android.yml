@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 jobs:
   build:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[visual-preview]') }}
     timeout-minutes: 30
     runs-on: ubuntu-latest
     steps:

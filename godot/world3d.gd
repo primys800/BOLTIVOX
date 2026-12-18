@@ -440,8 +440,8 @@ func screw(parent: Node3D, offset: Vector3, letter: String, icy: bool, kind: int
 	var glyph: String="★" if kind==BoltRound.JOKER else letter
 	var size:=0.18 if glyph.length()>1 else 0.30
 	var face:=text_mesh(n,glyph,size,Vector3(0,0,0.183),Color("#142839"))
-	face.mesh=glyph_mesh(glyph,size,true)
-	face.set_meta("bold_face",true)
+	face.mesh=glyph_mesh(glyph,size,false)
+	face.set_meta("bold_face",false)
 	# Center the actual glyph bounds on the chrome crown rather than the font baseline.
 	var glyph_center:=face.mesh.get_aabb().get_center()
 	face.position.x=-glyph_center.x
@@ -635,7 +635,7 @@ func configure_display(size: Vector2i):
 func layout_offset(page: String,y: float,modal: bool=false) -> Vector2:
 	var fraction:=.5
 	if page=="game" and not modal:
-		fraction=0.0 if y<120.0 else (.25 if y<290.0 else (.76 if y>=736.0 and y<826.0 else (.88 if y>=826.0 else .5)))
+		fraction=0.0 if y<290.0 else (.82 if y>=736.0 and y<826.0 else (.94 if y>=826.0 else .5))
 	elif page=="home":
 		if y<455.0:fraction=0.0
 		elif y<535.0:fraction=.25
@@ -754,88 +754,8 @@ func show_screen(page: String, colors: Array):
 	decor_page=page
 	clear_node(decor)
 	if page=="game":
-		# Gear-shaped wooden fixture behind the actual removable plates.
-		var teeth: Array=[]
-		for i in range(80):
-			var angle:=float(i)*TAU/80.0
-			var radius:=205.0 if i%5 in [1,2,3] else 186.0
-			teeth.append(Vector2(cos(angle)*radius,sin(angle)*radius))
-		if not ornament_meshes.has("workshop_gear"):
-			ornament_meshes["workshop_gear"]=BoltMetalwork.beveled(teeth,[],0.22,3.0)
-		var gear:=mesh(decor,ornament_meshes["workshop_gear"],Color("#b87839"),point(Vector2(270,515),-0.91))
-		gear.name="WoodenGearBackplate"
-		wood_finish(gear,Color("#c6843c"))
-		var ring_back:=cylinder(decor,1.73,0.11,point(Vector2(270,515),-0.745),Color("#69401e"),0.10)
-		wood_finish(ring_back,Color("#67401e"))
-		var ring_edge:=TorusMesh.new()
-		ring_edge.inner_radius=1.72
-		ring_edge.outer_radius=1.81
-		ring_edge.rings=72
-		ring_edge.ring_segments=12
-		var border_ring:=mesh(decor,ring_edge,Color("#e3a652"),point(Vector2(270,515),-0.69),0.42)
-		border_ring.rotation.x=PI/2
-		polish(border_ring,Color("#e3a652"),0.40,0.65)
-		for a in [0.0,PI/2,PI,PI*1.5]:
-			var center:=Vector2(270,515)+Vector2(cos(a),sin(a))*191.0
-			var head:=cylinder(decor,0.115,0.07,point(center,-0.68),Color("#d5dce5"),0.55)
-			polish(head,Color("#c7d3df"),0.60)
-			for turn in [0.0,PI/2]:
-				var slot:=box(decor,Vector3(0.12,0.026,0.018),point(center,-0.633),Color("#4c4542"))
-				slot.rotation.z=turn
-		if game_model_atlas!=null:
-			for item in decor.get_children():
-				if item is Node3D:item.hide()
-			var model_gear:=rendered_hud_quad(decor,Rect2(36,282,468,466),game_model_atlas,GAME_MODEL_REGIONS["gear"],Color.WHITE,false,-0.64)
-			model_gear.name="BlenderGearBackplate"
-		elif gear_art!=null:
-			for item in decor.get_children():
-				if item is Node3D:item.hide()
-			var rendered_gear:=rendered_hud_quad(decor,Rect2(45,290,450,450),gear_art,Rect2(Vector2.ZERO,Vector2(gear_art.get_size())),Color.WHITE,false,-0.64)
-			rendered_gear.name="BlenderGearBackplate"
-		var tray:=mesh(decor,rounded_mesh(514,439,30,0.32),Color("#59301b"),point(Vector2(270,514),-0.55))
-		wood_finish(tray,Color("#754527"))
-		tray.visible=false
-		var felt:=mesh(decor,rounded_mesh(485,413,24,0.10),Color("#b17537"),point(Vector2(270,514),-0.35))
-		wood_finish(felt,Color("#8b5029"))
-		felt.visible=false
-		for x in [22,518]:
-			var rail:=box(decor,Vector3(0.15,4.22,0.20),point(Vector2(x,514),-0.30),Color("#b97935"),0.22)
-			polish(rail,Color("#b97935"),0.1,0.72)
-			rail.visible=false
-		for y in [299,728]:
-			var rail:=box(decor,Vector3(5.0,0.14,0.20),point(Vector2(270,y),-0.30),Color("#b97935"),0.22)
-			polish(rail,Color("#b97935"),0.1,0.72)
-			rail.visible=false
-		for x in [34,506]:
-			for y in [311,716]:
-				var bolt:=cylinder(decor,0.075,0.035,point(Vector2(x,y),-0.16),Color("#d6a757"),0.45)
-				polish(bolt,Color("#d6a757"),0.2,0.75)
-				bolt.visible=false
-		# 120 identical peg holes are one instanced mesh instead of 120 nodes.
-		var peg_mesh:=CylinderMesh.new()
-		peg_mesh.top_radius=0.022
-		peg_mesh.bottom_radius=0.022
-		peg_mesh.height=0.012
-		peg_mesh.radial_segments=24
-		var batch:=MultiMesh.new()
-		batch.transform_format=MultiMesh.TRANSFORM_3D
-		batch.mesh=peg_mesh
-		batch.instance_count=range(55,500,40).size()*range(320,720,40).size()
-		var instance:=0
-		for x in range(55,500,40):
-			for y in range(320,720,40):
-				batch.set_instance_transform(instance,Transform3D(Basis(Vector3.RIGHT,PI/2),point(Vector2(x,y),-0.29)))
-				instance+=1
-		var pegs:=MultiMeshInstance3D.new()
-		pegs.name="PegHoleBatch"
-		pegs.multimesh=batch
-		pegs.material_override=flat_material(Color("#603b25"),false)
-		decor.add_child(pegs)
-		pegs.visible=false
-		for y in range(330,710,20):
-			for x in [42,498]:
-				var tick:=box(decor,Vector3(0.09 if y%60==30 else 0.045,0.013,0.012),point(Vector2(x,y),-0.22),Color("#a38a63"))
-				tick.visible=false
+		# Shared workshop background is on the stage; the board is independent.
+		# No universal gear, tray, bolts or fixture under authored level pieces.
 		return
 	if page=="home":
 		workshop_props()
@@ -1071,8 +991,8 @@ func ui_text(rect: Rect2, value: String, fs: int, color: Color, offset: float=0.
 	n.material_override=flat_material(color,true)
 	n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if decor_page=="game":
-		n.mesh=glyph_mesh(value,float(fs)*SCALE_PX,true)
-		n.set_meta("bold_face",true)
+		n.mesh=glyph_mesh(value,float(fs)*SCALE_PX,false)
+		n.set_meta("bold_face",false)
 		var anchor:=point(rect.get_center(),hud_depth+offset)
 		n.set_meta("game_text_center",anchor)
 		var center:=n.mesh.get_aabb().get_center()

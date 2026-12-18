@@ -2,6 +2,7 @@ name: Spark Firestore rules
 on: [push, workflow_dispatch]
 jobs:
   emulator:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[visual-preview]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

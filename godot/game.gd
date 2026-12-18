@@ -723,12 +723,12 @@ func icon_button(r: Rect2, title: String, key: String, c: Color, callback: Calla
 	return b
 
 func word_frame_rect(i: int) -> Rect2:
-	return Rect2(94+i*107,137,105,105)
+	return Rect2(94+i*107,133,105,96)
 
 func word_cell_rect(r: Rect2,n: int,j: int) -> Rect2:
 	var cell:=minf(27.0,(r.size.x-10)/maxi(1,n))
 	var x:=r.get_center().x-cell*n/2.0
-	return Rect2(x+j*cell+1,r.position.y+50,cell-2,34)
+	return Rect2(x+j*cell+1,r.position.y+44,cell-2,32)
 
 func reserve_cell_rect(capacity: int,i: int) -> Rect2:
 	var spacing:=61.0
@@ -986,7 +986,7 @@ func load_approved_menu():
 	load_lower_menu()
 
 func home_life_text() -> String:
-	return life_text().trim_prefix("♥ ") if screen=="home" and approved_menu_atlas!=null else life_text()
+	return life_text().trim_prefix("♥ ") if screen=="game" or (screen=="home" and approved_menu_atlas!=null) else life_text()
 
 func approved_label(key: String) -> String:
 	var value:=loc(key)
@@ -1598,8 +1598,138 @@ func _unhandled_input(event: InputEvent):
 		get_viewport().set_input_as_handled()
 		tap(id)
 
-func game_screen():
-	var play:=round.status=="playing" and not busy and not leave_confirm and not more_boosters and not game_settings_open and not game_store_open
+# The same scene chrome is used for every level; only round state and board differ.
+func game_hud_art(key: String,r: Rect2,fit: bool=false) -> TextureRect:
+	var tex:=AtlasTexture.new()
+	tex.atlas=world3d.game_model_atlas
+	tex.region=BoltWorld3D.GAME_MODEL_REGIONS[key]
+	tex.filter_clip=true
+	var art:=hybrid_rendered_asset(tex,r,"GameHUD_"+key)
+	if fit:art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	return art
+
+func game_hud_text(r: Rect2,value: String,fs: int,color: Color=CREAM,outlined: bool=false) -> Label:
+	var t:=hybrid_text(r,value,fs,color,outlined)
+	t.clip_text=true
+	t.label_settings.outline_size=2 if outlined else 0
+	t.position=r.position
+	t.size=r.size
+	return t
+
+func game_hud_button(r: Rect2,callback: Callable,art: Control,enabled: bool=true):
+	var b:=touch_target(r,callback,enabled)
+	art.modulate=Color.WHITE if enabled else Color(0.72,0.72,0.72)
+	b.button_down.connect(func():
+		audio.effect("tap")
+		if is_instance_valid(art):art.modulate=Color(0.82,0.82,0.82)
+		request_viewport_frame())
+	b.button_up.connect(func():
+		if is_instance_valid(art):art.modulate=Color.WHITE
+		request_viewport_frame())
+
+func open_game_shop():
+	game_store_open=true
+	render()
+
+func game_hud_word(i: int,r: Rect2):
+	var colors: Array=["word_blue","word_purple","word_teal","word_orange"]
+	var art:=game_hud_art(colors[i],r)
+	if i<round.active.size():
+		var a: Dictionary=round.active[i]
+		game_hud_text(Rect2(r.position+Vector2(5,5),Vector2(r.size.x-10,32)),a.word,19,CREAM,true)
+		for j in range(a.word.length()):
+			var q:=word_cell_rect(r,a.word.length(),j)
+			# The original cream tile has a transparent centre after extraction.
+			# Restore only the centre under its existing beveled artwork.
+			hybrid_plate(q.grow(-2),Color("#fff1ce"),Color("#f1d7a5"),4)
+			game_hud_art("cell_cream",q)
+			game_hud_text(q,a.word.substr(j,1) if a.filled[j] else "_",20,Color("#37271e"))
+	elif i>=round.slots:
+		var price:=2500 if i==2 else 5000
+		var enabled: bool=not ranked_attempt and i==round.slots and player.state.coins>=price and round.status=="playing" and not busy and not leave_confirm and not more_boosters and not game_settings_open and not game_store_open
+		if ranked_attempt:
+			game_hud_text(r,loc("RANKED LOCKED"),14,CREAM,true)
+		else:
+			game_hud_text(Rect2(r.position+Vector2(0,3),Vector2(r.size.x,33)),"+",30,GOLD,true)
+			game_hud_text(Rect2(r.position+Vector2(0,34),Vector2(r.size.x,22)),loc("WORDS"),13,CREAM,true)
+			game_hud_text(Rect2(r.position+Vector2(0,55),Vector2(r.size.x,26)),str(price),19,GOLD,true)
+		game_hud_button(r,func():buy_word(true),art,enabled)
+	else:
+		game_hud_text(r,loc("COMPLETE"),15,CREAM,true)
+
+func shared_game_hud(play: bool):
+	# Use the supplied artwork directly on the canvas instead of tessellating
+	# letters into 3D meshes. Controls are independent of the physical puzzle.
+	hybrid_ui.show()
+	var pause_r:=Rect2(8,14,48,48)
+	var pause_art:=game_hud_art("round_blue",pause_r)
+	game_hud_art("pause",Rect2(21,25,22,26),true)
+	game_hud_button(pause_r,show_leave,pause_art,play)
+	var settings_r:=Rect2(484,14,48,48)
+	var settings_art:=game_hud_art("round_blue",settings_r)
+	game_hud_art("settings",Rect2(495,25,26,26),true)
+	game_hud_button(settings_r,func():
+		game_settings_open=true
+		render(),settings_art,play)
+	if world3d.logo_art!=null:
+		var logo:=hybrid_rendered_asset(world3d.logo_art,Rect2(174,0,192,78),"GameHUD_logo")
+		logo.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	elif full_menu_atlas!=null:
+		full_menu_art("logo",Rect2(174,6,192,70),"GameHUD_logo")
+	if approved_menu_atlas!=null:
+		approved_art("counter_l",Rect2(57,19,116,40),"GameHUD_lives")
+		approved_art("counter_r",Rect2(367,19,116,40),"GameHUD_coins")
+	else:
+		game_hud_art("counter",Rect2(57,21,116,37))
+		game_hud_art("heart",Rect2(59,24,29,29),true)
+		game_hud_art("counter",Rect2(367,21,116,37))
+		game_hud_art("energy",Rect2(370,24,28,28),true)
+	hybrid_timer=game_hud_text(Rect2(83,19,67,40),life_text().trim_prefix("♥ "),15,CREAM)
+	game_hud_text(Rect2(392,19,68,40),str(int(player.state.coins)),20,CREAM)
+	touch_target(Rect2(144,14,31,48),open_game_shop,play and not ranked_attempt)
+	touch_target(Rect2(454,14,31,48),open_game_shop,play and not ranked_attempt)
+	game_hud_art("level",Rect2(160,82,220,39))
+	game_hud_text(Rect2(180,82,180,39),loc("RANKED LEVEL "+str(level_id) if ranked_attempt else ("DAILY PUZZLE" if daily_date>=0 else "LEVEL "+str(level_id))),24,Color("#34271d"))
+	game_hud_art("words_panel",Rect2(10,124,520,127))
+	game_hud_art("word_count",Rect2(18,132,72,99))
+	game_hud_text(Rect2(21,171,66,20),loc("WORDS"),13,DARK)
+	game_hud_text(Rect2(20,190,68,30),str(round.completed)+"/"+str(round.data.words.size()),23,DARK)
+	for i in range(4):
+		game_hud_word(i,word_frame_rect(i))
+	for i in range(round.data.words.size()):
+		var px:=270.0+(float(i)-(float(round.data.words.size())-1.0)/2.0)*13.0
+		game_hud_art("dot_gold" if i<round.completed else "dot_gray",Rect2(px-5,234,10,10),true)
+	game_hud_art("reserve_panel",Rect2(45,737,450,80))
+	game_hud_text(Rect2(62,740,416,18),loc("RESERVE")+"  "+str(round.reserve.size())+"/"+str(round.capacity),13,CREAM,true)
+	for i in range(round.capacity):
+		var r:=reserve_cell_rect(round.capacity,i)
+		var filled: bool=i<round.reserve.size()
+		var danger: bool=i==round.capacity-1
+		game_hud_art("cell_gold" if filled else "cell_empty",r)
+		game_hud_text(r,round.reserve[i] if filled else ("!" if danger else ""),26,DARK if filled else CREAM)
+	for i in range(7):
+		var key: String=["shop","undo","hint","hammer","magnet","shuffle","extra"][i]
+		var r:=Rect2(12+i*74,839,68,72)
+		var tile:=game_hud_art(["button_blue","button_blue","button_orange","button_pink","button_purple","button_green","button_blue"][i],r)
+		if key=="shop":
+			game_hud_art("shop",Rect2(r.position+Vector2(10,5),Vector2(48,47)),true)
+			game_hud_text(Rect2(r.position+Vector2(3,49),Vector2(62,18)),loc("SHOP"),12,CREAM,true)
+			game_hud_button(r,open_game_shop,tile,play and not ranked_attempt)
+			continue
+		var usable: bool=play and not ranked_attempt and int(player.state[key])>0
+		if key=="extra":usable=usable and round.capacity<6
+		if key=="hint":usable=usable and (hint_target=="" or not round.available(hint_target))
+		if key=="undo":usable=usable and not undo_state.is_empty()
+		game_hud_art(key,Rect2(r.position+Vector2(8,5),Vector2(52,52)),true)
+		var badge:=Rect2(r.end-Vector2(26,23),Vector2(26,23))
+		game_hud_art("badge",badge,true)
+		game_hud_text(badge,str(int(player.state[key])),16,DARK)
+		game_hud_button(r,func():use_booster(key),tile,usable)
+	# Modal dialogs are still 3D; hide this canvas while they are open so
+	# the dialog and its controls are never covered by the shared HUD.
+	hybrid_ui.visible=round.status=="playing" and not leave_confirm and not more_boosters and not game_settings_open and not game_store_open
+
+func legacy_game_hud(play: bool):
 	world3d.rendered_game_logo(Rect2(173,1,194,77))
 	touch_target(Rect2(8,15,46,48),show_leave,play)
 	world3d.game_skin("round_blue",Rect2(8,15,46,48))
@@ -1627,7 +1757,6 @@ func game_screen():
 		var px:=270.0+(float(i)-(float(round.data.words.size())-1.0)/2.0)*13.0
 		world3d.game_skin("dot_gold" if i<round.completed else "dot_gray",Rect2(px-5,251,10,10),Color.WHITE,.35,true)
 
-	world3d.mark_hint(hint_target if round.status=="playing" else "",bool(player.state.settings.reduced))
 
 	world3d.game_skin("reserve_panel",Rect2(45,737,450,80))
 	world3d.ui_text(Rect2(62,738,416,18),loc("RESERVE")+"  "+str(round.reserve.size())+"/"+str(round.capacity),13,CREAM,0.42)
@@ -1663,6 +1792,14 @@ func game_screen():
 		world3d.game_skin("badge",counter,Color.WHITE,0.48,true)
 		world3d.ui_text(counter,str(int(player.state[k])),17,DARK,0.73)
 
+
+func game_screen():
+	var play:=round.status=="playing" and not busy and not leave_confirm and not more_boosters and not game_settings_open and not game_store_open
+	if world3d.game_model_atlas!=null:
+		shared_game_hud(play)
+	else:
+		legacy_game_hud(play)
+	world3d.mark_hint(hint_target if round.status=="playing" else "",bool(player.state.settings.reduced))
 	if hammer_mode:
 		button(Rect2(150,898,240,42),"CANCEL HAMMER",WOOD,cancel_hammer,play,17)
 	if more_boosters and round.status=="playing":

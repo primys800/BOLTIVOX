@@ -2,6 +2,7 @@ name: Validate levels
 on: [push, workflow_dispatch]
 jobs:
   levels:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[visual-preview]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

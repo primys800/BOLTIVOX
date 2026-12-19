@@ -50,6 +50,12 @@ func check_bottom(scene: Node):
 	if reserve_count==null or not reserve_count.text.ends_with(str(scene.round.reserve.size())+"/"+str(scene.round.capacity)):
 		push_error("FAIL live reserve count")
 		failed=true
+	if OS.get_environment("BOLTIVOX_REQUIRE_FIELD_SHELL")=="1":
+		for entry in [["Field_level_plate","level"],["Field_life_counter","counter"],["Field_words_count","word_count"],["Field_word_0","word_blue"],["Field_reserve_panel","reserve_panel"],["Field_tool_hint","button_orange"]]:
+			var rendered:=art.get_node_or_null(entry[0]) as TextureRect
+			if rendered==null or rendered.texture!=scene.world3d.field_shell_art.get(entry[1]):
+				push_error("FAIL field not using independent Blender resource "+String(entry[0]))
+				failed=true
 	var previous:=Rect2()
 	for i in range(scene.round.capacity):
 		var cell:=art.get_node_or_null("Field_reserve_"+str(i)) as Control
@@ -64,8 +70,12 @@ func check_bottom(scene: Node):
 			if letter==null or letter.text!=String(scene.round.reserve[i]):
 				push_error("FAIL live reserve letter "+str(i))
 				failed=true
-	if art.get_node_or_null("Field_reserve_fifth_accent")==null:
+	var fifth_accent:=art.get_node_or_null("Field_reserve_fifth_accent") as TextureRect
+	if fifth_accent==null:
 		push_error("FAIL fifth reserve slot lacks independent accent")
+		failed=true
+	elif OS.get_environment("BOLTIVOX_REQUIRE_FIELD_SHELL")=="1" and fifth_accent.texture!=scene.world3d.field_shell_art.get("cell_warning"):
+		push_error("FAIL fifth reserve slot not using red Blender socket")
 		failed=true
 	var warning:=art.get_node_or_null("Field_reserve_warning")
 	if (warning!=null)!=(scene.round.reserve.size()==scene.round.capacity-1):

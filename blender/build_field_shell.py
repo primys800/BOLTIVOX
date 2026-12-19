@@ -124,8 +124,8 @@ def board():
     # Scalloped rectangular mounting plaque, deliberately not a gear.
     points=[(-1.85,-2.04),(-.65,-2.04),(-.45,-2.22),(.45,-2.22),(.65,-2.04),(1.85,-2.04),(2.25,-1.68),(2.25,-1.15),(2.06,-.95),(2.06,.95),(2.25,1.15),(2.25,1.68),(1.85,2.04),(.65,2.04),(.45,2.22),(-.45,2.22),(-.65,2.04),(-1.85,2.04),(-2.25,1.68),(-2.25,1.15),(-2.06,.95),(-2.06,-.95),(-2.25,-1.15),(-2.25,-1.68)]
     shape=rounded_outline(points)
-    solid("Thick carved oak",shape,-.10,.30,darkwood,.07)
-    solid("Golden perimeter",[(x*.986,y*.986) for x,y in shape],.075,.10,brass,.035)
+    solid("Thick carved oak",shape,-.19,.48,darkwood,.10)
+    solid("Golden perimeter",[(x*.986,y*.986) for x,y in shape],.075,.10,brass,.045)
     face=solid("Raised polished oak",[(x*.95,y*.95) for x,y in shape],.16,.18,wood,.065)
     for x,y in [(0,1.68),(-1.35,1.05),(1.35,1.05),(-1.61,0),(1.61,0),(-1.35,-1.05),(1.35,-1.05),(0,-1.68)]:
         bore(face,x,y,.145)
@@ -133,7 +133,7 @@ def board():
         torus("Cut rim",(x,y,.247),.147,.014,brass)
     for x in (-1.91,1.91):
         for y in (-1.49,1.49):screw(x,y,.27,steel,dark)
-    studio((640,608),4.80,.8);render("board")
+    studio((640,608),4.80,1.65);render("board")
 
 def panel(key,width,height,dark_face=False):
     reset();wood=oak("Panel oak",dark_face);brass=material("Warm gold",(.76,.38,.06),.65,.29)
@@ -161,6 +161,13 @@ def socket(key,kind):
         slab("Blank letter tile",(0,0,.14),(.82,.82,.17),tile,.13)
     elif kind=="warning":
         slab("Warning well",(0,0,.075),(.78,.78,.09),dark,.11)
+        cylinder("Threaded warning well",(0,0,.136),.30,.023,dark,.007)
+        for j in range(4):torus("Red socket thread",(0,0,.151+j*.010),.27-j*.037,.015,wood)
+        rim=material("Lit red accent",(1,.045,.012),.0,.24)
+        p=rim.node_tree.nodes.get("Principled BSDF")
+        if p.inputs.get("Emission Color"):
+            p.inputs["Emission Color"].default_value=(1,.025,.006,1);p.inputs["Emission Strength"].default_value=1.6
+        torus("Warning light",(0,0,.216),.345,.018,rim)
     else:
         slab("Wood socket face",(0,0,.08),(.82,.82,.13),wood,.11)
         cylinder("Thread well",(0,0,.15),.30,.025,dark,.008)
@@ -177,6 +184,70 @@ def buttons():
         enamel.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value=(*color,1)
         render(key)
 
+
+def badge():
+    reset()
+    gold=material("Gold rim",(.85,.43,.055),.62,.24)
+    dark=material("Dark counter",(.055,.023,.012),.03,.32)
+    cylinder("Outer ring",(0,0,0),.46,.18,gold,.055)
+    cylinder("Counter face",(0,0,.12),.37,.12,dark,.045)
+    studio((144,144),1.0);render("badge")
+
+def header_panels():
+    # Independent blank surfaces. Godot owns every letter, count and price.
+    reset()
+    gold=material("Polished brass",(.84,.39,.043),.68,.23)
+    steel=material("Brushed silver",(.66,.73,.79),.72,.28)
+    dark=material("Cross slot",(.07,.045,.025),0,.5)
+    wood=oak("Dark walnut",True)
+    slab("Wooden counter backing",(0,0,0),(3.5,1,.22),gold,.17)
+    slab("Dark inset",(0,0,.13),(3.32,.82,.17),wood,.14)
+    studio((420,120),3.65);render("counter")
+    reset()
+    gold=material("Warm metal",(.78,.36,.052),.62,.26)
+    steel=material("Satin silver",(.65,.72,.78),.66,.29)
+    dark=material("Recess",(.075,.045,.025),0,.54)
+    slab("Plaque backing",(0,0,0),(3.9,1,.23),gold,.16)
+    slab("Blank steel face",(0,0,.145),(3.75,.86,.16),steel,.14)
+    for x in (-1.56,1.56):screw(x,0,.26,steel,dark)
+    studio((468,120),4.02);render("level")
+    reset()
+    gold=material("Golden clipboard rim",(.82,.38,.05),.62,.25)
+    cream=material("Warm ivory",(.88,.64,.30),0,.36)
+    slab("Clipboard body",(0,0,0),(.90,1.32,.22),gold,.12)
+    slab("Blank clipboard paper",(0,0,.13),(.77,1.17,.15),cream,.09)
+    slab("Clipboard clamp",(0,.58,.24),(.38,.20,.10),gold,.055)
+    studio((144,208),1.49);render("word_count")
+    reset()
+    gold=material("Beveled brass edge",(.82,.38,.055),.62,.24)
+    enamel=material("Word card",(.015,.28,.78),.10,.22)
+    dark=material("Fastener recess",(.075,.042,.015),0,.55)
+    slab("Metal frame",(0,0,0),(1.48,1.14,.22),gold,.14)
+    slab("Blank lacquer card",(0,0,.135),(1.35,1.01,.18),enamel,.13)
+    for x in (-.56,.56):screw(x,.39,.24,gold,dark)
+    studio((192,164),1.54)
+    for key,color in [("word_blue",(.018,.25,.85)),("word_purple",(.36,.035,.77)),("word_teal",(.012,.55,.48)),("word_orange",(.94,.26,.009))]:
+        enamel.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value=(*color,1)
+        render(key)
+    reset()
+    gold=material("Tile edge",(.68,.36,.08),.40,.30)
+    ivory=material("Ivory tile",(.96,.78,.47),0,.30)
+    slab("Tile frame",(0,0,0),(.95,.95,.16),gold,.12)
+    slab("Blank letter tile",(0,0,.095),(.86,.86,.15),ivory,.10)
+    studio((128,128),1.02);render("cell_cream")
+    reset()
+    gold=material("Round button rim",(.83,.43,.055),.68,.23)
+    enamel=material("Gloss enamel",(.012,.24,.81),.12,.22)
+    cylinder("Gold edge",(0,0,0),.47,.22,gold,.06)
+    cylinder("Raised blue center",(0,0,.13),.395,.18,enamel,.065)
+    studio((160,160),1.02);render("round_blue")
+    enamel.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value=(.045,.57,.022,1)
+    # The plus is geometric, not a baked counter value.
+    white=material("Ivory plus",(.93,.95,.88),.04,.24)
+    slab("Horizontal plus",(0,0,.25),(.44,.115,.065),white,.035)
+    slab("Vertical plus",(0,0,.252),(.115,.44,.065),white,.035)
+    render("plus")
+
 board()
 panel("words_panel",4.6,1.14,True)
 panel("reserve_panel",4.59,1.0)
@@ -184,3 +255,5 @@ socket("cell_empty","empty")
 socket("cell_gold","filled")
 socket("cell_warning","warning")
 buttons()
+header_panels()
+badge()

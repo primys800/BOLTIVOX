@@ -44,7 +44,7 @@ runs:
         blender -b -t 4 --python-exit-code 1 -P blender/build_field_shell.py -- godot/art/hybrid
     - shell: bash
       run: |
-        for key in board words_panel reserve_panel cell_empty cell_gold cell_warning button_blue button_orange button_pink button_purple button_green; do test -s "godot/art/hybrid/field_$key.png"; done
+        for key in board words_panel reserve_panel cell_empty cell_gold cell_warning button_blue button_orange button_pink button_purple button_green counter level word_count word_blue word_purple word_teal word_orange cell_cream round_blue plus badge; do test -s "godot/art/hybrid/field_$key.png"; done
         echo BOLTIVOX_REQUIRE_FIELD_SHELL=1 >> "$GITHUB_ENV"
         test -s godot/art/hybrid/home_workshop_clean.webp
         test -s godot/art/hybrid/home_blender_hero.webp

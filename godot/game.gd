@@ -1576,6 +1576,13 @@ func _unhandled_input(event: InputEvent):
 # All elements come from the supplied sprite sheet. Only level state supplies text.
 func field_art(key: String,r: Rect2,node_name: String="",fit: bool=false) -> TextureRect:
 	var tex: Texture2D=world3d.field_shell_art.get(key)
+	if tex==null and world3d.blender_hud_icons!=null and BoltWorld3D.BLENDER_ICON_KEYS.has(key):
+		var icon_index: int=BoltWorld3D.BLENDER_ICON_KEYS.find(key)
+		var icon_tex:=AtlasTexture.new()
+		icon_tex.atlas=world3d.blender_hud_icons
+		icon_tex.region=Rect2((icon_index%6)*128,floori(float(icon_index)/6.0)*128,128,128)
+		icon_tex.filter_clip=true
+		tex=icon_tex
 	if tex==null:
 		var atlas_tex:=AtlasTexture.new()
 		atlas_tex.atlas=world3d.game_model_atlas
@@ -1618,7 +1625,8 @@ func field_word(i: int,r: Rect2,play: bool):
 	var art:=field_art(palette[i],r,"Field_word_"+str(i))
 	if i<round.active.size():
 		var word: Dictionary=round.active[i]
-		field_text(Rect2(r.position+Vector2(9,8),Vector2(r.size.x-18,30)),String(word.word),22,Color("#fff8e5"),true)
+		var title_size: int=mini(22,maxi(12,int((r.size.x-18)/(maxi(1,String(word.word).length())*.64))))
+		field_text(Rect2(r.position+Vector2(9,8),Vector2(r.size.x-18,30)),String(word.word),title_size,Color("#fff8e5"),true)
 		for j in range(word.word.length()):
 			var cell:=word_cell_rect(r,word.word.length(),j)
 			field_art("cell_cream",cell,"Field_letter_"+str(i)+"_"+str(j),true)
@@ -1722,14 +1730,15 @@ func field_bottom(play: bool):
 			if key=="undo":usable=usable and not undo_state.is_empty()
 		var icon:=field_art(key,Rect2(r.position+Vector2(9,5),Vector2(46,46)),"Field_tool_icon_"+key,true)
 		icon.modulate=Color.WHITE if usable else Color(0.78,0.78,0.78)
-		var caption:=field_text(Rect2(r.position+Vector2(2,53),Vector2(70,19)),field_tool_title(key),13,CREAM,true)
+		var caption_width: float=70.0 if key=="shop" else 47.0
+		var caption:=field_text(Rect2(r.position+Vector2(2,53),Vector2(caption_width,19)),field_tool_title(key),12,CREAM,true)
 		caption.name="Field_tool_title_"+key
 		if key=="shop":
 			field_button(r,open_game_shop,tile,usable)
 		else:
-			var badge:=Rect2(r.end.x-26,r.position.y+1,25,25)
+			var badge:=Rect2(r.end.x-26,r.end.y-26,25,25)
 			field_art("badge",badge,"Field_tool_count_"+key,true)
-			var quantity:=field_text(badge,str(int(player.state[key])),15,DARK)
+			var quantity:=field_text(badge,str(int(player.state[key])),15,CREAM,true)
 			quantity.name="Field_tool_quantity_"+key
 			field_button(r,func():use_booster(key),tile,usable)
 

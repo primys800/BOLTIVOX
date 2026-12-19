@@ -107,6 +107,9 @@ func check_first_field(scene: Node):
 			if not world.field_shell_art.has(key):
 				push_error("FAIL missing Blender field asset "+String(key))
 				failed=true
+		if world.game_model_backdrop.material_override.get_shader_parameter("art")!=world.field_shell_art.get("background"):
+			push_error("FAIL gameplay background not independent from home puzzle")
+			failed=true
 	var cam: Camera3D=world.camera
 	var base: MeshInstance3D=world.game_board_base
 	var art: Control=scene.hybrid_ui

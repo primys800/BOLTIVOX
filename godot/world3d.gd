@@ -32,7 +32,7 @@ var game_model_atlas: Texture2D
 var game_model_backdrop: MeshInstance3D
 var game_board_base: MeshInstance3D
 var field_shell_art: Dictionary={}
-const FIELD_SHELL_KEYS=["board","words_panel","reserve_panel","cell_empty","cell_gold","cell_warning","button_blue","button_orange","button_pink","button_purple","button_green","counter","level","word_count","word_blue","word_purple","word_teal","word_orange","cell_cream","round_blue","plus","badge"]
+const FIELD_SHELL_KEYS=["background","board","words_panel","reserve_panel","cell_empty","cell_gold","cell_warning","button_blue","button_orange","button_pink","button_purple","button_green","counter","level","word_count","word_blue","word_purple","word_teal","word_orange","cell_cream","round_blue","plus","badge"]
 const GAME_MODEL_PATH="res://art/hybrid/boltivox_game_057.webp"
 const GAME_MODEL_REGIONS={
 	"background":Rect2(0,0,540,960),
@@ -266,8 +266,8 @@ func setup():
 		game_model_atlas=load(GAME_MODEL_PATH) as Texture2D
 		var field_background: Texture2D=game_model_atlas
 		var field_background_region: Rect2=GAME_MODEL_REGIONS["background"]
-		if ResourceLoader.exists("res://art/hybrid/premium_workshop_16.webp"):
-			field_background=load("res://art/hybrid/premium_workshop_16.webp") as Texture2D
+		if ResourceLoader.exists("res://art/hybrid/field_background.png"):
+			field_background=load("res://art/hybrid/field_background.png") as Texture2D
 			# Center crop to the portrait reference without stretching the room.
 			var bg_size:=Vector2(field_background.get_size())
 			var crop_size:=Vector2(minf(bg_size.x,bg_size.y*540.0/960.0),minf(bg_size.y,bg_size.x*960.0/540.0))
